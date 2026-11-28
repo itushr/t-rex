@@ -12,13 +12,15 @@ function DragGrip({ onPointerDown }: { onPointerDown: (e: PointerEvent) => void 
   return (
     <div
       onPointerDown={onPointerDown}
-      className="grid grid-cols-2 gap-1 p-1 -ml-1 text-neutral-400 hover:text-white cursor-grab active:cursor-grabbing select-none touch-none rounded hover:bg-neutral-800 transition-colors"
+      className="grid grid-cols-2 gap-1 text-neutral-400 hover:text-white cursor-grab active:cursor-grabbing select-none touch-none rounded transition-colors"
       title="Drag to move"
     >
-      <div className="size-1 rounded-full bg-current" />
-      <div className="size-1 rounded-full bg-current" />
-      <div className="size-1 rounded-full bg-current" />
-      <div className="size-1 rounded-full bg-current" />
+      <div className="size-0.75 rounded-full bg-current" />
+      <div className="size-0.75 rounded-full bg-current" />
+      <div className="size-0.75 rounded-full bg-current" />
+      <div className="size-0.75 rounded-full bg-current" />
+      <div className="size-0.75 rounded-full bg-current" />
+      <div className="size-0.75 rounded-full bg-current" />
     </div>
   );
 }
@@ -56,7 +58,7 @@ export function ActionPanelModal({
     position: "fixed" as const,
     left: pos ? `${pos.x}px` : "50%",
     top: pos ? `${pos.y}px` : "auto",
-    bottom: pos ? "auto" : "7rem",
+    bottom: pos ? "auto" : "8rem",
     transform: pos ? "none" : "translateX(-50%)",
     zIndex,
   };
