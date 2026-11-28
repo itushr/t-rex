@@ -1,20 +1,27 @@
+import { useEffect } from "react";
 import { VisualizerModal } from "@/components/actionpanel/VisualizerModal";
 import { QTableContent } from "./QTableContent";
+import { useModalStore } from "@/stores/modalStore";
 import type { QTableEntry } from "@/types/rl";
 
 export interface QTableModalProps {
   isOpen: boolean; onClose: () => void; entries: QTableEntry<any>[];
-  epsilon?: number; actions?: string[]; stateHeader?: string;
-  className?: string; zIndex?: number; onFocusModal?: () => void;
+  epsilon?: number; actions?: string[]; stateHeader?: string; className?: string;
 }
 
 export function QTableModal({
-  isOpen, onClose, entries, actions, stateHeader, className, zIndex, onFocusModal,
+  isOpen, onClose, entries, actions, stateHeader, className,
 }: QTableModalProps) {
+  const activeModal = useModalStore((s) => s.activeModal);
+  const setActiveModal = useModalStore((s) => s.setActiveModal);
+
+  useEffect(() => { if (isOpen) setActiveModal("visualizer"); }, [isOpen, setActiveModal]);
+
   return (
     <VisualizerModal
       isOpen={isOpen} onClose={onClose} className={className}
-      zIndex={zIndex} onFocusModal={onFocusModal}
+      zIndex={activeModal === "visualizer" ? 42 : 40}
+      onFocusModal={() => setActiveModal("visualizer")}
     >
       <QTableContent entries={entries} actions={actions} stateHeader={stateHeader} />
     </VisualizerModal>

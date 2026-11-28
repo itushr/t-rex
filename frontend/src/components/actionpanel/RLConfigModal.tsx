@@ -1,13 +1,13 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Check, RotateCcw, X } from "lucide-react";
 import { ActionPanelModal } from "./ActionPanelModal";
 import { QConfigContent } from "@/models/q-learning";
+import { useModalStore } from "@/stores/modalStore";
 import type { RLConfig } from "@/types/rl";
 
 export interface RLConfigModalProps {
   isOpen: boolean; onClose: () => void; config: RLConfig<any>;
   onSave: (config: RLConfig<any>) => void; className?: string;
-  zIndex?: number; onFocusModal?: () => void;
 }
 
 const CONFIG_TABS = [
@@ -18,10 +18,14 @@ const CONFIG_TABS = [
 ];
 
 export function RLConfigModal({
-  isOpen, onClose, config, onSave, className, zIndex, onFocusModal,
+  isOpen, onClose, config, onSave, className,
 }: RLConfigModalProps) {
   const [draft, setDraft] = useState<RLConfig<any>>(config);
   const [activeTab, setActiveTab] = useState("parameters");
+  const activeModal = useModalStore((s) => s.activeModal);
+  const setActiveModal = useModalStore((s) => s.setActiveModal);
+
+  useEffect(() => { if (isOpen) setActiveModal("config"); }, [isOpen, setActiveModal]);
 
   const handleApply = () => { onSave(draft); };
   const handleRefresh = () => { setDraft(config); onSave(config); };
@@ -36,8 +40,8 @@ export function RLConfigModal({
       onTabChange={setActiveTab}
       maxWidth="max-w-md"
       className={className}
-      zIndex={zIndex}
-      onFocusModal={onFocusModal}
+      zIndex={activeModal === "config" ? 42 : 40}
+      onFocusModal={() => setActiveModal("config")}
       headerActions={
         <>
           <button type="button" onClick={handleApply} title="Apply" className="p-1.5 text-neutral-400 hover:text-white rounded-md hover:bg-neutral-800 transition-colors cursor-pointer">
