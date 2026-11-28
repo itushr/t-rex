@@ -1,33 +1,28 @@
 import { ReactNode } from "react";
-import { Cpu } from "lucide-react";
+import { X } from "lucide-react";
 import { ActionPanelModal } from "./ActionPanelModal";
+import type { TabItem } from "./TabsDropdown";
 
 export interface VisualizerModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  title?: string;
-  icon?: ReactNode;
-  headerRight?: ReactNode;
-  maxWidth?: string;
-  overlayClassName?: string;
-  className?: string;
-  children: ReactNode;
+  isOpen: boolean; onClose: () => void; tabs?: TabItem[]; activeTab?: string;
+  onTabChange?: (id: string) => void; maxWidth?: string; className?: string;
+  children: ReactNode; zIndex?: number; onFocusModal?: () => void;
 }
 
 export function VisualizerModal({
-  isOpen, onClose, title = "Visualizer", icon = <Cpu className="size-4 text-emerald-400" />,
-  headerRight, maxWidth = "max-w-2xl", overlayClassName, className, children,
+  isOpen, onClose, tabs = [{ id: "q-table", label: "Q-Table" }],
+  activeTab = "q-table", onTabChange, maxWidth = "max-w-2xl", className, children,
+  zIndex, onFocusModal,
 }: VisualizerModalProps) {
   return (
     <ActionPanelModal
-      isOpen={isOpen} onClose={onClose} title={title} icon={icon}
-      headerRight={headerRight} maxWidth={maxWidth} overlayClassName={overlayClassName} className={className}
-      footer={
-        <div className="flex justify-end px-5 py-3">
-          <button type="button" onClick={onClose} className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-black hover:bg-neutral-200 cursor-pointer">
-            Close
-          </button>
-        </div>
+      isOpen={isOpen} onClose={onClose} tabs={tabs} activeTab={activeTab}
+      onTabChange={onTabChange} maxWidth={maxWidth} className={className}
+      zIndex={zIndex} onFocusModal={onFocusModal}
+      headerActions={
+        <button type="button" onClick={onClose} title="Close" className="p-1.5 text-neutral-400 hover:text-white rounded-md hover:bg-neutral-800 transition-colors cursor-pointer">
+          <X className="size-4" />
+        </button>
       }
     >
       {children}

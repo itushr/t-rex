@@ -3,32 +3,18 @@ import { QTableContent } from "./QTableContent";
 import type { QTableEntry } from "@/types/rl";
 
 export interface QTableModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  entries: QTableEntry<any>[];
-  epsilon: number;
-  actions?: string[];
-  stateHeader?: string;
-  overlayClassName?: string;
-  className?: string;
+  isOpen: boolean; onClose: () => void; entries: QTableEntry<any>[];
+  epsilon?: number; actions?: string[]; stateHeader?: string;
+  className?: string; zIndex?: number; onFocusModal?: () => void;
 }
 
 export function QTableModal({
-  isOpen, onClose, entries, epsilon, actions, stateHeader, overlayClassName, className,
+  isOpen, onClose, entries, actions, stateHeader, className, zIndex, onFocusModal,
 }: QTableModalProps) {
   return (
     <VisualizerModal
-      isOpen={isOpen}
-      onClose={onClose}
-      title="Q-Table Visualizer"
-      overlayClassName={overlayClassName}
-      className={className}
-      headerRight={
-        <div className="flex items-center gap-4 text-xs font-mono text-neutral-400">
-          <span>States: <strong className="text-white">{entries.length}</strong></span>
-          <span>ε: <strong className="text-white">{(epsilon * 100).toFixed(1)}%</strong></span>
-        </div>
-      }
+      isOpen={isOpen} onClose={onClose} className={className}
+      zIndex={zIndex} onFocusModal={onFocusModal}
     >
       <QTableContent entries={entries} actions={actions} stateHeader={stateHeader} />
     </VisualizerModal>
