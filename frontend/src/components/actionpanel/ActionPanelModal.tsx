@@ -7,18 +7,17 @@ export interface ActionPanelModalProps {
   overlayClassName?: string; className?: string; children: ReactNode; footer?: ReactNode;
 }
 
-function DragTab({ onPointerDown }: { onPointerDown: (e: PointerEvent) => void }) {
+function DragGrip({ onPointerDown }: { onPointerDown: (e: PointerEvent) => void }) {
   return (
     <div
       onPointerDown={onPointerDown}
-      className="absolute -left-10 top-12 w-10 h-[104px] bg-[#0c0c0e] border-l border-t border-b border-neutral-700/80 rounded-l-2xl flex items-center justify-center cursor-grab active:cursor-grabbing select-none touch-none hover:bg-neutral-900 transition-colors shadow-2xl z-10"
+      className="grid grid-cols-2 gap-1 p-1 -ml-1 text-neutral-400 hover:text-white cursor-grab active:cursor-grabbing select-none touch-none rounded hover:bg-neutral-800 transition-colors"
       title="Drag to move"
     >
-      <div className="grid grid-cols-2 gap-x-2.5 gap-y-3.5">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} className="size-1.5 rounded-full bg-neutral-400/80" />
-        ))}
-      </div>
+      <div className="size-1 rounded-full bg-current" />
+      <div className="size-1 rounded-full bg-current" />
+      <div className="size-1 rounded-full bg-current" />
+      <div className="size-1 rounded-full bg-current" />
     </div>
   );
 }
@@ -57,10 +56,13 @@ export function ActionPanelModal({
 
   return (
     <div ref={cardRef} style={posStyle} className={containerClass}>
-      <DragTab onPointerDown={onPointerDown} />
       <div className={boxCard}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-800 select-none">
-          <div className="flex items-center gap-2">{icon}<h3 className="font-semibold text-sm tracking-wide">{title}</h3></div>
+          <div className="flex items-center gap-2">
+            <DragGrip onPointerDown={onPointerDown} />
+            {icon}
+            <h3 className="font-semibold text-sm tracking-wide">{title}</h3>
+          </div>
           <div className="flex items-center gap-4 text-xs font-mono text-neutral-400">
             {headerRight}
             <button type="button" onClick={onClose} className="p-1 text-neutral-400 hover:text-white cursor-pointer"><X className="size-4" /></button>
