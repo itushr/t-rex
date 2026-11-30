@@ -30,10 +30,7 @@ def save_user_qtable(
     }
     meta_bytes = json.dumps(meta, indent=2).encode("utf-8")
     storage = get_storage()
-    meta_key = make_r2_key(user_id, gid, "models", f"{cname}_meta.json")
     bundle_key = make_r2_key(user_id, gid, "models", f"{cname}.json")
-
-    storage.put_bytes(meta_key, meta_bytes, "application/json")
     storage.put_bytes(bundle_key, meta_bytes, "application/json")
 
     rec = create_model(
@@ -45,8 +42,9 @@ def save_user_qtable(
         filename=f"{cname}.json",
         model_type="q_table",
         r2_bundle_key=bundle_key,
-        r2_onnx_key=meta_key,
-        r2_meta_key=meta_key,
+        r2_onnx_key="",
+        r2_meta_key=None,
+        meta=meta,
         accuracy=float(tries),
         features=feats,
         actions=acts,

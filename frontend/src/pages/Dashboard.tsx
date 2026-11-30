@@ -29,14 +29,34 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
               const sr = it.sr_no || it.name;
               if (it.kind === "model") {
                 const u = isLocal ? `/visualizer/model/local/${sr}` : `/try-web/autoplay/${it.game_id || "t-rex"}/private/${sr}`;
-                return <ModelCard key={it.id} model={it} isLocal={isLocal} onClick={() => navigateTo(u)} />;
+                return (
+                  <ModelCard
+                    key={it.id}
+                    model={it}
+                    isLocal={isLocal}
+                    onClick={() => navigateTo(u)}
+                  />
+                );
               }
               if (it.kind === "gameplay") {
                 const u = `/try-web/train?gameplay=${sr}&game=${it.game_id || "t-rex"}`;
-                return <GameplayCard key={it.id} gameplay={it} onClick={() => navigateTo(u)} />;
+                return (
+                  <GameplayCard
+                    key={it.id}
+                    gameplay={it}
+                    onClick={() => navigateTo(u)}
+                  />
+                );
               }
               const u = isLocal ? `/visualizer/playback/local/${sr}` : `/visualize/playback/private/${sr}`;
-              return <PlaybackCard key={it.id} playback={it} isLocal={isLocal} onClick={() => navigateTo(u)} />;
+              return (
+                <PlaybackCard
+                  key={it.id}
+                  playback={it}
+                  isLocal={isLocal}
+                  onClick={() => navigateTo(u)}
+                />
+              );
             })}
           </main>
         )}

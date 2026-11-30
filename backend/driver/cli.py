@@ -44,7 +44,12 @@ def handle_train() -> None:
             create_model(
                 db, id=f"mod_{uuid.uuid4().hex[:12]}", user_id="local", game_id="dino",
                 name=out_file.stem, filename=out_file.name, model_type=m_type,
-                r2_bundle_key=str(out_file), r2_onnx_key="", r2_meta_key="",
+                r2_bundle_key=str(out_file), r2_onnx_key="", r2_meta_key=None,
+                meta={
+                    "name": out_file.stem, "model_type": m_type, "game_id": "dino",
+                    "features": res.get("features", []), "actions": [],
+                    "accuracy": res.get("accuracy", 0.0), "created_at": time.time(),
+                },
                 accuracy=res.get("accuracy", 0.0), features=res.get("features", []),
                 actions=[], created_at=time.time(),
             )

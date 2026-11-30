@@ -38,9 +38,14 @@ def get_user_onnx_meta(
     rec = get_model(db, user_id, cname)
     if not rec:
         raise HTTPException(status_code=404, detail="ONNX metadata not found")
+    if rec.meta:
+        return rec.meta
     if rec.r2_meta_key:
-        data = get_storage().get_bytes(rec.r2_meta_key)
-        return json.loads(data.decode("utf-8"))
+        try:
+            data = get_storage().get_bytes(rec.r2_meta_key)
+            return json.loads(data.decode("utf-8"))
+        except Exception:
+            pass
     return {
         "name": rec.name, "model_type": rec.model_type, "game_id": rec.game_id,
         "features": rec.features or [], "actions": rec.actions or [],

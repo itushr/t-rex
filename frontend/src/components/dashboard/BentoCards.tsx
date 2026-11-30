@@ -1,27 +1,215 @@
-import { Cog, Lock, HardDrive, Clock4 } from "lucide-react";
+import { useState, useRef } from "react";
+import {
+  Cog,
+  Lock,
+  HardDrive,
+  Clock4,
+  Info,
+  Pencil,
+  Trash2,
+  Play,
+  Download,
+  Database,
+  Cpu,
+  Eye,
+} from "lucide-react";
 import { timeAgo } from "../../utils/time";
 import { getGameDefinition } from "../../constants/games";
+import {
+  Menubar,
+  MenubarMenu,
+  MenubarTrigger,
+  MenubarContent,
+  MenubarItem,
+} from "../ui/menubar";
+import { cn } from "cn";
+
+interface MenuItemConfig {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  isDestructive?: boolean;
+}
+
+function getMenuItemsForKind(kind: string): MenuItemConfig[] {
+  const items: MenuItemConfig[] = [];
+
+  // Common: info
+  items.push({
+    id: "details",
+    label: "View Details",
+    icon: <Info className="size-4 shrink-0 text-neutral-400 group-hover:text-white group-focus:text-white transition-colors" />,
+  });
+
+  // Kind-specific
+  if (kind === "model") {
+    items.push(
+      {
+        id: "autoplay",
+        label: "Start Autoplay",
+        icon: <Play className="size-4 shrink-0 text-neutral-400 group-hover:text-white group-focus:text-white transition-colors" />,
+      },
+      {
+        id: "download",
+        label: "Download Model",
+        icon: <Download className="size-4 shrink-0 text-neutral-400 group-hover:text-white group-focus:text-white transition-colors" />,
+      },
+      {
+        id: "dataset",
+        label: "Download Dataset",
+        icon: <Database className="size-4 shrink-0 text-neutral-400 group-hover:text-white group-focus:text-white transition-colors" />,
+      }
+    );
+  } else if (kind === "gameplay") {
+    items.push(
+      {
+        id: "train-model",
+        label: "Start Training",
+        icon: <Cpu className="size-4 shrink-0 text-neutral-400 group-hover:text-white group-focus:text-white transition-colors" />,
+      },
+      {
+        id: "download",
+        label: "Download Gameplay",
+        icon: <Download className="size-4 shrink-0 text-neutral-400 group-hover:text-white group-focus:text-white transition-colors" />,
+      }
+    );
+  } else if (kind === "playback") {
+    items.push(
+      {
+        id: "visualize",
+        label: "Open Visualizer",
+        icon: <Eye className="size-4 shrink-0 text-neutral-400 group-hover:text-white group-focus:text-white transition-colors" />,
+      },
+      {
+        id: "download",
+        label: "Download Autoplay",
+        icon: <Download className="size-4 shrink-0 text-neutral-400 group-hover:text-white group-focus:text-white transition-colors" />,
+      }
+    );
+  }
+
+  // Common: rename
+  items.push({
+    id: "rename",
+    label: "Rename Model",
+    icon: <Pencil className="size-4 shrink-0 text-neutral-400 group-hover:text-white group-focus:text-white transition-colors" />,
+  });
+
+  // Common: delete (last, no separator)
+  items.push({
+    id: "delete",
+    label: "Delete Model",
+    icon: <Trash2 className="size-4 shrink-0 text-neutral-400 group-hover:text-white group-focus:text-white transition-colors" />,
+    isDestructive: true,
+  });
+
+  return items;
+}
 
 function CardShell({
-  title, subtitle = "Game", modelType = "Model",
-  timestamp, rowSpan, badge = "Private", icon = "/dino.svg", onClick,
+  title,
+  subtitle = "Game",
+  modelType = "Model",
+  kind = "model",
+  timestamp,
+  rowSpan,
+  badge = "Private",
+  icon = "/dino.svg",
+  onClick,
 }: {
-  title: string; subtitle?: string; modelType?: string;
-  timestamp: any; rowSpan: string; badge?: string; icon?: string; onClick?: () => void;
+  title: string;
+  subtitle?: string;
+  modelType?: string;
+  kind?: "model" | "gameplay" | "playback" | string;
+  timestamp: any;
+  rowSpan: string;
+  badge?: string;
+  icon?: string;
+  onClick?: () => void;
 }) {
+  const [menuValue, setMenuValue] = useState<string>("");
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setMenuValue("options");
+  };
+
+  const handleTouchStart = () => {
+    longPressTimerRef.current = setTimeout(() => {
+      setMenuValue("options");
+    }, 500);
+  };
+
+  const cancelLongPress = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const handleCardClick = () => {
+    if (menuValue) {
+      setMenuValue("");
+      return;
+    }
+    onClick?.();
+  };
+
+  const menuItems = getMenuItemsForKind(kind);
+
   return (
     <div
-      onClick={onClick}
-      className={`min-w-0 border-2 border-border rounded-xl text-card-foreground p-1 col-span-1 sm:col-span-2 ${rowSpan} ${
-        onClick ? "cursor-pointer transition-all hover:scale-[1.01]" : ""
+      onClick={handleCardClick}
+      onContextMenu={handleContextMenu}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={cancelLongPress}
+      onTouchMove={cancelLongPress}
+      className={`min-w-0 border-2 border-border rounded-xl text-card-foreground p-1 col-span-1 sm:col-span-2 select-none hover:border-muted-foreground/40 transition-colors ${rowSpan} ${
+        onClick ? "cursor-pointer" : ""
       }`}
     >
-      <div className="bg-card rounded-xl shadow-sm h-full p-5 flex flex-col justify-between hover:border-muted-foreground/40 transition-colors">
+      <div className="bg-card rounded-xl shadow-sm h-full p-5 flex flex-col justify-between">
         <div className="flex justify-between items-center">
           <div className="flex gap-2 items-center">
-            <button className="cursor-pointer" onClick={(e) => e.stopPropagation()}>
-              <Cog className="size-5" />
-            </button>
+            <Menubar
+              value={menuValue}
+              onValueChange={setMenuValue}
+              className="border-none bg-transparent p-0 h-auto shadow-none"
+            >
+              <MenubarMenu value="options">
+                <MenubarTrigger
+                  onClick={(e) => {
+                    e.stopPropagation();
+                  }}
+                  className="cursor-pointer"
+                >
+                  <Cog className="size-5" />
+                </MenubarTrigger>
+                <MenubarContent
+                  align="start"
+                  sideOffset={6}
+                  className="z-50 min-w-44 bg-neutral-950 text-white border border-neutral-800 rounded-xl p-1.5 flex flex-col gap-0.5"
+                >
+                  {menuItems.map((item) => (
+                    <MenubarItem
+                      key={item.id}
+                      variant={"default"}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                      }}
+                      className={cn(
+                        "group flex items-center gap-2.5 px-3 py-2 rounded-md cursor-pointer transition-colors outline-hidden select-nonetext-neutral-300"
+                      )}
+                    >
+                      {item.icon}
+                      <span>{item.label}</span>
+                    </MenubarItem>
+                  ))}
+                </MenubarContent>
+              </MenubarMenu>
+            </Menubar>
             <span className="text-xs text-foreground/80 truncate max-w-40">{title}</span>
           </div>
           <div className="flex justify-center items-center gap-3">
@@ -48,7 +236,15 @@ function CardShell({
   );
 }
 
-export function ModelCard({ model, isLocal, onClick }: { model: any; isLocal?: boolean; onClick?: () => void }) {
+export function ModelCard({
+  model,
+  isLocal,
+  onClick,
+}: {
+  model: any;
+  isLocal?: boolean;
+  onClick?: () => void;
+}) {
   const def = getGameDefinition(model.game_id || "");
   const title = model.display_name || (model.sr_no ? `Model #${model.sr_no}` : model.name);
   return (
@@ -57,6 +253,7 @@ export function ModelCard({ model, isLocal, onClick }: { model: any; isLocal?: b
       subtitle={def?.name || "Game"}
       icon={def?.thumbnail || "/dino.svg"}
       modelType={model.model_type?.replace(/_/g, " ") || "Decision Tree"}
+      kind="model"
       timestamp={model.timestamp || model.created_at || model.modified}
       rowSpan="row-span-1 sm:row-span-3"
       badge={isLocal ? "Local" : "Private"}
@@ -65,7 +262,15 @@ export function ModelCard({ model, isLocal, onClick }: { model: any; isLocal?: b
   );
 }
 
-export function GameplayCard({ gameplay, isLocal, onClick }: { gameplay: any; isLocal?: boolean; onClick?: () => void }) {
+export function GameplayCard({
+  gameplay,
+  isLocal,
+  onClick,
+}: {
+  gameplay: any;
+  isLocal?: boolean;
+  onClick?: () => void;
+}) {
   const def = getGameDefinition(gameplay.game_id || "");
   const title = gameplay.display_name || (gameplay.sr_no ? `Gameplay #${gameplay.sr_no}` : gameplay.name);
   return (
@@ -74,6 +279,7 @@ export function GameplayCard({ gameplay, isLocal, onClick }: { gameplay: any; is
       subtitle={def?.name || "Game"}
       icon={def?.thumbnail || "/dino.svg"}
       modelType="Gameplay"
+      kind="gameplay"
       timestamp={gameplay.timestamp || gameplay.created_at || gameplay.modified}
       rowSpan="row-span-1 sm:row-span-2"
       badge={isLocal ? "Local" : "Private"}
@@ -82,7 +288,15 @@ export function GameplayCard({ gameplay, isLocal, onClick }: { gameplay: any; is
   );
 }
 
-export function PlaybackCard({ playback, isLocal, onClick }: { playback: any; isLocal?: boolean; onClick?: () => void }) {
+export function PlaybackCard({
+  playback,
+  isLocal,
+  onClick,
+}: {
+  playback: any;
+  isLocal?: boolean;
+  onClick?: () => void;
+}) {
   const def = getGameDefinition(playback.game_id || "");
   const title = playback.display_name || (playback.sr_no ? `Autoplay #${playback.sr_no}` : (playback.filename || playback.name));
   return (
@@ -91,6 +305,7 @@ export function PlaybackCard({ playback, isLocal, onClick }: { playback: any; is
       subtitle={def?.name || "Game"}
       icon={def?.thumbnail || "/dino.svg"}
       modelType={playback.model_type?.replace(/_/g, " ") || "Autoplay"}
+      kind="playback"
       timestamp={playback.timestamp || playback.created_at || playback.modified}
       rowSpan="row-span-1 sm:row-span-2"
       badge={isLocal ? "Local" : "Private"}

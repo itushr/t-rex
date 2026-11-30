@@ -23,6 +23,10 @@ class BaseStorageService(ABC):
     def exists(self, key: str) -> bool:
         pass
 
+    @abstractmethod
+    def delete(self, key: str) -> bool:
+        pass
+
 
 class R2StorageService(BaseStorageService):
     def __init__(self):
@@ -58,6 +62,14 @@ class R2StorageService(BaseStorageService):
         clean_key = key.lstrip("/")
         try:
             self.client.head_object(Bucket=self.bucket, Key=clean_key)
+            return True
+        except Exception:
+            return False
+
+    def delete(self, key: str) -> bool:
+        clean_key = key.lstrip("/")
+        try:
+            self.client.delete_object(Bucket=self.bucket, Key=clean_key)
             return True
         except Exception:
             return False

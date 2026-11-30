@@ -64,16 +64,13 @@ def train_user_model(
     joblib.dump(bundle, buf)
     pkl_bytes = buf.getvalue()
     onnx_bytes = onx.SerializeToString()
-    meta_bytes = json.dumps(onnx_meta, indent=2).encode("utf-8")
 
     storage = get_storage()
     pkl_key = make_r2_key(user_id, gid, "models", f"{cname}.pkl")
     onnx_key = make_r2_key(user_id, gid, "models", f"{cname}.onnx")
-    meta_key = make_r2_key(user_id, gid, "models", f"{cname}_meta.json")
 
     storage.put_bytes(pkl_key, pkl_bytes, "application/octet-stream")
     storage.put_bytes(onnx_key, onnx_bytes, "application/octet-stream")
-    storage.put_bytes(meta_key, meta_bytes, "application/json")
 
     rec = create_model(
         db,
@@ -85,7 +82,8 @@ def train_user_model(
         model_type=model_type,
         r2_bundle_key=pkl_key,
         r2_onnx_key=onnx_key,
-        r2_meta_key=meta_key,
+        r2_meta_key=None,
+        meta=onnx_meta,
         accuracy=round(acc * 100, 2),
         features=features,
         actions=actions,

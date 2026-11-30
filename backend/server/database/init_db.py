@@ -12,6 +12,8 @@ MIGRATIONS = [
     "ALTER TABLE models ADD COLUMN IF NOT EXISTS display_name VARCHAR(128);",
     "ALTER TABLE playbacks ADD COLUMN IF NOT EXISTS sr_no INTEGER;",
     "ALTER TABLE playbacks ADD COLUMN IF NOT EXISTS display_name VARCHAR(128);",
+    "ALTER TABLE models ADD COLUMN IF NOT EXISTS meta JSONB;",
+    "ALTER TABLE models ADD COLUMN meta JSON;",
 ]
 
 
