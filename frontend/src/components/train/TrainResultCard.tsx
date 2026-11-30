@@ -17,9 +17,9 @@ export function TrainResultCard({ result, gameId = "trex", onNavigate }: Props) 
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="size-4 text-primary" />
-            <span className="font-medium text-sm text-foreground">Model Trained (In-Browser)</span>
+            <span className="font-medium text-sm text-foreground">Model Compiled</span>
           </div>
-          <span className="text-xs font-mono text-muted-foreground">{result.model_name}</span>
+          <span className="text-xs font-mono text-muted-foreground">{result.model_name}.onnx</span>
         </div>
 
         <div className="grid grid-cols-4 gap-2 text-center">

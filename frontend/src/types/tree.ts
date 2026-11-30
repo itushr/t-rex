@@ -1,15 +1,14 @@
 export interface TreeDistribution {
-  jump?: number;
-  duck?: number;
-  none?: number;
-  [key: string]: number | undefined;
+  jump: number;
+  duck: number;
+  none: number;
+  [key: string]: number;
 }
 
 export interface TreeNode {
   id: number;
   depth: number;
   is_leaf: boolean;
-  isLeaf?: boolean;
   samples: number;
   impurity: number;
   prediction: string;
@@ -18,7 +17,6 @@ export interface TreeNode {
   threshold?: number;
   distribution?: TreeDistribution;
   counts?: Record<string, number>;
-  value?: number[];
   left?: TreeNode;
   right?: TreeNode;
   x?: number;

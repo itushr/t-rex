@@ -32,19 +32,18 @@ export async function getPrivateGameplay(name: string): Promise<any> {
   return r.json();
 }
 
-export async function savePrivateTrainedModel(payload: any): Promise<any> {
-  const r = await authFetch("/api/private/models/save-tree", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+export async function trainPrivateModel(payload: any): Promise<any> {
+  const r = await authFetch("/api/private/models/train", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
   });
-  const data = await r.json().catch(() => ({}));
   if (!r.ok) {
-    const d = data.detail;
-    throw new Error(typeof d === "string" ? d : (d ? JSON.stringify(d) : `Save model error: ${r.status}`));
+    let msg = `HTTP ${r.status}`;
+    try { msg = (await r.json()).detail || msg; } catch { msg = (await r.text().catch(() => "")) || msg; }
+    throw new Error(msg);
   }
-  return data;
+  return r.json();
 }
-
-export const trainPrivateModel = savePrivateTrainedModel;
 
 export async function listPrivateModels(): Promise<any[]> {
   const r = await authFetch("/api/private/models");
@@ -58,7 +57,7 @@ export async function savePrivateQTableModel(payload: {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  const data = await r.json().catch(() => ({}));
+  const data = await r.json();
   if (!r.ok) throw new Error(data.detail || "Failed to save Q-table model");
   return data;
 }

@@ -5,14 +5,14 @@ import { TrimGameplayStep } from "../components/train/TrimGameplayStep";
 import { ModelSelectStep } from "../components/train/ModelSelectStep";
 import { FeatureSelectStep } from "../components/train/FeatureSelectStep";
 import { TrainResultCard } from "../components/train/TrainResultCard";
-import { getPrivateGameplay, savePrivateTrainedModel } from "../services/privateApi";
+import { getPrivateGameplay, trainPrivateModel } from "../services/privateApi";
 import { getGameFeatures, getGameTrainModels, getDefaultModel, getDefaultFeatures } from "../games";
-import { trainBrowserModel } from "../models/trainer";
-import { useDashboardStore } from "../stores/dashboardStore";
 import Header from "../components/Header";
 
 function defaultTrim(len: number): [number, number] {
-  return len <= 20 ? [0, len] : [Math.min(25, Math.max(2, Math.floor(len * 0.08))), len - Math.min(25, Math.max(2, Math.floor(len * 0.08)))];
+  if (len <= 20) return [0, len];
+  const trim = Math.min(25, Math.max(2, Math.floor(len * 0.08)));
+  return [trim, len - trim];
 }
 
 export function Train({ gameId = "trex" }: { gameId?: string }) {
@@ -31,24 +31,27 @@ export function Train({ gameId = "trex" }: { gameId?: string }) {
     const parsed: GameSample[] = raw ? JSON.parse(raw) : [];
     if (parsed.length) { setSamples(parsed); setTrimRange(defaultTrim(parsed.length)); return; }
     const q = new URLSearchParams(window.location.search).get("gameplay");
-    if (q) getPrivateGameplay(q).then((d) => d?.samples && (setSamples(d.samples), setTrimRange(defaultTrim(d.samples.length)))).catch(() => {});
+    if (q) {
+      getPrivateGameplay(q).then((d) => {
+        if (d?.samples) { setSamples(d.samples); setTrimRange(defaultTrim(d.samples.length)); }
+      }).catch(() => { });
+    }
   }, [gameId]);
 
-  const nav = (url: string) => { window.history.pushState(null, "", url); window.dispatchEvent(new PopStateEvent("popstate")); };
+  const nav = (url: string) => {
+    window.history.pushState(null, "", url);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  };
 
   const handleTrain = async () => {
     if (!samples.length) return;
     setLoading(true); setError(null);
     try {
-      const activeSamples = samples.slice(trimRange[0], trimRange[1]);
-      const trained = trainBrowserModel(modelType, activeSamples, features, { gameId });
-      const saved = await savePrivateTrainedModel({
-        model_name: trained.model_name, game_id: gameId, model_type: trained.model_type,
-        accuracy: trained.accuracy, samples: trained.samples, features: trained.features,
-        actions: trained.actions, tree: (trained as any).tree, trees: (trained as any).trees,
+      const data = await trainPrivateModel({
+        samples: samples.slice(trimRange[0], trimRange[1]),
+        model_type: modelType, selected_features: features, game_id: gameId,
       });
-      useDashboardStore.getState().invalidate();
-      setResult({ ...trained, model_name: saved.model_name || trained.model_name });
+      setResult(data);
     } catch (err: any) { setError(err?.message || String(err)); }
     finally { setLoading(false); }
   };
@@ -85,7 +88,7 @@ export function Train({ gameId = "trex" }: { gameId?: string }) {
           className="w-full py-3 px-6 rounded-xl bg-primary text-primary-foreground font-medium text-sm hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
         >
           {loading && <Loader2 className="size-4 animate-spin" />}
-          <span>{loading ? "Training in Browser..." : `Train ${modelType.replace("_", " ")} (${activeCount} frames)`}</span>
+          <span>{loading ? "Training..." : `Train ${modelType.replace("_", " ")} (${activeCount} frames)`}</span>
         </button>
       </div>
     </div>
