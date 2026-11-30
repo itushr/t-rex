@@ -4,6 +4,7 @@ import { FeatureOption } from "../types/train";
 import type { GameStatus } from "../game/useGameRunnerControls";
 import { trexAdapter, TREX_FEATURES, useDinoRL, OnnxDinoAutoplay } from "../games/t-rex";
 import { flappyAdapter, FLAPPY_FEATURES, useFlappyRL, OnnxFlappyAutoplay } from "../games/flappy-bird";
+import { pacmanAdapter, PACMAN_FEATURES } from "../games/pacman";
 
 export interface GameDefinition {
   id: string; name: string; thumbnail: string; description: string; icon?: string;
@@ -57,6 +58,38 @@ export const SUPPORTED_GAMES: GameDefinition[] = [
       };
     },
     createAutoplay: () => new OnnxFlappyAutoplay(),
+  },
+  {
+    id: "pacman",
+    name: "Pac-Man",
+    thumbnail: "/games/pacman/preview.png",
+    description: "Classic arcade maze navigation and ghost avoidance game",
+    icon: "ghost",
+    isAvailable: true,
+    hasSound: true,
+    hasRecorder: true,
+    hasController: true,
+    aliases: ["pacman", "pac-man"],
+    availableModels: [],
+    supportedModels: [],
+    default_model: "",
+    default_features: ["pacman_x", "pacman_y", "pacman_dir", "closest_ghost_dist"],
+    gameComponent: lazy(() => import("../games/pacman/game")),
+    adapter: pacmanAdapter,
+    features: PACMAN_FEATURES,
+    useRL: () => ({
+      tries: 0,
+      repeat: false,
+      setRepeat: () => {},
+      config: {},
+      updateConfig: () => {},
+      getQTableEntries: () => [],
+      getRawQTable: () => ({}),
+      getEpsilon: () => 0,
+      actions: ["none", "up", "down", "left", "right"],
+      stateHeader: "State",
+    }),
+    createAutoplay: () => null,
   },
 ];
 
