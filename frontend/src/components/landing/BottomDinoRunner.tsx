@@ -9,7 +9,7 @@ export function BottomDinoRunner() {
     const cvs = canvasRef.current; if (!cvs) return;
     const ctx = cvs.getContext("2d"); if (!ctx) return;
     const img = new Image();
-    img.src = "/assets/default_100_percent/100-offline-sprite.png";
+    img.src = "/games/t-rex/default_100_percent/100-offline-sprite.png";
 
     const updateSize = () => { cvs.width = window.innerWidth; cvs.height = 200; };
     updateSize();
@@ -57,7 +57,7 @@ export function BottomDinoRunner() {
         }
       }
 
-      if (img.complete) {
+      if (img.complete && img.naturalWidth > 0) {
         for (let x = groundX; x < cvs.width + 600; x += 600) ctx.drawImage(img, 2, 54, 600, 12, x, GY - 4, 600, 12);
         if (isJumping) ctx.drawImage(img, 848, 2, 44, 47, DX, GY - 47 * S + dinoY, 44 * S, 47 * S);
         else if (isDucking) ctx.drawImage(img, tick % 14 < 7 ? 1112 : 1171, 19, 59, 30, DX, GY - 30 * S, 59 * S, 30 * S);
