@@ -7,54 +7,14 @@ import {
   PACMAN_FEATURE_CONFIGS,
   PacmanAction,
 } from "./constants";
+import { extractCurrentPacmanFeatures, PacmanFeatureSample } from "./recorder";
 import { getPacmanState } from "./game/pacmanCore";
 
-export interface PacmanSample {
-  pacman_x: number;
-  pacman_y: number;
-  pacman_dir: number;
-  blinky_dist: number;
-  pinky_dist: number;
-  inky_dist: number;
-  clyde_dist: number;
-  closest_ghost_dist: number;
+export interface PacmanSample extends PacmanFeatureSample {
   action: PacmanAction;
 }
 
-export function extractPacmanFeatures(state: ReturnType<typeof getPacmanState>) {
-  if (!state) {
-    return {
-      pacman_x: 276,
-      pacman_y: 416,
-      pacman_dir: 3,
-      blinky_dist: 999,
-      pinky_dist: 999,
-      inky_dist: 999,
-      clyde_dist: 999,
-      closest_ghost_dist: 999,
-    };
-  }
-
-  const px = state.pacmanX;
-  const py = state.pacmanY;
-  const ghosts = state.ghosts;
-  const dBlinky = Math.hypot(ghosts.blinky.x - px, ghosts.blinky.y - py);
-  const dPinky = Math.hypot(ghosts.pinky.x - px, ghosts.pinky.y - py);
-  const dInky = Math.hypot(ghosts.inky.x - px, ghosts.inky.y - py);
-  const dClyde = Math.hypot(ghosts.clyde.x - px, ghosts.clyde.y - py);
-  const closest = Math.min(dBlinky, dPinky, dInky, dClyde);
-
-  return {
-    pacman_x: px,
-    pacman_y: py,
-    pacman_dir: state.pacmanDirection,
-    blinky_dist: Number(dBlinky.toFixed(1)),
-    pinky_dist: Number(dPinky.toFixed(1)),
-    inky_dist: Number(dInky.toFixed(1)),
-    clyde_dist: Number(dClyde.toFixed(1)),
-    closest_ghost_dist: Number(closest.toFixed(1)),
-  };
-}
+export { extractCurrentPacmanFeatures };
 
 export const pacmanAdapter: GameAdapter<PacmanSample> = {
   id: "pacman",
@@ -73,6 +33,7 @@ export const pacmanAdapter: GameAdapter<PacmanSample> = {
   isGameCrashed: (win) => Boolean(win?.GAMEOVER),
   restartGame: (win) => {
     if (typeof win?.initGame === "function") win.initGame(true);
+    if (typeof win?.startPacmanDirectly === "function") win.startPacmanDirectly();
   },
   pauseGame: (win) => {
     if (typeof win?.pauseGame === "function") win.pauseGame();
@@ -90,8 +51,9 @@ export const pacmanAdapter: GameAdapter<PacmanSample> = {
   snapshot: (_runner, action) => {
     const state = getPacmanState();
     if (!state || state.isGameOver) return null;
+    const features = extractCurrentPacmanFeatures();
     return {
-      ...extractPacmanFeatures(state),
+      ...features,
       action: (action as PacmanAction) || "none",
     };
   },

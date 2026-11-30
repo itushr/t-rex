@@ -62,7 +62,7 @@ def train_private(req: TrainModelRequest, user_id: str = Depends(get_current_use
         samples = pd.read_csv(io.BytesIO(get_storage().get_bytes(rec.r2_key))).to_dict(orient="records")
     if not samples:
         raise HTTPException(status_code=400, detail="Samples or gameplay_name required")
-    gid = req.game_id or ("flappy-bird" if samples and "bird_y" in samples[0] else "dino")
+    gid = req.game_id or ("flappy-bird" if samples and "bird_y" in samples[0] else ("pacman" if samples and ("pacman_tile_x" in samples[0] or "pacman_x" in samples[0]) else "dino"))
     return train_user_model(db, user_id, samples, req.model_name, req.model_type, req.selected_features, gid)
 
 

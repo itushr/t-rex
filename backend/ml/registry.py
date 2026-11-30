@@ -3,6 +3,7 @@ from ml.base.game_adapter import BaseGameAdapter
 from ml.base.model_adapter import BaseModelAdapter
 from ml.games.dino_adapter import DinoGameAdapter
 from ml.games.flappy_bird_adapter import FlappyBirdGameAdapter
+from ml.games.pacman_adapter import PacmanGameAdapter
 from ml.models.decision_tree_adapter import DecisionTreeAdapter
 from ml.models.random_forest_adapter import RandomForestAdapter
 
@@ -26,6 +27,8 @@ def get_game_adapter(game_id: str = "dino") -> BaseGameAdapter:
         return _GAMES.get("dino") or _GAMES.get("trex") or _GAMES["t-rex"]
     if norm in ("flappy-bird", "flappybird", "flappy"):
         return _GAMES.get("flappy-bird") or _GAMES.get("flappybird")
+    if norm in ("pacman", "pac-man"):
+        return _GAMES["pacman"]
     if norm in _GAMES:
         return _GAMES[norm]
     if game_id in _GAMES:
@@ -55,5 +58,8 @@ flappy = FlappyBirdGameAdapter()
 register_game(flappy)
 _GAMES["flappybird"] = flappy
 _GAMES["flappy-bird"] = flappy
+pacman = PacmanGameAdapter()
+register_game(pacman)
+_GAMES["pac-man"] = pacman
 register_model(DecisionTreeAdapter())
 register_model(RandomForestAdapter())

@@ -43,7 +43,7 @@ def save_user_gameplay(
 ):
     if not req.samples:
         raise HTTPException(status_code=400, detail="Cannot save empty gameplay")
-    gid = req.game_id or ("flappy-bird" if "bird_y" in req.samples[0] else "dino")
+    gid = req.game_id or ("flappy-bird" if "bird_y" in req.samples[0] else ("pacman" if ("pacman_tile_x" in req.samples[0] or "pacman_x" in req.samples[0]) else "dino"))
     raw_name = req.name or f"gameplay_{time.strftime('%Y%m%d_%H%M%S')}"
     clean_name = sanitize_name(raw_name)
     fname = f"{clean_name}.csv"
