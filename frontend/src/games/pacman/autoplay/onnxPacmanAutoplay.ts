@@ -1,6 +1,7 @@
 import * as ort from "onnxruntime-web";
 import { authFetch } from "../../../services/guestAuth";
 import { extractCurrentPacmanFeatures, PacmanFeatureSample } from "../recorder";
+import { extractPacmanRLState, serializePacmanState } from "../rl";
 import { PacmanController } from "../controller";
 
 ort.env.wasm.wasmPaths = "/ort/";
@@ -64,7 +65,19 @@ export class OnnxPacmanAutoplay {
         const raw = extractCurrentPacmanFeatures(win);
         let action = "none";
 
-        if (this.session) {
+        if (this.qTable) {
+          const rlState = extractPacmanRLState(win);
+          const qvals = this.qTable[serializePacmanState(rlState)];
+          if (qvals) {
+            let maxQ = -Infinity;
+            for (const [a, q] of Object.entries(qvals)) {
+              if (q > maxQ) {
+                maxQ = q;
+                action = a;
+              }
+            }
+          }
+        } else if (this.session) {
           const vec = new Float32Array(this.features.map((f) => Number((raw as any)[f] ?? 0.0)));
           const tensor = new ort.Tensor("float32", vec, [1, vec.length]);
           const results = await this.session.run({ [this.session.inputNames[0]]: tensor });

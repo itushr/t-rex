@@ -17,3 +17,4 @@ export type { PacmanAction } from "./constants";
 export { OnnxPacmanAutoplay } from "./autoplay/onnxPacmanAutoplay";
 export type { PacmanAutoplayStep } from "./autoplay/onnxPacmanAutoplay";
 export { extractPacmanGrid, pixelToTile, GRID_COLS, GRID_ROWS } from "./recorder/grid";
+export * from "./rl";

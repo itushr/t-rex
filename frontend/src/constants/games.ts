@@ -4,7 +4,7 @@ import { FeatureOption } from "../types/train";
 import type { GameStatus } from "../game/useGameRunnerControls";
 import { trexAdapter, TREX_FEATURES, useDinoRL, OnnxDinoAutoplay } from "../games/t-rex";
 import { flappyAdapter, FLAPPY_FEATURES, useFlappyRL, OnnxFlappyAutoplay } from "../games/flappy-bird";
-import { pacmanAdapter, PACMAN_FEATURES, PACMAN_DEFAULT_FEATURES, OnnxPacmanAutoplay } from "../games/pacman";
+import { pacmanAdapter, PACMAN_FEATURES, PACMAN_DEFAULT_FEATURES, OnnxPacmanAutoplay, usePacmanRL } from "../games/pacman";
 
 export interface GameDefinition {
   id: string; name: string; thumbnail: string; description: string; icon?: string;
@@ -70,25 +70,14 @@ export const SUPPORTED_GAMES: GameDefinition[] = [
     hasRecorder: true,
     hasController: true,
     aliases: ["pacman", "pac-man"],
-    availableModels: ["decision_tree", "random_forest"],
-    supportedModels: ["decision_tree", "random_forest"],
+    availableModels: ["decision_tree", "random_forest", "q_learning"],
+    supportedModels: ["decision_tree", "random_forest", "q_learning"],
     default_model: "decision_tree",
     default_features: PACMAN_DEFAULT_FEATURES,
     gameComponent: lazy(() => import("../games/pacman/game")),
     adapter: pacmanAdapter,
     features: PACMAN_FEATURES,
-    useRL: () => ({
-      tries: 0,
-      repeat: false,
-      setRepeat: () => {},
-      config: {},
-      updateConfig: () => {},
-      getQTableEntries: () => [],
-      getRawQTable: () => ({}),
-      getEpsilon: () => 0,
-      actions: ["none", "up", "down", "left", "right"],
-      stateHeader: "State",
-    }),
+    useRL: (ref, status, restart) => usePacmanRL(ref, status, restart),
     createAutoplay: () => new OnnxPacmanAutoplay(),
   },
 ];
