@@ -1,140 +1,153 @@
-@font-face {
-  font-family: 'Quadrit';
-  src: url('/games/pacman/css/Quadrit.ttf') format('truetype');
+@font-face { 
+	font-family: 'Quadrit'; 
+	src: url('/games/pacman/css/Quadrit.ttf'); 
 }
 
 .pacman-root {
-  font-family: Quadrit, 'Press Start 2P', monospace, sans-serif;
-  color: #fff;
-  user-select: none;
-  background-color: #000;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
+	width: 100%;
+	height: 100%;
+	background-color: #000;
+	position: relative;
+	overflow: hidden;
+	user-select: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 }
 
-.pacman-root * {
-  font-family: Quadrit, 'Press Start 2P', monospace, sans-serif;
+.pacman-root * { 
+	font-family: Quadrit, sans-serif;
+	font-size: 20px;
+	color: #fff;
+	box-sizing: content-box;
 }
 
-#pacman-panel {
-  width: 550px;
-  height: 640px;
-  position: relative;
-  background-color: #000;
-  margin: 0 auto;
+.pacman-root #score, 
+.pacman-root #highscore  { 
+	position: absolute;
+	display: inline;
+	top: 70px;
+	margin: 0px;
+	padding: 0px;
+	width: 160px;
+}
+.pacman-root #highscore { 
+	left: 180px;
+}
+.pacman-root #score h2, 
+.pacman-root #score span, 
+.pacman-root #highscore h2, 
+.pacman-root #highscore span { 
+	display: block;
+	text-transform: uppercase;
+	font-weight: normal;
+	letter-spacing: 2px;
+	font-size: 16px;
+	height: 21px;
+	margin: 0px;
+	padding: 0px;
+	text-align: right;
+	padding-right: 15px;
+}
+.pacman-root #score span, 
+.pacman-root #highscore span { 
+	padding-right: 0px;
+}
+.pacman-root #highscore span { 
+	padding-right: 40px;
+}
+.pacman-root #message { 
+	position: absolute;
+	display: inline;
+	top: 413px;
+	left: 180px;
+	margin: 0px;
+	padding: 0px;
+	width: 210px;
+	height: 30px;
+	text-transform: uppercase;
+	font-weight: normal;
+	letter-spacing: 2px;
+	font-size: 20px;
+	color: #fff200;
+	text-align: center;
+	z-index: 1000;
+}
+.pacman-root #message.red { 
+	color: red;
 }
 
-#pacman-score,
-#pacman-highscore {
-  position: absolute;
-  top: 10px;
-  width: 160px;
-  margin: 0;
-  padding: 0;
+.pacman-root span.combo, 
+.pacman-root span.fruits { 
+	position: absolute;
+	letter-spacing: 1.5px;
+	font-size: 14px;
+	color: #89dfff;
+	font-weight: normal;
+	z-index: 1000;
 }
 
-#pacman-score {
-  left: 30px;
+.pacman-root #panel { 
+	width: 550px;
+	height: 690px;
+	margin: auto;
+	margin-top: 10px;
+	position: relative;
+	padding: 5px 10px 10px 10px;
+	background-color: #000;
+}			
+.pacman-root #board, 
+.pacman-root #canvas-board, 
+.pacman-root #canvas-paths, 
+.pacman-root #canvas-fruits, 
+.pacman-root #canvas-pacman, 
+.pacman-root #canvas-bubbles, 
+.pacman-root #canvas-ghost-blinky, 
+.pacman-root #canvas-ghost-pinky, 
+.pacman-root #canvas-ghost-inky, 
+.pacman-root #canvas-ghost-clyde { 
+	width: 550px;
+	height: 550px;
+	position: absolute;
+}
+.pacman-root #canvas-paths { 
+	display: none;
+}
+.pacman-root #board {  
+	position: relative;
 }
 
-#pacman-highscore {
-  right: 30px;
+.pacman-root #canvas-lifes, 
+.pacman-root #canvas-level-fruits { 
+	height: 30px;
+	top: 670px;
+	position: absolute;
+	z-index: 111111;
+}
+.pacman-root #canvas-lifes { 
+	width: 120px;
+	left: 50px;
+}
+.pacman-root #canvas-level-fruits { 
+	width: 265px;
+	right: 50px;
 }
 
-#pacman-score h2,
-#pacman-score span,
-#pacman-highscore h2,
-#pacman-highscore span {
-  display: block;
-  text-transform: uppercase;
-  font-weight: normal;
-  letter-spacing: 2px;
-  font-size: 16px;
-  height: 22px;
-  margin: 0;
-  padding: 0;
-  text-align: center;
+.pacman-root #canvas-panel-title-pacman { 
+	background-color: #000;
+	position: absolute;
+	top: 6px;
+	left: 47px;
+	height: 32px;
+	width: 38px;
 }
 
-#pacman-score h2,
-#pacman-highscore h2 {
-  color: #fff;
-}
-
-#pacman-score span,
-#pacman-highscore span {
-  color: #fff;
-}
-
-#pacman-board {
-  width: 550px;
-  height: 550px;
-  position: absolute;
-  top: 55px;
-  left: 0;
-}
-
-#pacman-board canvas {
-  width: 550px;
-  height: 550px;
-  position: absolute;
-  top: 0;
-  left: 0;
-}
-
-#canvas-paths {
-  display: none;
-}
-
-#canvas-lifes,
-#canvas-level-fruits {
-  height: 30px;
-  position: absolute;
-  top: 610px;
-  z-index: 10;
-}
-
-#canvas-lifes {
-  width: 120px;
-  left: 50px;
-}
-
-#canvas-level-fruits {
-  width: 265px;
-  right: 50px;
-}
-
-#pacman-message {
-  position: absolute;
-  top: 413px;
-  left: 170px;
-  width: 210px;
-  height: 30px;
-  text-transform: uppercase;
-  font-weight: normal;
-  letter-spacing: 2px;
-  font-size: 20px;
-  color: #fff200;
-  text-align: center;
-  z-index: 20;
-  pointer-events: none;
-}
-
-#pacman-message.red {
-  color: #ff2222;
-}
-
-span.combo,
-span.fruits {
-  position: absolute;
-  letter-spacing: 1.5px;
-  font-size: 14px;
-  color: #89dfff;
-  font-weight: normal;
-  z-index: 15;
+.pacman-root h1 { 
+	margin: 0px 0px 74px 0px;
+	padding: 0px;
+	font-size: 24px;
+	letter-spacing: 3px;
+	color: #fff;
+	text-transform: uppercase;
+	font-style: normal;
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import "./pacman.css";
-import { PacmanEngine } from "./pacmanEngine";
+import { startPacmanGame, stopPacmanGame } from "./pacmanCore";
 import { pacmanSoundManager } from "../sounds";
 import { createPacmanController, PacmanController } from "../controller";
 import type { GameStatus } from "../../../game/useGameRunnerControls";
@@ -10,7 +10,7 @@ export interface PacmanGameProps {
   soundEnabled?: boolean;
   onStatusChange?: (status: GameStatus) => void;
   onReady?: (controller: PacmanController) => void;
-  onEngineInstance?: (engine: PacmanEngine) => void;
+  onEngineInstance?: (instance: any) => void;
 }
 
 export function PacmanGame({
@@ -21,9 +21,6 @@ export function PacmanGame({
   onEngineInstance,
 }: PacmanGameProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const panelRef = useRef<HTMLDivElement | null>(null);
-  const engineRef = useRef<PacmanEngine | null>(null);
-
   const onReadyRef = useRef(onReady);
   const onEngineInstanceRef = useRef(onEngineInstance);
   const onStatusChangeRef = useRef(onStatusChange);
@@ -47,8 +44,8 @@ export function PacmanGame({
       if (!containerRef.current) return;
       const { clientWidth, clientHeight } = containerRef.current;
       if (!clientWidth || !clientHeight) return;
-      const s = Math.min(clientWidth / 550, clientHeight / 640);
-      setScale(Math.max(0.2, Math.min(s, 1.2)));
+      const s = Math.min(clientWidth / 570, clientHeight / 720);
+      setScale(Math.max(0.3, Math.min(s, 1.2)));
     };
 
     updateScale();
@@ -57,24 +54,21 @@ export function PacmanGame({
   }, []);
 
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
     pacmanSoundManager.setSoundEnabled(soundEnabledRef.current);
 
-    const engine = new PacmanEngine(container);
-    engineRef.current = engine;
-    (window as any).pacmanEngine = engine;
-
-    engine.onStatusChange = (status) => {
+    (window as any).onPacmanStatusChange = (status: GameStatus) => {
       onStatusChangeRef.current?.(status);
     };
 
-    onReadyRef.current?.(createPacmanController(engine));
-    onEngineInstanceRef.current?.(engine);
+    startPacmanGame();
+
+    const controller = createPacmanController();
+    onReadyRef.current?.(controller);
+    onEngineInstanceRef.current?.(window);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!interactiveRef.current) return;
+      const win = window as any;
 
       let direction: number | null = null;
       if (e.code === "ArrowRight" || e.code === "KeyD") direction = 1;
@@ -84,32 +78,26 @@ export function PacmanGame({
 
       if (direction !== null) {
         e.preventDefault();
-        if (engine.isGameOver) {
-          engine.restart();
-          engine.setDirection(direction);
-        } else if (!engine.isStarted) {
-          engine.start(direction);
-        } else if (engine.isPaused) {
-          engine.resume();
-          engine.setDirection(direction);
-        } else {
-          engine.setDirection(direction);
+        if (typeof win.startPacmanDirectly === "function") {
+          win.startPacmanDirectly(direction);
+        } else if (typeof win.movePacman === "function") {
+          win.movePacman(direction);
         }
       } else if (e.code === "KeyP") {
         e.preventDefault();
-        if (engine.isPaused) {
-          engine.resume();
-        } else if (engine.isStarted) {
-          engine.pause();
+        if (win.PAUSE) {
+          win.resumeGame?.();
+        } else {
+          win.pauseGame?.();
         }
       } else if (e.code === "Space") {
         e.preventDefault();
-        if (engine.isGameOver) {
-          engine.restart();
-        } else if (!engine.isStarted) {
-          engine.start();
-        } else if (engine.isPaused) {
-          engine.resume();
+        if (win.GAMEOVER) {
+          win.initGame?.(true);
+        } else if (win.PAUSE) {
+          win.resumeGame?.();
+        } else if (typeof win.startPacmanDirectly === "function") {
+          win.startPacmanDirectly();
         }
       }
     };
@@ -118,8 +106,8 @@ export function PacmanGame({
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
-      engine.destroy();
-      (window as any).pacmanEngine = null;
+      stopPacmanGame();
+      (window as any).onPacmanStatusChange = null;
     };
   }, []);
 
@@ -129,22 +117,23 @@ export function PacmanGame({
       className="pacman-root relative w-full h-full flex items-center justify-center bg-black overflow-hidden select-none"
     >
       <div
-        ref={panelRef}
-        id="pacman-panel"
+        id="panel"
         style={{
           transform: `scale(${scale})`,
           transformOrigin: "center center",
         }}
       >
-        <div id="pacman-score">
+        <h1>pac-man</h1>
+        <canvas id="canvas-panel-title-pacman" width="38" height="32" />
+        <div id="score">
           <h2>1UP</h2>
           <span>00</span>
         </div>
-        <div id="pacman-highscore">
-          <h2>HIGH SCORE</h2>
+        <div id="highscore">
+          <h2>High Score</h2>
           <span>00</span>
         </div>
-        <div id="pacman-board">
+        <div id="board">
           <canvas id="canvas-board" width="550" height="550" />
           <canvas id="canvas-paths" width="550" height="550" />
           <canvas id="canvas-bubbles" width="550" height="550" />
@@ -154,10 +143,10 @@ export function PacmanGame({
           <canvas id="canvas-ghost-pinky" width="550" height="550" />
           <canvas id="canvas-ghost-inky" width="550" height="550" />
           <canvas id="canvas-ghost-clyde" width="550" height="550" />
-          <div id="pacman-message">READY!</div>
         </div>
-        <canvas id="canvas-lifes" width="550" height="30" />
-        <canvas id="canvas-level-fruits" width="550" height="30" />
+        <canvas id="canvas-lifes" width="120" height="30" />
+        <canvas id="canvas-level-fruits" width="265" height="30" />
+        <div id="message" />
       </div>
     </div>
   );
