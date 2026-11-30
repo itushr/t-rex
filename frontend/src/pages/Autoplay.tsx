@@ -8,68 +8,62 @@ import type { GameStatus } from "../game/useGameRunnerControls";
 export function Autoplay({ gameId = "t-rex", modelName, isPrivate = false }: {
   gameId?: string; modelName: string; isPrivate?: boolean;
 }) {
-  const normId = normalizeGameId(gameId);
-  const def = useMemo(() => getGameDefinition(normId), [normId]);
+  const normId = normalizeGameId(gameId), def = useMemo(() => getGameDefinition(normId), [normId]);
   const [gameStatus, setGameStatus] = useState<GameStatus>("paused");
   const [soundEnabled, setSoundEnabled] = useState(false);
-  const hasAutoUnmutedRef = useRef(false);
-  const controllerRef = useRef<any>(null), engineRef = useRef<any>(null);
-  const autoplayRef = useRef<any>(null);
+  const [modelLoading, setModelLoading] = useState(true);
+  const [gameLoading, setGameLoading] = useState(true);
+  const unmuted = useRef(false), ctrlRef = useRef<any>(null), engRef = useRef<any>(null), autoRef = useRef<any>(null);
 
-  if (!autoplayRef.current && def?.createAutoplay) {
-    autoplayRef.current = def.createAutoplay();
-  }
+  if (!autoRef.current && def?.createAutoplay) autoRef.current = def.createAutoplay();
+  const rec = useAutoplayPlaybackRecorder(gameStatus, autoRef.current, modelName, isPrivate);
+  const isLoading = modelLoading || gameLoading;
 
-  const rec = useAutoplayPlaybackRecorder(gameStatus, autoplayRef.current, modelName, isPrivate);
+  const toggleSound = useCallback(() => { unmuted.current = true; setSoundEnabled((p) => !p); }, []);
+  const startAutoplay = useCallback(() => { autoRef.current?.start?.(() => engRef.current); }, []);
+  const stopAutoplay = useCallback(() => { autoRef.current?.stop?.(); }, []);
 
-  const toggleSound = useCallback(() => {
-    hasAutoUnmutedRef.current = true;
-    setSoundEnabled((p) => !p);
-  }, []);
-
-  const startAutoplay = useCallback(() => {
-    autoplayRef.current?.start?.(() => engineRef.current);
-  }, []);
-
-  const stopAutoplay = useCallback(() => {
-    autoplayRef.current?.stop?.();
-  }, []);
-
-  const handleStatusChange = useCallback((nextStatus: GameStatus) => {
-    setGameStatus(nextStatus);
-    if (!hasAutoUnmutedRef.current && nextStatus === "playing") {
-      hasAutoUnmutedRef.current = true; setSoundEnabled(true);
-    }
-    if (nextStatus === "playing") startAutoplay(); else stopAutoplay();
-  }, [startAutoplay, stopAutoplay]);
+  const handleStatusChange = useCallback((next: GameStatus) => {
+    if (isLoading && next === "playing") { ctrlRef.current?.pause?.(); return; }
+    setGameStatus(next);
+    if (!unmuted.current && next === "playing") { unmuted.current = true; setSoundEnabled(true); }
+    if (next === "playing") startAutoplay(); else stopAutoplay();
+  }, [isLoading, startAutoplay, stopAutoplay]);
 
   const handlePlayToggle = useCallback(() => {
-    if (gameStatus === "crashed") controllerRef.current?.restart?.();
-    else if (gameStatus === "playing") controllerRef.current?.pause?.();
+    if (isLoading) return;
+    if (gameStatus === "crashed") ctrlRef.current?.restart?.();
+    else if (gameStatus === "playing") ctrlRef.current?.pause?.();
     else {
-      if (!hasAutoUnmutedRef.current) { hasAutoUnmutedRef.current = true; setSoundEnabled(true); }
-      controllerRef.current?.play?.();
+      if (!unmuted.current) { unmuted.current = true; setSoundEnabled(true); }
+      ctrlRef.current?.play?.();
     }
-  }, [gameStatus]);
+  }, [gameStatus, isLoading]);
 
-  const handleRestart = useCallback(() => controllerRef.current?.restart?.(), []);
+  const handleRestart = useCallback(() => { if (!isLoading) ctrlRef.current?.restart?.(); }, [isLoading]);
 
   useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
+    const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
       if (e.code === "Space" || e.code === "ArrowUp") {
+        if (isLoading) { e.preventDefault(); return; }
         if (gameStatus === "crashed") { e.preventDefault(); handleRestart(); }
         else if (gameStatus === "paused") { e.preventDefault(); handlePlayToggle(); }
       }
     };
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [gameStatus, handleRestart, handlePlayToggle]);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [gameStatus, handleRestart, handlePlayToggle, isLoading]);
 
   useEffect(() => {
-    autoplayRef.current?.init?.(modelName, isPrivate);
-    return () => stopAutoplay();
+    let active = true;
+    if (!modelName) { setModelLoading(false); return; }
+    setModelLoading(true);
+    Promise.resolve(autoRef.current?.init?.(modelName, isPrivate))
+      .then(() => { if (active) setModelLoading(false); })
+      .catch(() => { if (active) setModelLoading(false); });
+    return () => { active = false; stopAutoplay(); };
   }, [modelName, isPrivate, stopAutoplay]);
 
   if (!def) return <GameNotFound />;
@@ -80,9 +74,9 @@ export function Autoplay({ gameId = "t-rex", modelName, isPrivate = false }: {
       <Suspense fallback={<div className="text-muted-foreground text-xs">Loading game...</div>}>
         {GameComponent && (
           <GameComponent
-            interactive={false} soundEnabled={soundEnabled}
-            onStatusChange={handleStatusChange} onReady={(c: any) => { controllerRef.current = c; }}
-            onEngineInstance={(e: any) => { engineRef.current = e; }} onRunnerInstance={(r: any) => { engineRef.current = r; }}
+            interactive={false} soundEnabled={soundEnabled} onStatusChange={handleStatusChange}
+            onReady={(c: any) => { ctrlRef.current = c; setGameLoading(false); }}
+            onEngineInstance={(e: any) => { engRef.current = e; }} onRunnerInstance={(r: any) => { engRef.current = r; }}
           />
         )}
       </Suspense>
@@ -91,6 +85,7 @@ export function Autoplay({ gameId = "t-rex", modelName, isPrivate = false }: {
         gameStatus={gameStatus} onTogglePlayPause={handlePlayToggle} onRestart={handleRestart}
         soundDisabled={!def.hasSound} isRecording={rec.isRecording} isRecordingPaused={rec.isRecordingPaused}
         onToggleRecord={rec.toggleRecord} showVisualize={true} onVisualize={rec.visualizePlayback}
+        isLoading={isLoading}
       />
     </div>
   );

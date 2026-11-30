@@ -6,6 +6,7 @@ interface StopwatchTimerProps {
   ms: string;
   isRecording?: boolean;
   isRecordingPaused?: boolean;
+  isLoading?: boolean;
 }
 
 function Digit({ char }: { char: string }) {
@@ -33,7 +34,19 @@ export function StopwatchTimer({
   ms,
   isRecording = false,
   isRecordingPaused = false,
+  isLoading = false,
 }: StopwatchTimerProps) {
+  if (isLoading) {
+    return (
+      <div
+        className="flex items-center text-white tabular-nums select-none tracking-normal text-base sm:text-lg"
+        style={{ fontFamily: "'Press Start 2P', monospace" }}
+      >
+        Loading
+      </div>
+    );
+  }
+
   const isPulsing = isRecording && !isRecordingPaused;
 
   return (

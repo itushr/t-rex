@@ -10,23 +10,25 @@ export interface ImitationActionBarProps {
   gameStatus: GameStatus; soundEnabled: boolean; soundDisabled?: boolean;
   trainDisabled?: boolean; onPlayToggle: () => void;
   onToggleSound?: () => void; onForward?: () => void;
+  isLoading?: boolean;
 }
 
 export function ImitationActionBar({
   timer, isRecording, isRecordingPaused, gameStatus, soundEnabled,
   soundDisabled, trainDisabled, onPlayToggle, onToggleSound, onForward,
+  isLoading = false,
 }: ImitationActionBarProps) {
   const isCrashed = gameStatus === "crashed", isPlaying = gameStatus === "playing";
   return (
     <div className="flex gap-5 items-center pr-7">
-      <StopwatchTimer mins={timer.mins} secs={timer.secs} ms={timer.ms} isRecording={isRecording} isRecordingPaused={isRecordingPaused} />
+      <StopwatchTimer mins={timer.mins} secs={timer.secs} ms={timer.ms} isRecording={isRecording} isRecordingPaused={isRecordingPaused} isLoading={isLoading} />
       <Tooltip>
         <TooltipTrigger asChild>
-          <button type="button" onClick={onPlayToggle} className="cursor-pointer hover:opacity-80 p-0 m-0 bg-transparent text-white flex items-center">
+          <button type="button" disabled={isLoading} onClick={isLoading ? undefined : onPlayToggle} className={`p-0 m-0 bg-transparent text-white flex items-center ${isLoading ? "opacity-30 cursor-not-allowed" : "cursor-pointer hover:opacity-80"}`}>
             {isCrashed || !isPlaying ? <Play strokeWidth={1.5} fill="white" className="size-7" /> : <Pause strokeWidth={1.5} fill="white" className="size-7" />}
           </button>
         </TooltipTrigger>
-        <TooltipContent side="top">{isCrashed ? "Restart" : isPlaying ? "Pause" : "Play"} <Kbd>P</Kbd></TooltipContent>
+        <TooltipContent side="top">{isLoading ? "Game Loading..." : isCrashed ? "Restart" : isPlaying ? "Pause" : "Play"} <Kbd>P</Kbd></TooltipContent>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger asChild>

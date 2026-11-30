@@ -13,6 +13,7 @@ export function Immitation({ gameId = "t-rex" }: ImmitationProps) {
   const def = getGameDefinition(gameId);
   const [gameStatus, setGameStatus] = useState<GameStatus>("paused");
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [isGameLoading, setIsGameLoading] = useState(true);
   const hasAutoUnmutedRef = useRef(false);
   const controllerRef = useRef<any>(null);
 
@@ -22,14 +23,16 @@ export function Immitation({ gameId = "t-rex" }: ImmitationProps) {
   }, []);
 
   const handleStatusChange = useCallback((nextStatus: GameStatus) => {
+    if (isGameLoading && nextStatus === "playing") { controllerRef.current?.pause?.(); return; }
     setGameStatus(nextStatus);
     if (!hasAutoUnmutedRef.current && nextStatus === "playing") {
       hasAutoUnmutedRef.current = true;
       setSoundEnabled(true);
     }
-  }, []);
+  }, [isGameLoading]);
 
   const handlePlayToggle = useCallback(() => {
+    if (isGameLoading) return;
     if (gameStatus === "crashed") controllerRef.current?.restart?.();
     else if (gameStatus === "playing") controllerRef.current?.pause?.();
     else {
@@ -39,9 +42,9 @@ export function Immitation({ gameId = "t-rex" }: ImmitationProps) {
       }
       controllerRef.current?.play?.();
     }
-  }, [gameStatus]);
+  }, [gameStatus, isGameLoading]);
 
-  const handleRestart = useCallback(() => controllerRef.current?.restart?.(), []);
+  const handleRestart = useCallback(() => { if (!isGameLoading) controllerRef.current?.restart?.(); }, [isGameLoading]);
   const rec = useWebGameRecorder(gameStatus, def?.id || gameId);
 
   if (!def) return <GameNotFound />;
@@ -55,7 +58,7 @@ export function Immitation({ gameId = "t-rex" }: ImmitationProps) {
             interactive={true}
             soundEnabled={soundEnabled}
             onStatusChange={handleStatusChange}
-            onReady={(c: any) => { controllerRef.current = c; }}
+            onReady={(c: any) => { controllerRef.current = c; setIsGameLoading(false); }}
           />
         )}
       </Suspense>
@@ -73,6 +76,7 @@ export function Immitation({ gameId = "t-rex" }: ImmitationProps) {
         isRecordingPaused={rec.isRecordingPaused}
         onToggleRecord={rec.toggleRecord}
         onForward={rec.forwardToTrain}
+        isLoading={isGameLoading}
       />
     </div>
   );

@@ -13,26 +13,29 @@ export function Reinforcement({ gameId = "t-rex" }: { gameId?: string }) {
   const def = useMemo(() => getGameDefinition(gameId), [gameId]);
   const [gameStatus, setGameStatus] = useState<GameStatus>("paused");
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [isGameLoading, setIsGameLoading] = useState(true);
   const [isQTableOpen, setIsQTableOpen] = useState(false);
   const [selectedModel, setSelectedModel] = useState("q_learning");
   const unmuted = useRef(false), ctrlRef = useRef<any>(null), engRef = useRef<any>(null);
 
   const toggleSound = useCallback(() => { unmuted.current = true; setSoundEnabled((p) => !p); }, []);
   const handleStatusChange = useCallback((s: GameStatus) => {
+    if (isGameLoading && s === "playing") { ctrlRef.current?.pause?.(); return; }
     setGameStatus(s);
     if (!unmuted.current && s === "playing") { unmuted.current = true; setSoundEnabled(true); }
-  }, []);
+  }, [isGameLoading]);
 
   const handlePlayToggle = useCallback(() => {
+    if (isGameLoading) return;
     if (gameStatus === "crashed") ctrlRef.current?.restart?.();
     else if (gameStatus === "playing") ctrlRef.current?.pause?.();
     else {
       if (!unmuted.current) { unmuted.current = true; setSoundEnabled(true); }
       ctrlRef.current?.play?.();
     }
-  }, [gameStatus]);
+  }, [gameStatus, isGameLoading]);
 
-  const handleRestart = useCallback(() => ctrlRef.current?.restart?.(), []);
+  const handleRestart = useCallback(() => { if (!isGameLoading) ctrlRef.current?.restart?.(); }, [isGameLoading]);
   const rl = def?.useRL(engRef, gameStatus, handleRestart);
 
   const handleSaveQTable = useCallback(async () => {
@@ -59,7 +62,7 @@ export function Reinforcement({ gameId = "t-rex" }: { gameId?: string }) {
       <Suspense fallback={<div className="text-muted-foreground text-xs">Loading game...</div>}>
         {GameComponent && (
           <GameComponent interactive={false} soundEnabled={soundEnabled}
-            onReady={(c: any) => { ctrlRef.current = c; }} onEngineInstance={(e: any) => { engRef.current = e; }}
+            onReady={(c: any) => { ctrlRef.current = c; setIsGameLoading(false); }} onEngineInstance={(e: any) => { engRef.current = e; }}
             onRunnerInstance={(r: any) => { engRef.current = r; }} onStatusChange={handleStatusChange} />
         )}
       </Suspense>
@@ -68,7 +71,8 @@ export function Reinforcement({ gameId = "t-rex" }: { gameId?: string }) {
         soundDisabled={!def.hasSound} tries={rl?.tries ?? 1} repeat={rl?.repeat ?? true}
         onToggleRepeat={() => rl?.setRepeat((p: boolean) => !p)} rlConfig={rl?.config}
         onSaveRLConfig={rl?.updateConfig} showVisualize={true} onVisualize={handleVisualize}
-        selectedModel={selectedModel} onSelectModel={setSelectedModel} onForward={handleSaveQTable} />
+        selectedModel={selectedModel} onSelectModel={setSelectedModel} onForward={handleSaveQTable}
+        isLoading={isGameLoading} />
       {isQTableOpen && rl && (
         <QTableModal isOpen={isQTableOpen} onClose={() => setIsQTableOpen(false)}
           entries={rl.getQTableEntries()} epsilon={rl.getEpsilon()} actions={rl.actions} stateHeader={rl.stateHeader} />

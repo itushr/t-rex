@@ -19,7 +19,18 @@ function Digit({ char }: { char: string }) {
   );
 }
 
-export function TriesCounter({ tries }: { tries: number }) {
+export function TriesCounter({ tries, isLoading = false }: { tries: number; isLoading?: boolean }) {
+  if (isLoading) {
+    return (
+      <div
+        className="flex items-center text-white tabular-nums select-none tracking-normal text-base sm:text-lg"
+        style={{ fontFamily: "'Press Start 2P', monospace" }}
+      >
+        Loading
+      </div>
+    );
+  }
+
   const formatted = String(Math.max(1, tries)).padStart(3, "0");
 
   return (

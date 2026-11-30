@@ -11,25 +11,26 @@ export interface ReinforcementActionBarProps {
   onSelectModel?: (m: string) => void; onPlayToggle: () => void;
   onToggleSound?: () => void; onToggleRepeat?: () => void;
   onVisualize?: () => void; onForward?: () => void;
+  isLoading?: boolean;
 }
 
 export function ReinforcementActionBar({
   gameStatus, soundEnabled, soundDisabled, tries = 1, repeat = true,
   selectedModel, onSelectModel, onPlayToggle, onToggleSound, onToggleRepeat,
-  onVisualize, onForward,
+  onVisualize, onForward, isLoading = false,
 }: ReinforcementActionBarProps) {
   const isCrashed = gameStatus === "crashed", isPlaying = gameStatus === "playing";
   return (
     <div className="flex gap-5 items-center pr-7">
-      <TriesCounter tries={tries} />
+      <TriesCounter tries={tries} isLoading={isLoading} />
       <ModelSelector selectedModel={selectedModel} onSelectModel={onSelectModel} />
       <Tooltip>
         <TooltipTrigger asChild>
-          <button type="button" onClick={onPlayToggle} className="cursor-pointer hover:opacity-80 p-0 m-0 bg-transparent text-white flex items-center">
+          <button type="button" disabled={isLoading} onClick={isLoading ? undefined : onPlayToggle} className={`p-0 m-0 bg-transparent text-white flex items-center ${isLoading ? "opacity-30 cursor-not-allowed" : "cursor-pointer hover:opacity-80"}`}>
             {isCrashed || !isPlaying ? <Play strokeWidth={1.5} fill="white" className="size-7" /> : <Pause strokeWidth={1.5} fill="white" className="size-7" />}
           </button>
         </TooltipTrigger>
-        <TooltipContent side="top">{isCrashed ? "Restart" : isPlaying ? "Pause" : "Play"} <Kbd>P</Kbd></TooltipContent>
+        <TooltipContent side="top">{isLoading ? "Game Loading..." : isCrashed ? "Restart" : isPlaying ? "Pause" : "Play"} <Kbd>P</Kbd></TooltipContent>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger asChild>

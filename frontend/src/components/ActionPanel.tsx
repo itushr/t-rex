@@ -22,6 +22,7 @@ export interface ActionPanelProps {
   tries?: number; repeat?: boolean; onToggleRepeat?: () => void;
   rlConfig?: RLConfig; onSaveRLConfig?: (cfg: RLConfig) => void;
   selectedModel?: string; onSelectModel?: (model: string) => void;
+  isLoading?: boolean;
 }
 
 export function ActionPanel({
@@ -30,11 +31,11 @@ export function ActionPanel({
   onToggleRecord, onForward, showVisualize = false, onVisualize,
   soundDisabled = false, trainDisabled = false, recordDisabled = false,
   tries = 1, repeat = true, onToggleRepeat, rlConfig, onSaveRLConfig,
-  selectedModel, onSelectModel,
+  selectedModel, onSelectModel, isLoading = false,
 }: ActionPanelProps) {
   const [hidden, setHidden] = useState(false), [isConfigOpen, setIsConfigOpen] = useState(false);
   const timer = useActionPanelTimer(isRecording, isRecordingPaused);
-  const handlePlayToggle = () => (gameStatus === "crashed" ? onRestart ?? onTogglePlayPause : onTogglePlayPause)?.();
+  const handlePlayToggle = () => (isLoading ? undefined : (gameStatus === "crashed" ? onRestart ?? onTogglePlayPause : onTogglePlayPause)?.());
   const isRotating = isRecording && !isRecordingPaused, isRL = mode === "reinforcement";
 
   useActionPanelShortcuts({
@@ -69,11 +70,11 @@ export function ActionPanel({
             <TooltipContent side="top">{isRL ? "Configure RL Parameters" : recordDisabled ? "Recording unavailable" : isRecording ? "Pause" : "Record"} <Kbd>R</Kbd></TooltipContent>
           </Tooltip>
           {isRL ? (
-            <ReinforcementActionBar gameStatus={gameStatus} soundEnabled={soundEnabled} soundDisabled={soundDisabled} tries={tries} repeat={repeat} selectedModel={selectedModel} onSelectModel={onSelectModel} onPlayToggle={handlePlayToggle} onToggleSound={onToggleSound} onToggleRepeat={onToggleRepeat} onVisualize={onVisualize} onForward={onForward} />
+            <ReinforcementActionBar gameStatus={gameStatus} soundEnabled={soundEnabled} soundDisabled={soundDisabled} tries={tries} repeat={repeat} selectedModel={selectedModel} onSelectModel={onSelectModel} onPlayToggle={handlePlayToggle} onToggleSound={onToggleSound} onToggleRepeat={onToggleRepeat} onVisualize={onVisualize} onForward={onForward} isLoading={isLoading} />
           ) : mode === "autoplay" ? (
-            <AutoplayActionBar timer={timer} isRecording={isRecording} isRecordingPaused={isRecordingPaused} gameStatus={gameStatus} soundEnabled={soundEnabled} soundDisabled={soundDisabled} showVisualize={showVisualize} onPlayToggle={handlePlayToggle} onToggleSound={onToggleSound} onVisualize={onVisualize} />
+            <AutoplayActionBar timer={timer} isRecording={isRecording} isRecordingPaused={isRecordingPaused} gameStatus={gameStatus} soundEnabled={soundEnabled} soundDisabled={soundDisabled} showVisualize={showVisualize} onPlayToggle={handlePlayToggle} onToggleSound={onToggleSound} onVisualize={onVisualize} isLoading={isLoading} />
           ) : (
-            <ImitationActionBar timer={timer} isRecording={isRecording} isRecordingPaused={isRecordingPaused} gameStatus={gameStatus} soundEnabled={soundEnabled} soundDisabled={soundDisabled} trainDisabled={trainDisabled} onPlayToggle={handlePlayToggle} onToggleSound={onToggleSound} onForward={onForward} />
+            <ImitationActionBar timer={timer} isRecording={isRecording} isRecordingPaused={isRecordingPaused} gameStatus={gameStatus} soundEnabled={soundEnabled} soundDisabled={soundDisabled} trainDisabled={trainDisabled} onPlayToggle={handlePlayToggle} onToggleSound={onToggleSound} onForward={onForward} isLoading={isLoading} />
           )}
         </div>
         <Tooltip>
