@@ -3,6 +3,8 @@ import { authFetch } from "../../../services/guestAuth";
 import { FlappyEngine } from "../game/flappyEngine";
 import { extractFlappyFeatures } from "../adapter";
 import { extractFlappyRLState, serializeFlappyState } from "../rl/state";
+import { predictTree } from "../../../models/decision-tree/model";
+import { predictForest } from "../../../models/random-forest/model";
 
 ort.env.wasm.wasmPaths = "/ort/";
 
@@ -14,6 +16,8 @@ export interface FlappyAutoplayStep {
 export class OnnxFlappyAutoplay {
   private session: ort.InferenceSession | null = null;
   private qTable: Record<string, Record<string, number>> | null = null;
+  private tree: any = null; private trees: any[] | null = null;
+  private actions: string[] = ["none", "jump"];
   private features: string[] = [];
   private intervalId: number | null = null;
   private active = false; private isBusy = false;
@@ -27,7 +31,10 @@ export class OnnxFlappyAutoplay {
       if (!metaRes.ok) return false;
       const meta = await metaRes.json();
       this.features = meta.features || [];
+      if (meta.actions) this.actions = meta.actions;
       if (meta.model_type === "q_table") { this.qTable = meta.q_table || {}; return true; }
+      if (meta.tree) { this.tree = meta.tree; return true; }
+      if (meta.trees) { this.trees = meta.trees; return true; }
       const modelRes = isPrivate ? await authFetch(`${pfx}/${modelName}`) : await fetch(`${pfx}/${modelName}`);
       if (!modelRes.ok) return false;
       this.session = await ort.InferenceSession.create(await modelRes.arrayBuffer());
@@ -36,11 +43,11 @@ export class OnnxFlappyAutoplay {
   }
 
   start(engineGetter: () => FlappyEngine | null): void {
-    if (this.active || (!this.session && !this.qTable)) return;
+    if (this.active || (!this.session && !this.qTable && !this.tree && !this.trees)) return;
     this.active = true; this.startTime = Date.now();
     this.intervalId = window.setInterval(async () => {
       const engine = engineGetter();
-      if (!engine || (!this.session && !this.qTable) || this.isBusy) return;
+      if (!engine || (!this.session && !this.qTable && !this.tree && !this.trees) || this.isBusy) return;
       if (!engine.state.started || engine.state.paused || engine.state.over) return;
 
       this.isBusy = true;
@@ -49,14 +56,14 @@ export class OnnxFlappyAutoplay {
         let action = "none";
         if (this.qTable) {
           const qvals = this.qTable[serializeFlappyState(extractFlappyRLState(engine))];
-          if (qvals) {
-            let maxQ = -Infinity;
-            for (const [a, q] of Object.entries(qvals)) { if (q > maxQ) { maxQ = q; action = a; } }
-          }
+          if (qvals) { let maxQ = -Infinity; for (const [a, q] of Object.entries(qvals)) { if (q > maxQ) { maxQ = q; action = a; } } }
+        } else if (this.tree) {
+          action = this.bestAct(predictTree(this.tree, raw as any));
+        } else if (this.trees) {
+          action = this.bestAct(predictForest(this.trees, raw as any).prediction);
         } else if (this.session) {
           const vec = new Float32Array(this.features.map((f) => Number((raw as any)[f] ?? 0.0)));
-          const tensor = new ort.Tensor("float32", vec, [1, vec.length]);
-          const results = await this.session.run({ [this.session.inputNames[0]]: tensor });
+          const results = await this.session.run({ [this.session.inputNames[0]]: new ort.Tensor("float32", vec, [1, vec.length]) });
           action = String(results[this.session.outputNames[0]].data[0]).toLowerCase();
         }
         if (action === "jump") engine.jump();
@@ -72,8 +79,12 @@ export class OnnxFlappyAutoplay {
     }, 45);
   }
 
-  stop(): void {
-    this.active = false;
-    if (this.intervalId !== null) { clearInterval(this.intervalId); this.intervalId = null; }
+  private bestAct(probs: number[] | null): string {
+    if (!probs || !probs.length) return "none";
+    let maxP = -1, best = this.actions[0] || "none";
+    for (let i = 0; i < this.actions.length; i++) { if ((probs[i] ?? 0) > maxP) { maxP = probs[i]!; best = this.actions[i]; } }
+    return best;
   }
+
+  stop(): void { this.active = false; if (this.intervalId !== null) { clearInterval(this.intervalId); this.intervalId = null; } }
 }
