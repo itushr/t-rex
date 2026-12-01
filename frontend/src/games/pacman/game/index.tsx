@@ -116,7 +116,7 @@ export function PacmanGame({
   return (
     <div
       ref={containerRef}
-      className="pacman-root relative w-full h-full flex items-center justify-center bg-black overflow-hidden select-none"
+      className="pacman-root fixed inset-0 w-full h-full flex items-center justify-center bg-black overflow-hidden select-none"
     >
       <div
         id="panel"
