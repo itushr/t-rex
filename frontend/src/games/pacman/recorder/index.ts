@@ -1,7 +1,7 @@
-import { extractPacmanGrid, pixelToTile, GRID_COLS, GRID_ROWS } from "./grid";
+import { extractPacmanGrid, parseBubbleEntry, pixelToTile, GRID_COLS, GRID_ROWS } from "./grid";
 import { PACMAN_FEATURES } from "./features";
 
-export { extractPacmanGrid, pixelToTile, PACMAN_FEATURES, GRID_COLS, GRID_ROWS };
+export { extractPacmanGrid, parseBubbleEntry, pixelToTile, PACMAN_FEATURES, GRID_COLS, GRID_ROWS };
 
 export interface PacmanFeatureSample {
   pacman_tile_x: number;
@@ -63,7 +63,7 @@ export function extractCurrentPacmanFeatures(customWin?: any): PacmanFeatureSamp
 
   // Local tile types
   const getTile = (c: number, r: number) => {
-    if (r < 0 || r >= GRID_ROWS || c < 0 || c >= GRID_COLS) return 1; // outside = wall
+    if (r < 0 || r >= GRID_ROWS || c < 0 || c >= GRID_COLS) return 1;
     return grid[r][c];
   };
 
@@ -108,28 +108,23 @@ export function extractCurrentPacmanFeatures(customWin?: any): PacmanFeatureSamp
   let nearestEnergizerDist = 999;
   let pelletsRemaining = 0;
 
-  for (const b of bubblesArray) {
-    if (typeof b !== "string") continue;
-    const parts = b.split(",");
-    if (parts.length >= 4 && parts[3] === "0") {
-      pelletsRemaining++;
-      const bx = Number(parts[0]);
-      const by = Number(parts[1]);
-      const bTile = pixelToTile(bx, by);
-      const dx = bTile.col - pacTile.col;
-      const dy = bTile.row - pacTile.row;
-      const dist = Math.hypot(dx, dy);
+  for (const rawBubble of bubblesArray) {
+    const b = parseBubbleEntry(rawBubble);
+    if (!b || b.eaten) continue;
+    pelletsRemaining++;
+    const dx = b.col - pacTile.col;
+    const dy = b.row - pacTile.row;
+    const dist = Math.hypot(dx, dy);
 
-      if (parts[2] === "s") {
-        if (dist < nearestEnergizerDist) {
-          nearestEnergizerDist = dist;
-        }
-      } else {
-        if (dist < nearestEggDist) {
-          nearestEggDist = dist;
-          nearestEggDx = dx;
-          nearestEggDy = dy;
-        }
+    if (b.isSuper) {
+      if (dist < nearestEnergizerDist) {
+        nearestEnergizerDist = dist;
+      }
+    } else {
+      if (dist < nearestEggDist) {
+        nearestEggDist = dist;
+        nearestEggDx = dx;
+        nearestEggDy = dy;
       }
     }
   }

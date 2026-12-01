@@ -1,4 +1,4 @@
-import { pixelToTile } from "../recorder/grid";
+import { parseBubbleEntry, pixelToTile } from "../recorder/grid";
 
 export type GhostDistBucket = "safe" | "near" | "danger";
 export type GhostDirBucket = "none" | "up" | "down" | "left" | "right";
@@ -14,9 +14,10 @@ export interface PacmanRLState {
   ghost_dir: GhostDirBucket;
   food_dir: FoodDirBucket;
   food_dist: FoodDistBucket;
-  // Raw metrics for reward shaping
+  // Raw metrics for reward calculation (excluded from discrete Q-key)
   food_dist_raw: number;
   ghost_dist_raw: number;
+  pellets_remaining: number;
 }
 
 export function extractPacmanRLState(customWin?: any): PacmanRLState {
@@ -36,7 +37,7 @@ export function extractPacmanRLState(customWin?: any): PacmanRLState {
   const legal_left = canMove(3);
   const legal_up = canMove(4);
 
-  // 2. Dangerous ghosts (state === 0)
+  // 2. Closest dangerous ghost (state === 0)
   const ghostList = [
     { x: win.GHOST_BLINKY_POSITION_X ?? 276, y: win.GHOST_BLINKY_POSITION_Y ?? 204, state: win.GHOST_BLINKY_STATE ?? 0 },
     { x: win.GHOST_PINKY_POSITION_X ?? 276, y: win.GHOST_PINKY_POSITION_Y ?? 258, state: win.GHOST_PINKY_STATE ?? 0 },
@@ -50,7 +51,6 @@ export function extractPacmanRLState(customWin?: any): PacmanRLState {
 
   for (const g of ghostList) {
     if (g.state === 0) {
-      // only dangerous ghosts
       const gTile = pixelToTile(g.x, g.y);
       const dx = gTile.col - pacTile.col;
       const dy = gTile.row - pacTile.row;
@@ -80,31 +80,28 @@ export function extractPacmanRLState(customWin?: any): PacmanRLState {
     }
   }
 
-  // 3. Closest food / pellet
+  // 3. Closest uneaten food / pellet
   const bubblesArray = Array.isArray(win.BUBBLES_ARRAY) ? win.BUBBLES_ARRAY : [];
   let minFoodDist = 999;
   let foodDx = 0;
   let foodDy = 0;
+  let pelletsRemaining = 0;
 
-  for (const b of bubblesArray) {
-    if (typeof b !== "string") continue;
-    const parts = b.split(",");
-    if (parts.length >= 4 && parts[3] === "0") {
-      const bx = Number(parts[0]);
-      const by = Number(parts[1]);
-      const bTile = pixelToTile(bx, by);
-      const dx = bTile.col - pacTile.col;
-      const dy = bTile.row - pacTile.row;
-      const dist = Math.hypot(dx, dy);
-      if (dist < minFoodDist) {
-        minFoodDist = dist;
-        foodDx = dx;
-        foodDy = dy;
-      }
+  for (const rawBubble of bubblesArray) {
+    const b = parseBubbleEntry(rawBubble);
+    if (!b || b.eaten) continue;
+    pelletsRemaining++;
+    const dx = b.col - pacTile.col;
+    const dy = b.row - pacTile.row;
+    const dist = Math.hypot(dx, dy);
+    if (dist < minFoodDist) {
+      minFoodDist = dist;
+      foodDx = dx;
+      foodDy = dy;
     }
   }
 
-  let food_dir: FoodDirBucket = "right";
+  let food_dir: FoodDirBucket = "left";
   if (minFoodDist < 900) {
     if (Math.abs(foodDx) >= Math.abs(foodDy)) {
       food_dir = foodDx >= 0 ? "right" : "left";
@@ -131,6 +128,7 @@ export function extractPacmanRLState(customWin?: any): PacmanRLState {
     food_dist,
     food_dist_raw: minFoodDist === 999 ? 20 : minFoodDist,
     ghost_dist_raw: minGhostDist === 999 ? 20 : minGhostDist,
+    pellets_remaining: pelletsRemaining,
   };
 }
 

@@ -11,16 +11,19 @@ export function calcPacmanStepReward(
   const { rewards, enabledRewards } = cfg;
   let r = enabledRewards.survive ? rewards.survive : 0.05;
 
-  // 1. Pellets / Energizers / Ghost Consumption based on Score Delta
+  // 1. Pellets / Energizers / Ghost Consumption
   if (scoreDelta >= 200 && enabledRewards.eat_ghost) {
     r += rewards.eat_ghost;
   } else if (scoreDelta >= 50 && enabledRewards.eat_energizer) {
     r += rewards.eat_energizer;
-  } else if (scoreDelta >= 10 && enabledRewards.eat_pellet) {
+  } else if (
+    (scoreDelta >= 10 || nextState.pellets_remaining < prevState.pellets_remaining) &&
+    enabledRewards.eat_pellet
+  ) {
     r += rewards.eat_pellet;
   }
 
-  // 2. Wall Collision Check (trying to walk through a wall)
+  // 2. Wall Collision Check (attempting an invalid direction)
   const bumpedWall =
     (action === "up" && !prevState.legal_up) ||
     (action === "down" && !prevState.legal_down) ||
@@ -28,24 +31,22 @@ export function calcPacmanStepReward(
     (action === "right" && !prevState.legal_right);
 
   if (bumpedWall && enabledRewards.wall_bump) {
-    r += rewards.wall_bump; // typically negative, e.g. -0.5
+    r += rewards.wall_bump;
   }
 
   // 3. Ghost Danger Avoidance & Evasion
   if (prevState.ghost_dist !== "safe" && enabledRewards.danger_proximity) {
-    // If agent moved directly in the direction of the dangerous ghost
     if (action === prevState.ghost_dir) {
-      r += rewards.danger_proximity; // e.g. -1.5
+      r += rewards.danger_proximity;
     } else if (nextState.ghost_dist_raw > prevState.ghost_dist_raw) {
-      // Successfully increased distance to ghost
       r += 0.30;
     }
   }
 
-  // 4. Food Seeking (reward shaping)
+  // 4. Food Seeking (reward shaping when not in immediate danger)
   if (enabledRewards.move_toward_food && prevState.ghost_dist === "safe") {
     if (nextState.food_dist_raw < prevState.food_dist_raw) {
-      r += rewards.move_toward_food; // e.g. +0.20
+      r += rewards.move_toward_food;
     } else if (nextState.food_dist_raw > prevState.food_dist_raw) {
       r -= rewards.move_toward_food * 0.5;
     }

@@ -2,7 +2,7 @@ import * as ort from "onnxruntime-web";
 import { authFetch } from "../../../services/guestAuth";
 import { extractCurrentPacmanFeatures, PacmanFeatureSample } from "../recorder";
 import { extractPacmanRLState, serializePacmanState } from "../rl";
-import { PacmanController } from "../controller";
+import { createPacmanController, PacmanController } from "../controller";
 
 ort.env.wasm.wasmPaths = "/ort/";
 
@@ -21,6 +21,7 @@ export class OnnxPacmanAutoplay {
   private active = false;
   private isBusy = false;
   private startTime = 0;
+  private fallbackController: PacmanController | null = null;
   public onStep?: (step: PacmanAutoplayStep) => void;
 
   async init(modelName: string, isPrivate = false): Promise<boolean> {
@@ -55,18 +56,21 @@ export class OnnxPacmanAutoplay {
     this.startTime = Date.now();
 
     this.intervalId = window.setInterval(async () => {
-      const ctrl = controllerGetter();
-      const win = typeof window !== "undefined" ? (window as any) : null;
-      if (!win || (!this.session && !this.qTable) || this.isBusy) return;
-      if (win.PAUSE || win.GAMEOVER || win.PACMAN_DEAD || win.LOCK) return;
+      const rawCtrl = controllerGetter?.();
+      const ctrl = rawCtrl && typeof rawCtrl.dispatchAction === "function"
+        ? rawCtrl
+        : (this.fallbackController ??= createPacmanController());
+
+      if ((!this.session && !this.qTable) || this.isBusy) return;
+      if (!ctrl.isPlaying()) return;
 
       this.isBusy = true;
       try {
-        const raw = extractCurrentPacmanFeatures(win);
+        const raw = extractCurrentPacmanFeatures();
         let action = "none";
 
         if (this.qTable) {
-          const rlState = extractPacmanRLState(win);
+          const rlState = extractPacmanRLState();
           const qvals = this.qTable[serializePacmanState(rlState)];
           if (qvals) {
             let maxQ = -Infinity;
@@ -84,7 +88,7 @@ export class OnnxPacmanAutoplay {
           action = String(results[this.session.outputNames[0]].data[0]).toLowerCase();
         }
 
-        if (action && action !== "none" && ctrl) {
+        if (action && action !== "none") {
           ctrl.dispatchAction(action);
         }
 
@@ -93,8 +97,8 @@ export class OnnxPacmanAutoplay {
             ...raw,
             time: Date.now() - this.startTime,
             action,
-            score: win.SCORE || 0,
-            crashed: Boolean(win.GAMEOVER),
+            score: ctrl.getScore(),
+            crashed: ctrl.isGameOver(),
           });
         }
       } catch {

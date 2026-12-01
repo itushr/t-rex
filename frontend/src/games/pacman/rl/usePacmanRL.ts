@@ -1,18 +1,30 @@
 import { useEffect, useRef, useState, useCallback, RefObject } from "react";
 import { QLearningAgent, NStepBuffer } from "../../../models/q-learning";
+import { createPacmanController, PacmanController } from "../controller";
 import { DEFAULT_PACMAN_RL_CONFIG } from "./constants";
 import { extractPacmanRLState, serializePacmanState, PacmanRLState } from "./state";
 import { calcPacmanStepReward, calcPacmanDeathPenalty } from "./rewardHelper";
 import type { PacmanRLAction, PacmanRLConfig } from "./types";
 
 export function usePacmanRL(
-  _engineRef: RefObject<any>,
+  engineRef: RefObject<PacmanController | null>,
   gameStatus: string,
   restart: () => void
 ) {
   const [tries, setTries] = useState(1);
   const [repeat, setRepeat] = useState(true);
   const [config, setConfig] = useState<PacmanRLConfig>(DEFAULT_PACMAN_RL_CONFIG);
+
+  const fallbackControllerRef = useRef<PacmanController | null>(null);
+  const getController = (): PacmanController => {
+    if (engineRef.current && typeof engineRef.current.dispatchAction === "function") {
+      return engineRef.current;
+    }
+    if (!fallbackControllerRef.current) {
+      fallbackControllerRef.current = createPacmanController();
+    }
+    return fallbackControllerRef.current;
+  };
 
   const agentRef = useRef<QLearningAgent<PacmanRLState, PacmanRLAction>>(
     new QLearningAgent({
@@ -49,12 +61,12 @@ export function usePacmanRL(
     const buffer = bufferRef.current;
 
     const interval = setInterval(() => {
-      const win = typeof window !== "undefined" ? (window as any) : null;
-      if (!win) return;
+      const controller = getController();
+      const isDead = controller.isDead();
+      const isGameOver = controller.isGameOver();
 
-      const isDead = Boolean(win.GAMEOVER || win.PACMAN_DEAD);
-
-      if (isDead) {
+      // 1. Terminal transition: flush crash penalty once on death
+      if (isDead || isGameOver) {
         if (!crashedHandledRef.current) {
           crashedHandledRef.current = true;
           const pen = calcPacmanDeathPenalty(config);
@@ -65,30 +77,31 @@ export function usePacmanRL(
           agent.onEpisodeEnd();
           prevStateRef.current = null;
           prevActionRef.current = null;
+        }
 
-          if (repeat && !restartTimerRef.current) {
-            restartTimerRef.current = setTimeout(() => {
-              restartTimerRef.current = null;
-              crashedHandledRef.current = false;
-              setTries((t) => t + 1);
-              lastScoreRef.current = 0;
-              restart();
-            }, 500);
-          }
+        // Wait until death animation finishes and GAMEOVER is true before restarting
+        if (isGameOver && repeat && !restartTimerRef.current) {
+          restartTimerRef.current = setTimeout(() => {
+            restartTimerRef.current = null;
+            crashedHandledRef.current = false;
+            setTries((t) => t + 1);
+            lastScoreRef.current = 0;
+            restart();
+          }, 300);
         }
         return;
       }
 
       crashedHandledRef.current = false;
-      if (gameStatusRef.current !== "playing" || win.PAUSE || win.LOCK) return;
+      if (gameStatusRef.current !== "playing" || !controller.isPlaying()) return;
 
-      const currentScore = Number(win.SCORE || 0);
-      const scoreDelta = Math.max(0, currentScore - lastScoreRef.current);
+      const currentScore = controller.getScore();
+      const scoreDelta = currentScore >= lastScoreRef.current ? currentScore - lastScoreRef.current : 0;
       lastScoreRef.current = currentScore;
 
-      const currState = extractPacmanRLState(win);
+      const currState = extractPacmanRLState();
 
-      // Bellman Q-value update on transition
+      // 2. Bellman Q-value update on transition
       if (prevStateRef.current && prevActionRef.current) {
         const r = calcPacmanStepReward(prevStateRef.current, prevActionRef.current, currState, scoreDelta, config);
         const popped = buffer.add({
@@ -106,7 +119,7 @@ export function usePacmanRL(
         }
       }
 
-      // Prioritize actions that are physically open (not walls)
+      // 3. Select action from legally open corridors
       const validActions = config.actions.filter((a) => {
         if (a === "up") return currState.legal_up;
         if (a === "down") return currState.legal_down;
@@ -118,14 +131,8 @@ export function usePacmanRL(
       const candidateActions = validActions.length > 0 ? validActions : config.actions;
       const action = agent.selectAction(currState, candidateActions);
 
-      // Dispatch action to Pac-Man game engine
-      const startOrMove = win.startPacmanDirectly || win.movePacman;
-      if (typeof startOrMove === "function") {
-        if (action === "up") startOrMove(4);
-        else if (action === "down") startOrMove(2);
-        else if (action === "left") startOrMove(3);
-        else if (action === "right") startOrMove(1);
-      }
+      // 4. Bot plays separately via the Pac-Man controller script
+      controller.dispatchAction(action);
 
       prevStateRef.current = currState;
       prevActionRef.current = action;
@@ -138,7 +145,7 @@ export function usePacmanRL(
         restartTimerRef.current = null;
       }
     };
-  }, [config, repeat, restart]);
+  }, [config, repeat, restart, engineRef]);
 
   return {
     tries,

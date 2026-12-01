@@ -56,6 +56,7 @@ export function PacmanGame({
   useEffect(() => {
     pacmanSoundManager.setSoundEnabled(soundEnabledRef.current);
 
+    (window as any).PACMAN_AUTO_START = interactiveRef.current && !onStatusChangeRef.current;
     (window as any).onPacmanStatusChange = (status: GameStatus) => {
       onStatusChangeRef.current?.(status);
     };
@@ -64,10 +65,10 @@ export function PacmanGame({
 
     const controller = createPacmanController();
     onReadyRef.current?.(controller);
-    onEngineInstanceRef.current?.(window);
+    onEngineInstanceRef.current?.(controller);
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!interactiveRef.current) return;
+      if (!interactiveRef.current || e.defaultPrevented) return;
       const win = window as any;
 
       let direction: number | null = null;
@@ -93,9 +94,9 @@ export function PacmanGame({
       } else if (e.code === "Space") {
         e.preventDefault();
         if (win.GAMEOVER) {
-          win.initGame?.(true);
+          controller.restart();
         } else if (win.PAUSE) {
-          win.resumeGame?.();
+          controller.resume();
         } else if (typeof win.startPacmanDirectly === "function") {
           win.startPacmanDirectly();
         }
@@ -108,6 +109,7 @@ export function PacmanGame({
       window.removeEventListener("keydown", handleKeyDown);
       stopPacmanGame();
       (window as any).onPacmanStatusChange = null;
+      (window as any).PACMAN_AUTO_START = true;
     };
   }, []);
 

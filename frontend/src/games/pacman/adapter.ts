@@ -33,7 +33,7 @@ export const pacmanAdapter: GameAdapter<PacmanSample> = {
   isGameCrashed: (win) => Boolean(win?.GAMEOVER),
   restartGame: (win) => {
     if (typeof win?.initGame === "function") win.initGame(true);
-    if (typeof win?.startPacmanDirectly === "function") win.startPacmanDirectly();
+    if (typeof win?.go === "function") win.go();
   },
   pauseGame: (win) => {
     if (typeof win?.pauseGame === "function") win.pauseGame();
