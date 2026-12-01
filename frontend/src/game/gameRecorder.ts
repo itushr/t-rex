@@ -36,7 +36,7 @@ export class GameRecorder<TSample = GameSample> {
 
   recordKey(runner: any, action: string) {
     if (!this.active || this.paused || !this.adapter.isGameRunning(runner)) return;
-    if (action === "duck") this.heldAction = "duck";
+    if (this.adapter.heldActions?.includes(action)) this.heldAction = action;
     const s = this.adapter.snapshot(runner, action);
     if (s) this.samples.push(s);
   }

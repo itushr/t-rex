@@ -9,7 +9,7 @@ import { AutoplayActionBar } from "./actionpanel/AutoplayActionBar";
 import { RLConfigModal } from "./actionpanel/RLConfigModal";
 import { useActionPanelTimer } from "../hooks/useActionPanelTimer";
 import { useActionPanelShortcuts } from "../hooks/useActionPanelShortcuts";
-import type { GameStatus } from "../game/useGameRunnerControls";
+import type { GameStatus } from "../games/types";
 import type { RLConfig } from "@/types/rl";
 
 export interface ActionPanelProps {

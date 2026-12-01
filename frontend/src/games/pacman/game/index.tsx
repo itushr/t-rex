@@ -3,7 +3,7 @@ import "./pacman.css";
 import { startPacmanGame, stopPacmanGame } from "./pacmanCore";
 import { pacmanSoundManager } from "../sounds";
 import { createPacmanController, PacmanController } from "../controller";
-import type { GameStatus } from "../../../game/useGameRunnerControls";
+import type { GameStatus } from "../../types";
 
 export interface PacmanGameProps {
   interactive?: boolean;

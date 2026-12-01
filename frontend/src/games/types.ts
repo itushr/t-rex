@@ -1,3 +1,5 @@
+export type GameStatus = "playing" | "paused" | "crashed";
+
 export interface FeatureConfig {
   key: string;
   label: string;
@@ -11,6 +13,7 @@ export interface GameAdapter<TSample = Record<string, any>> {
   numericFeatures: readonly string[];
   categoricalFeatures: readonly string[];
   validActions: readonly string[];
+  heldActions?: readonly string[];
   featureConfigs: readonly FeatureConfig[];
   snapshot: (runnerInstance: any, action: string) => TSample | null;
   getRunnerInstance: () => any;

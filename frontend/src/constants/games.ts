@@ -1,7 +1,6 @@
 import { ComponentType, lazy, LazyExoticComponent, RefObject } from "react";
-import { GameAdapter } from "../games/types";
+import { GameAdapter, GameStatus } from "../games/types";
 import { FeatureOption } from "../types/train";
-import type { GameStatus } from "../game/useGameRunnerControls";
 import { trexAdapter, TREX_FEATURES, useDinoRL, OnnxDinoAutoplay } from "../games/t-rex";
 import { flappyAdapter, FLAPPY_FEATURES, useFlappyRL, OnnxFlappyAutoplay } from "../games/flappy-bird";
 import { pacmanAdapter, PACMAN_FEATURES, PACMAN_DEFAULT_FEATURES, OnnxPacmanAutoplay, usePacmanRL } from "../games/pacman";
@@ -27,15 +26,7 @@ export const SUPPORTED_GAMES: GameDefinition[] = [
     default_model: "decision_tree",
     default_features: ["obstacle1_x", "obstacle1_y", "obstacle1_size", "obstacle1_type", "speed", "time_to_impact"],
     gameComponent: lazy(() => import("../games/t-rex/game")), adapter: trexAdapter, features: TREX_FEATURES,
-    useRL: (_ref, status, restart) => {
-      const dino = useDinoRL(status, restart);
-      return {
-        tries: dino.tries, repeat: dino.repeat, setRepeat: dino.setRepeat,
-        config: dino.config, updateConfig: dino.updateConfig,
-        getQTableEntries: dino.getQTableEntries, getRawQTable: dino.getRawQTable,
-        getEpsilon: dino.getEpsilon, actions: ["none", "jump", "duck"],
-      };
-    },
+    useRL: (_ref, status, restart) => useDinoRL(status, restart),
     createAutoplay: () => new OnnxDinoAutoplay(),
   },
   {
@@ -47,16 +38,7 @@ export const SUPPORTED_GAMES: GameDefinition[] = [
     default_model: "decision_tree",
     default_features: ["bird_y", "bird_vy", "pipe1_dist", "pipe1_top", "pipe1_bottom"],
     gameComponent: lazy(() => import("../games/flappy-bird/game")), adapter: flappyAdapter, features: FLAPPY_FEATURES,
-    useRL: (ref, status, restart) => {
-      const flappy = useFlappyRL(ref, status, restart);
-      return {
-        tries: flappy.tries, repeat: flappy.repeat, setRepeat: flappy.setRepeat,
-        config: flappy.config, updateConfig: flappy.updateConfig,
-        getQTableEntries: flappy.getQTableEntries, getRawQTable: flappy.getRawQTable,
-        getEpsilon: flappy.getEpsilon, actions: ["jump", "none"],
-        stateHeader: "State (pipe_dist | gap_offset | vy)",
-      };
-    },
+    useRL: (ref, status, restart) => useFlappyRL(ref, status, restart),
     createAutoplay: () => new OnnxFlappyAutoplay(),
   },
   {

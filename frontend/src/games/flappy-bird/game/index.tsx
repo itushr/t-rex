@@ -3,7 +3,7 @@ import { FlappyEngine } from "./flappyEngine";
 import { FlappyRenderer } from "./flappyRenderer";
 import { FlappySounds } from "../sounds";
 import { createFlappyController, FlappyController } from "../controller";
-import type { GameStatus } from "../../../game/useGameRunnerControls";
+import type { GameStatus } from "../../types";
 
 export interface FlappyGameProps {
   interactive?: boolean;

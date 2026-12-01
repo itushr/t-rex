@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { ModelCard, GameplayCard, PlaybackCard } from "../components/dashboard/BentoCards";
 import { useDashboardStore } from "../stores/dashboardStore";
+import { normalizeGameId } from "../constants/games";
 import { navigateTo } from "../utils/navigation";
 import Header from "../components/Header";
 import { Header2 } from "../components/Header2";
@@ -27,8 +28,9 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
           <main className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 auto-rows-25 grid-flow-row-dense gap-2">
             {items.map((it) => {
               const sr = it.sr_no || it.name;
+              const gid = normalizeGameId(it.game_id);
               if (it.kind === "model") {
-                const u = isLocal ? `/visualizer/model/local/${sr}` : `/try-web/autoplay/${it.game_id || "t-rex"}/private/${sr}`;
+                const u = isLocal ? `/visualizer/model/local/${sr}` : `/try-web/autoplay/${gid}/private/${sr}`;
                 return (
                   <ModelCard
                     key={it.id}
@@ -39,7 +41,7 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
                 );
               }
               if (it.kind === "gameplay") {
-                const u = `/try-web/train?gameplay=${sr}&game=${it.game_id || "t-rex"}`;
+                const u = `/try-web/train/${gid}?gameplay=${sr}`;
                 return (
                   <GameplayCard
                     key={it.id}

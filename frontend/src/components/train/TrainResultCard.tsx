@@ -1,4 +1,5 @@
 import { CheckCircle2, Eye, Play } from "lucide-react";
+import { DEFAULT_GAME_ID, normalizeGameId } from "../../constants/games";
 import { TrainResult } from "../../types/train";
 
 interface Props {
@@ -7,8 +8,8 @@ interface Props {
   onNavigate: (url: string) => void;
 }
 
-export function TrainResultCard({ result, gameId = "trex", onNavigate }: Props) {
-  const normGame = gameId === "trex" ? "t-rex" : gameId;
+export function TrainResultCard({ result, gameId = DEFAULT_GAME_ID, onNavigate }: Props) {
+  const normGame = normalizeGameId(gameId);
   const autoUrl = `/try-web/autoplay/${normGame}/private/${result.model_name}`;
 
   return (

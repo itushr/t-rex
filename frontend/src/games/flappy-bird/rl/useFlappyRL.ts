@@ -83,5 +83,16 @@ export function useFlappyRL(engineRef: RefObject<FlappyEngine | null>, gameStatu
     return () => { clearInterval(interval); if (restartTimerRef.current) clearTimeout(restartTimerRef.current); };
   }, [config, repeat, restart, engineRef]);
 
-  return { tries, repeat, setRepeat, config, updateConfig, getQTableEntries, getRawQTable, getEpsilon };
+  return {
+    tries,
+    repeat,
+    setRepeat,
+    config,
+    updateConfig,
+    getQTableEntries,
+    getRawQTable,
+    getEpsilon,
+    actions: config.actions,
+    stateHeader: "State (pipe_dist | gap_offset | vy)",
+  };
 }

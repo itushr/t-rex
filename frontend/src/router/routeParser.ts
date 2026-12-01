@@ -1,4 +1,5 @@
 import { RouteInfo } from "./types";
+import { DEFAULT_GAME_ID, normalizeGameId } from "../constants/games";
 
 export function parseRoute(path = window.location.pathname): RouteInfo {
   if (path === "" || path === "/") return { type: "landing" };
@@ -20,10 +21,9 @@ export function parseRoute(path = window.location.pathname): RouteInfo {
   const autoMatchWithScope = path.match(/^\/(?:try-web\/)?autoplay\/(?:([a-zA-Z0-9_-]+)\/)?(private|local)\/([^/]+)\/?$/);
   if (autoMatchWithScope) {
     const gid = autoMatchWithScope[1];
-    const gameId = gid ? (gid === "trex" ? "t-rex" : gid) : "t-rex";
     return {
       type: "autoplay",
-      gameId,
+      gameId: gid ? normalizeGameId(gid) : DEFAULT_GAME_ID,
       isLocal: autoMatchWithScope[2] === "local",
       modelName: decodeURIComponent(autoMatchWithScope[3]),
     };
@@ -31,33 +31,51 @@ export function parseRoute(path = window.location.pathname): RouteInfo {
 
   const autoMatch = path.match(/^\/(?:try-web\/)?autoplay\/(?:([a-zA-Z0-9_-]+)\/)?([^/]+)\/?$/);
   if (autoMatch) {
-    const hasGame = Boolean(autoMatch[1]);
     const gid = autoMatch[1];
-    const gameId = hasGame ? (gid === "trex" ? "t-rex" : gid) : "t-rex";
     return {
       type: "autoplay",
-      gameId,
+      gameId: gid ? normalizeGameId(gid) : DEFAULT_GAME_ID,
       isLocal: false,
       modelName: decodeURIComponent(autoMatch[2]),
     };
   }
 
   const trainMatch = path.match(/^\/(?:try-web\/)?t(?:rain|ain)(?:\/([a-zA-Z0-9_-]+))?\/?$/);
-  if (trainMatch) return { type: "train", gameId: trainMatch[1] };
+  if (trainMatch) {
+    return {
+      type: "train",
+      gameId: trainMatch[1] ? normalizeGameId(trainMatch[1]) : DEFAULT_GAME_ID,
+    };
+  }
 
   const playMatch = path.match(/^\/play(?:\/([a-zA-Z0-9_-]+))?\/?$/);
-  if (playMatch) return { type: "play", gameId: playMatch[1] || "t-rex" };
+  if (playMatch) {
+    return {
+      type: "play",
+      gameId: playMatch[1] ? normalizeGameId(playMatch[1]) : DEFAULT_GAME_ID,
+    };
+  }
 
   const rlMatch = path.match(/^\/try-web\/reinforce(?:ment)?(?:\/([a-zA-Z0-9_-]+))?\/?$/);
-  if (rlMatch) return { type: "reinforcement", gameId: rlMatch[1] || "t-rex" };
+  if (rlMatch) {
+    return {
+      type: "reinforcement",
+      gameId: rlMatch[1] ? normalizeGameId(rlMatch[1]) : DEFAULT_GAME_ID,
+    };
+  }
 
   const imMatch = path.match(/^\/try-web\/im+itation(?:\/([a-zA-Z0-9_-]+))?\/?$/);
-  if (imMatch) return { type: "immitation", gameId: imMatch[1] || "t-rex" };
+  if (imMatch) {
+    return {
+      type: "immitation",
+      gameId: imMatch[1] ? normalizeGameId(imMatch[1]) : DEFAULT_GAME_ID,
+    };
+  }
 
   if (path === "/try-web") return { type: "try-web" };
 
   const tryGame = path.match(/^\/try-web\/([a-zA-Z0-9_-]+)\/?$/);
-  if (tryGame) return { type: "immitation", gameId: tryGame[1] };
+  if (tryGame) return { type: "immitation", gameId: normalizeGameId(tryGame[1]) };
 
   return { type: "landing" };
 }

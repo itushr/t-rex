@@ -1,12 +1,5 @@
 import { TreeNode, TreeGraphData } from "./tree";
 
-export interface ObstacleData {
-  type: string;
-  x: number;
-  y: number;
-  size: number;
-}
-
 export interface CompactRuleStep {
   node_id: number;
   feature?: string;
@@ -29,12 +22,8 @@ export interface TreePathResult {
 
 export interface PlaybackMetaStep {
   step: number;
-  obstacle1: string;
-  speed: number;
   action: string;
-  p_jump?: number;
-  p_duck?: number;
-  p_none?: number;
+  [key: string]: any;
 }
 
 export interface PlaybackMetaResponse {
@@ -48,20 +37,13 @@ export interface PlaybackMetaResponse {
 
 export interface PlaybackTreeTableRow {
   sr: number;
-  obstacle1: string;
-  speed: number;
   action: string;
+  [key: string]: any;
 }
 
 export interface PlaybackStep {
   step: number;
   time: number;
-  speed: number;
-  time_to_impact?: number;
-  jumping?: boolean;
-  ducking?: boolean;
-  obs1: ObstacleData;
-  obs2?: ObstacleData;
   action: string;
   executed?: string;
   model_type?: string;
@@ -70,6 +52,7 @@ export interface PlaybackStep {
   path?: number[];
   leaf_id?: number;
   steps?: CompactRuleStep[];
+  [key: string]: any;
 }
 
 export interface PlaybackSession {

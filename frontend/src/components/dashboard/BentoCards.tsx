@@ -12,6 +12,7 @@ import {
   Database,
   Cpu,
   Eye,
+  Gamepad2,
 } from "lucide-react";
 import { timeAgo } from "../../utils/time";
 import { getGameDefinition } from "../../constants/games";
@@ -114,7 +115,7 @@ function CardShell({
   timestamp,
   rowSpan,
   badge = "Private",
-  icon = "/dino.svg",
+  icon,
   onClick,
 }: {
   title: string;
@@ -224,7 +225,11 @@ function CardShell({
         </div>
         <div className="flex-1 flex items-center justify-center py-4">
           <div className="flex gap-5 items-center justify-center">
-            <img src={icon} className="h-10 w-10 object-contain" alt={subtitle} />
+            {icon ? (
+              <img src={icon} className="h-10 w-10 object-contain" alt={subtitle} />
+            ) : (
+              <Gamepad2 className="h-10 w-10 text-muted-foreground" />
+            )}
             <div style={{ fontFamily: "'Press Start 2P', monospace" }} className="text-xs sm:text-sm">
               <div>{subtitle}</div>
               <div className="text-[10px] sm:text-xs text-muted-foreground mt-1">{modelType}</div>
@@ -251,7 +256,7 @@ export function ModelCard({
     <CardShell
       title={title}
       subtitle={def?.name || "Game"}
-      icon={def?.thumbnail || "/dino.svg"}
+      icon={def?.thumbnail}
       modelType={model.model_type?.replace(/_/g, " ") || "Decision Tree"}
       kind="model"
       timestamp={model.timestamp || model.created_at || model.modified}
@@ -277,7 +282,7 @@ export function GameplayCard({
     <CardShell
       title={title}
       subtitle={def?.name || "Game"}
-      icon={def?.thumbnail || "/dino.svg"}
+      icon={def?.thumbnail}
       modelType="Gameplay"
       kind="gameplay"
       timestamp={gameplay.timestamp || gameplay.created_at || gameplay.modified}
@@ -303,7 +308,7 @@ export function PlaybackCard({
     <CardShell
       title={title}
       subtitle={def?.name || "Game"}
-      icon={def?.thumbnail || "/dino.svg"}
+      icon={def?.thumbnail}
       modelType={playback.model_type?.replace(/_/g, " ") || "Autoplay"}
       kind="playback"
       timestamp={playback.timestamp || playback.created_at || playback.modified}

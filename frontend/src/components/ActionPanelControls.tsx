@@ -4,7 +4,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { StopwatchTimer } from "./StopwatchTimer";
 import { TriesCounter } from "./actionpanel/TriesCounter";
 import type { TimerData } from "../hooks/useActionPanelTimer";
-import type { GameStatus } from "../game/useGameRunnerControls";
+import type { GameStatus } from "../games/types";
 
 interface ControlsProps {
   timer: TimerData; isRecording?: boolean; isRecordingPaused?: boolean; gameStatus: GameStatus;

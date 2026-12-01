@@ -3,7 +3,7 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip
 import { Kbd } from "@/components/ui/kbd";
 import { StopwatchTimer } from "../StopwatchTimer";
 import type { TimerData } from "../../hooks/useActionPanelTimer";
-import type { GameStatus } from "../../game/useGameRunnerControls";
+import type { GameStatus } from "../../games/types";
 
 export interface AutoplayActionBarProps {
   timer: TimerData; isRecording?: boolean; isRecordingPaused?: boolean;

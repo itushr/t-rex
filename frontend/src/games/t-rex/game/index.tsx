@@ -6,7 +6,7 @@ import { TRexSounds } from "../sounds";
 import { createTRexController, TRexController } from "../controller";
 import { patchRunner } from "./runnerAudioPatch";
 import { soundManager } from "./soundManager";
-import type { GameStatus } from "../../../game/useGameRunnerControls";
+import type { GameStatus } from "../../types";
 
 export interface DinoGameProps {
   interactive?: boolean;

@@ -49,7 +49,7 @@ export function QLearningPlaybackVisualizer({ playbackName, isPrivate = false }:
         <div className="border border-border rounded bg-card p-4">
           <div className="text-xs text-muted-foreground uppercase font-mono mb-2">Step State</div>
           <div className="font-mono text-sm bg-background border border-border p-3 rounded text-primary">
-            {stepData?.state ? JSON.stringify(stepData.state, null, 2) : "State: Safe / Advancing"}
+            {stepData?.state ? JSON.stringify(stepData.state, null, 2) : "No state snapshot"}
           </div>
         </div>
         <div className="border border-border rounded bg-card p-4">

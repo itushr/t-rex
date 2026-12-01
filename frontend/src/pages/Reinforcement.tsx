@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, Suspense, useMemo } from "react";
-import { getGameDefinition } from "../constants/games";
+import { DEFAULT_GAME_ID, getGameDefinition } from "../constants/games";
 import { getModelVisualizerType } from "../constants/models";
 import { ActionPanel } from "../components/ActionPanel";
 import { QTableModal } from "../models/q-learning";
@@ -7,9 +7,9 @@ import { GameNotFound } from "../components/GameNotFound";
 import { savePrivateQTableModel } from "../services/privateApi";
 import { useDashboardStore } from "../stores/dashboardStore";
 import { navigateTo } from "../utils/navigation";
-import type { GameStatus } from "../game/useGameRunnerControls";
+import type { GameStatus } from "../games/types";
 
-export function Reinforcement({ gameId = "t-rex" }: { gameId?: string }) {
+export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string }) {
   const def = useMemo(() => getGameDefinition(gameId), [gameId]);
   const [gameStatus, setGameStatus] = useState<GameStatus>("paused");
   const [soundEnabled, setSoundEnabled] = useState(false);

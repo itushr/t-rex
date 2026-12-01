@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, useCallback, Suspense, useMemo } from "react";
-import { getGameDefinition, normalizeGameId } from "../constants/games";
+import { DEFAULT_GAME_ID, getGameDefinition, normalizeGameId } from "../constants/games";
 import { ActionPanel } from "../components/ActionPanel";
 import { GameNotFound } from "../components/GameNotFound";
 import { useAutoplayPlaybackRecorder } from "../game/useAutoplayPlaybackRecorder";
-import type { GameStatus } from "../game/useGameRunnerControls";
+import type { GameStatus } from "../games/types";
 
-export function Autoplay({ gameId = "t-rex", modelName, isPrivate = false }: {
+export function Autoplay({ gameId = DEFAULT_GAME_ID, modelName, isPrivate = false }: {
   gameId?: string; modelName: string; isPrivate?: boolean;
 }) {
   const normId = normalizeGameId(gameId), def = useMemo(() => getGameDefinition(normId), [normId]);
@@ -46,7 +46,7 @@ export function Autoplay({ gameId = "t-rex", modelName, isPrivate = false }: {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-      if (e.code === "Space" || e.code === "ArrowUp") {
+      if (e.code === "Space") {
         if (isLoading) { e.preventDefault(); return; }
         if (gameStatus === "crashed") { e.preventDefault(); handleRestart(); }
         else if (gameStatus === "paused") { e.preventDefault(); handlePlayToggle(); }

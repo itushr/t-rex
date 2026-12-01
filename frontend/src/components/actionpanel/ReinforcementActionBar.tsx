@@ -3,7 +3,7 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip
 import { Kbd } from "@/components/ui/kbd";
 import { TriesCounter } from "./TriesCounter";
 import { ModelSelector } from "./ModelSelector";
-import type { GameStatus } from "../../game/useGameRunnerControls";
+import type { GameStatus } from "../../games/types";
 
 export interface ReinforcementActionBarProps {
   gameStatus: GameStatus; soundEnabled: boolean; soundDisabled?: boolean;

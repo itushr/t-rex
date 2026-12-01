@@ -1,15 +1,15 @@
 import { useState, useRef, useCallback, Suspense } from "react";
-import { getGameDefinition } from "../constants/games";
+import { DEFAULT_GAME_ID, getGameDefinition } from "../constants/games";
 import { ActionPanel } from "../components/ActionPanel";
 import { GameNotFound } from "../components/GameNotFound";
 import { useWebGameRecorder } from "../game/useWebGameRecorder";
-import type { GameStatus } from "../game/useGameRunnerControls";
+import type { GameStatus } from "../games/types";
 
 export interface ImmitationProps {
   gameId?: string;
 }
 
-export function Immitation({ gameId = "t-rex" }: ImmitationProps) {
+export function Immitation({ gameId = DEFAULT_GAME_ID }: ImmitationProps) {
   const def = getGameDefinition(gameId);
   const [gameStatus, setGameStatus] = useState<GameStatus>("paused");
   const [soundEnabled, setSoundEnabled] = useState(false);

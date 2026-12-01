@@ -91,5 +91,16 @@ export function useDinoRL(gameStatus: "playing" | "paused" | "crashed", restart:
     return () => { clearInterval(interval); if (restartTimerRef.current) clearTimeout(restartTimerRef.current); };
   }, [config, repeat, restart]);
 
-  return { tries, repeat, setRepeat, config, updateConfig, getQTableEntries, getRawQTable, getEpsilon };
+  return {
+    tries,
+    repeat,
+    setRepeat,
+    config,
+    updateConfig,
+    getQTableEntries,
+    getRawQTable,
+    getEpsilon,
+    actions: config.actions,
+    stateHeader: "State (motion | tti | obstacle)",
+  };
 }

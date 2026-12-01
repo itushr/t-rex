@@ -6,7 +6,8 @@ import { ModelSelectStep } from "../components/train/ModelSelectStep";
 import { FeatureSelectStep } from "../components/train/FeatureSelectStep";
 import { TrainResultCard } from "../components/train/TrainResultCard";
 import { getPrivateGameplay, trainPrivateModel } from "../services/privateApi";
-import { getGameFeatures, getGameTrainModels, getDefaultModel, getDefaultFeatures } from "../games";
+import { getGameAdapter, getGameFeatures, getGameTrainModels, getDefaultModel, getDefaultFeatures } from "../games";
+import { DEFAULT_GAME_ID, normalizeGameId } from "../constants/games";
 import Header from "../components/Header";
 
 function defaultTrim(len: number): [number, number] {
@@ -15,19 +16,30 @@ function defaultTrim(len: number): [number, number] {
   return [trim, len - trim];
 }
 
-export function Train({ gameId = "trex" }: { gameId?: string }) {
-  const gameFeatures = useMemo(() => getGameFeatures(gameId), [gameId]);
-  const gameModels = useMemo(() => getGameTrainModels(gameId), [gameId]);
+export function Train({ gameId = DEFAULT_GAME_ID }: { gameId?: string }) {
+  const queryParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+  const resolvedGameId = normalizeGameId(queryParams?.get("game") || gameId);
+
+  const gameAdapter = useMemo(() => getGameAdapter(resolvedGameId), [resolvedGameId]);
+  const gameFeatures = useMemo(() => getGameFeatures(resolvedGameId), [resolvedGameId]);
+  const gameModels = useMemo(() => getGameTrainModels(resolvedGameId), [resolvedGameId]);
   const [samples, setSamples] = useState<GameSample[]>([]);
   const [trimRange, setTrimRange] = useState<[number, number]>([0, 0]);
-  const [modelType, setModelType] = useState<string>(() => getDefaultModel(gameId));
-  const [features, setFeatures] = useState<string[]>(() => getDefaultFeatures(gameId));
+  const [modelType, setModelType] = useState<string>(() => getDefaultModel(resolvedGameId));
+  const [features, setFeatures] = useState<string[]>(() => getDefaultFeatures(resolvedGameId));
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<TrainResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const raw = sessionStorage.getItem(`${gameId}_local_samples`) || sessionStorage.getItem("dino_local_samples");
+    setModelType(getDefaultModel(resolvedGameId));
+    setFeatures(getDefaultFeatures(resolvedGameId));
+  }, [resolvedGameId]);
+
+  useEffect(() => {
+    const raw =
+      sessionStorage.getItem(`${resolvedGameId}_local_samples`) ||
+      sessionStorage.getItem(`${gameId}_local_samples`);
     const parsed: GameSample[] = raw ? JSON.parse(raw) : [];
     if (parsed.length) { setSamples(parsed); setTrimRange(defaultTrim(parsed.length)); return; }
     const q = new URLSearchParams(window.location.search).get("gameplay");
@@ -36,7 +48,7 @@ export function Train({ gameId = "trex" }: { gameId?: string }) {
         if (d?.samples) { setSamples(d.samples); setTrimRange(defaultTrim(d.samples.length)); }
       }).catch(() => { });
     }
-  }, [gameId]);
+  }, [resolvedGameId, gameId]);
 
   const nav = (url: string) => {
     window.history.pushState(null, "", url);
@@ -49,7 +61,7 @@ export function Train({ gameId = "trex" }: { gameId?: string }) {
     try {
       const data = await trainPrivateModel({
         samples: samples.slice(trimRange[0], trimRange[1]),
-        model_type: modelType, selected_features: features, game_id: gameId,
+        model_type: modelType, selected_features: features, game_id: resolvedGameId,
       });
       setResult(data);
     } catch (err: any) { setError(err?.message || String(err)); }
@@ -63,7 +75,7 @@ export function Train({ gameId = "trex" }: { gameId?: string }) {
           <h2 className="text-lg font-medium">No Gameplay Data</h2>
           <p className="text-xs text-muted-foreground">Record a session on /try-web or choose a saved run from your dashboard.</p>
           <div className="flex gap-2">
-            <button onClick={() => nav(gameId === "trex" ? "/try-web" : `/try-web/${gameId}`)} className="flex-1 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-medium cursor-pointer">/try-web</button>
+            <button onClick={() => nav(`/try-web/immitation/${resolvedGameId}`)} className="flex-1 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-medium cursor-pointer">/try-web</button>
             <button onClick={() => nav("/dashboard")} className="flex-1 py-2 rounded-lg border border-border bg-secondary text-secondary-foreground text-xs font-medium cursor-pointer">Dashboard</button>
           </div>
         </div>
@@ -76,13 +88,13 @@ export function Train({ gameId = "trex" }: { gameId?: string }) {
     <div className="min-h-screen bg-background text-foreground px-4 py-8 md:py-12 flex flex-col items-center">
       <Header />
       <div className="max-w-4xl w-full flex flex-col gap-2 mt-20">
-        <TrimGameplayStep samples={samples} trimRange={trimRange} onChange={setTrimRange} />
+        <TrimGameplayStep samples={samples} trimRange={trimRange} validActions={gameAdapter?.validActions} onChange={setTrimRange} />
         <div className="flex gap-2">
           <ModelSelectStep modelType={modelType} models={gameModels} onChange={setModelType} />
           <FeatureSelectStep selected={features} features={gameFeatures} onChange={setFeatures} />
         </div>
         {error && <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs font-mono">{error}</div>}
-        {result && <TrainResultCard result={result} gameId={gameId} onNavigate={nav} />}
+        {result && <TrainResultCard result={result} gameId={resolvedGameId} onNavigate={nav} />}
         <button
           type="button" onClick={handleTrain} disabled={loading || activeCount < 10 || features.length === 0}
           className="w-full py-3 px-6 rounded-xl bg-primary text-primary-foreground font-medium text-sm hover:opacity-90 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"

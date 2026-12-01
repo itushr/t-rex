@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { GameStatus } from "./useGameRunnerControls";
+import type { GameStatus } from "../games/types";
 import { savePrivatePlayback } from "../services/privateApi";
 
 export function useAutoplayPlaybackRecorder(

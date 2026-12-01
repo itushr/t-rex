@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { GameRecorder } from "./gameRecorder";
 import { savePrivateGameplay } from "../services/privateApi";
 import { getGameAdapter } from "../games";
-import type { GameStatus } from "./useGameRunnerControls";
+import { DEFAULT_GAME_ID, normalizeGameId } from "../constants/games";
+import type { GameStatus } from "../games/types";
 
-export function useWebGameRecorder(gameStatus: GameStatus, gameId: string = "trex") {
-  const adapter = getGameAdapter(gameId);
+export function useWebGameRecorder(gameStatus: GameStatus, gameId: string = DEFAULT_GAME_ID) {
+  const normId = normalizeGameId(gameId);
+  const adapter = getGameAdapter(normId);
   const recRef = useRef(new GameRecorder(adapter));
   const [isRecording, setIsRecording] = useState(false);
   const [isRecordingPaused, setIsRecordingPaused] = useState(false);
@@ -59,10 +61,9 @@ export function useWebGameRecorder(gameStatus: GameStatus, gameId: string = "tre
     const samples = recRef.current.getSamples();
     recRef.current.stop();
     setIsRecording(false);
-    sessionStorage.setItem(`${gameId}_local_samples`, JSON.stringify(samples));
-    if (gameId === "trex") sessionStorage.setItem("dino_local_samples", JSON.stringify(samples));
-    if (samples.length >= 10) savePrivateGameplay(samples, undefined, gameId).catch(() => {});
-    const targetUrl = gameId === "trex" ? "/train" : `/train/${gameId}`;
+    sessionStorage.setItem(`${normId}_local_samples`, JSON.stringify(samples));
+    if (samples.length >= 10) savePrivateGameplay(samples, undefined, normId).catch(() => {});
+    const targetUrl = `/train/${normId}`;
     window.history.pushState(null, "", targetUrl);
     window.dispatchEvent(new PopStateEvent("popstate"));
   };

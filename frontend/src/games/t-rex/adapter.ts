@@ -22,6 +22,7 @@ export const trexAdapter: GameAdapter<TrexSample> = {
   numericFeatures: TREX_NUMERIC_FEATURES,
   categoricalFeatures: TREX_CATEGORICAL_FEATURES,
   validActions: TREX_VALID_ACTIONS,
+  heldActions: ["duck"],
   featureConfigs: TREX_FEATURE_CONFIGS,
   getRunnerInstance: () => (typeof window !== "undefined" ? (window as any).Runner?.instance_ : null),
   isGameRunning: (r) => Boolean(r?.playing && !r?.paused && !r?.crashed),

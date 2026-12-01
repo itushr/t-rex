@@ -7,7 +7,8 @@ export interface QTableContentProps {
 }
 
 export function QTableContent({ entries, actions, stateHeader }: QTableContentProps) {
-  const acts = actions ?? ["jump", "duck", "none"];
+  const inferredActs = entries.length > 0 && entries[0]?.values ? Object.keys(entries[0].values) : [];
+  const acts = actions && actions.length > 0 ? actions : inferredActs;
 
   if (entries.length === 0) {
     return (
@@ -23,7 +24,7 @@ export function QTableContent({ entries, actions, stateHeader }: QTableContentPr
         <table className="w-full text-left font-mono text-xs border-collapse">
           <thead>
             <tr className="border-b border-neutral-800 text-neutral-400 text-[11px]">
-              <th className="py-2 px-3">{stateHeader ?? "State (motion | tti | obstacle)"}</th>
+              <th className="py-2 px-3">{stateHeader ?? "State"}</th>
               {acts.map((act) => (<th key={act} className="py-2 px-3 text-right capitalize">{act}</th>))}
               <th className="py-2 px-3 text-center">Best</th>
             </tr>
