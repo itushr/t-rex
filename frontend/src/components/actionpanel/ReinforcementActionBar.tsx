@@ -55,7 +55,7 @@ export function ReinforcementActionBar({
               <CpuAi strokeWidth={1.5} className="size-7" />
             </button>
           </TooltipTrigger>
-          <TooltipContent side="top">Inspect Q-Table <Kbd>V</Kbd></TooltipContent>
+          <TooltipContent side="top">Inspect Policy <Kbd>V</Kbd></TooltipContent>
         </Tooltip>
       )}
       {onForward && (
