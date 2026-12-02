@@ -1,9 +1,4 @@
-export interface QTableEntry<A extends string = string> {
-  stateKey: string;
-  values: Record<A, number>;
-  bestAction: A;
-  bestValue: number;
-}
+import type { GameStatus } from "../games/types";
 
 export type RewardConfig = Record<string, number | undefined>;
 
@@ -15,4 +10,91 @@ export interface RLConfig<A extends string = string> {
   actions: A[];
   stateDefs?: { key: string; label: string; desc: string; type: string }[];
   availableActions?: { key: A; label: string }[];
+  [key: string]: any;
+}
+
+export interface RLTransition<S = any, A extends string = string> {
+  state: S;
+  action: A;
+  reward: number;
+  nextState: S;
+  nextValidActions: A[];
+  done: boolean;
+}
+
+export interface RLInspectData {
+  entries: any[];
+  epsilon?: number;
+  [key: string]: any;
+}
+
+export interface RLAgentInstance<S = any, A extends string = string> {
+  updateConfig: (cfg: RLConfig<A>) => void;
+  selectAction: (state: S, validActions: A[]) => A;
+  recordStep: (transition: RLTransition<S, A>) => void;
+  endEpisode: (terminalPenalty: number) => void;
+  getInspectData: () => RLInspectData;
+  serializePolicy: () => Record<string, any>;
+  reset: () => void;
+}
+
+export interface RLAgentInitOptions<S = any, A extends string = string> {
+  actions: A[];
+  alpha: number;
+  gamma: number;
+  nStep?: number;
+  serializeState?: (state: S) => string;
+  toFeatureVector?: (state: S) => number[];
+  stateSize?: number;
+}
+
+export interface RLConfigContentProps {
+  draft: RLConfig<any>;
+  onChangeDraft: (next: RLConfig<any>) => void;
+  config: RLConfig<any>;
+  activeTab?: string;
+}
+
+export interface RLInspectModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  inspectData: RLInspectData;
+  actions?: string[];
+  stateHeader?: string;
+  className?: string;
+}
+
+export interface RLModelSavePayload {
+  modelName?: string;
+  gameId: string;
+  policy: any;
+  actions: string[];
+  features?: string[];
+  tries: number;
+}
+
+export interface GameRLEnvironment<S = any, A extends string = string> {
+  defaultConfig: RLConfig<A>;
+  stateHeader: string;
+  tickMs?: number;
+  nStep?: number;
+  restartDelayMs?: number;
+  stateSize?: number;
+  extractState: () => S;
+  serializeState: (state: S) => string;
+  toFeatureVector?: (state: S) => number[];
+  getValidActions: (state: S, allowedActions: A[]) => A[];
+  dispatchAction: (action: A) => void;
+  calcStepReward: (
+    prevState: S,
+    action: A,
+    nextState: S,
+    episodeCtx: Record<string, any>,
+    cfg: RLConfig<A>
+  ) => number;
+  calcTerminalPenalty: (cfg: RLConfig<A>) => number;
+  isPlaying: (gameStatus: GameStatus) => boolean;
+  isDead: () => boolean;
+  isGameOver: () => boolean;
+  onEpisodeStart?: (episodeCtx: Record<string, any>) => void;
 }

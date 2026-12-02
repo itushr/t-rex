@@ -1,4 +1,4 @@
-import type { QTableEntry } from "@/types/rl";
+import type { QTableEntry } from "../model/qlearning";
 
 export interface QTableContentProps {
   entries: QTableEntry<any>[];

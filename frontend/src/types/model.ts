@@ -32,3 +32,19 @@ export interface GameplaySummary {
   size_bytes: number;
   modified: number;
 }
+
+export interface ModelPredictInput {
+  engine?: any;
+  featureVector?: Float32Array;
+  rawFeatures?: Record<string, any>;
+}
+
+export type ModelPredictor = (input: ModelPredictInput) => Promise<string> | string;
+
+export interface CreatePredictorOptions {
+  meta: any;
+  modelBytes?: ArrayBuffer;
+  extractRLState?: (engine: any) => any;
+  serializeRLState?: (state: any) => string;
+  toFeatureVector?: (state: any) => number[];
+}

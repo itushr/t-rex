@@ -1,10 +1,7 @@
-import * as ort from "onnxruntime-web";
-import { authFetch } from "../../../services/guestAuth";
 import { extractCurrentPacmanFeatures, PacmanFeatureSample } from "../recorder";
-import { extractPacmanRLState, serializePacmanState } from "../rl";
+import { extractPacmanRLState, serializePacmanState } from "../rl/state";
 import { createPacmanController, PacmanController } from "../controller";
-
-ort.env.wasm.wasmPaths = "/ort/";
+import { loadModelPredictor, type LoadedModelPredictor } from "../../../services/modelPredictor";
 
 export interface PacmanAutoplayStep extends PacmanFeatureSample {
   time: number;
@@ -14,9 +11,7 @@ export interface PacmanAutoplayStep extends PacmanFeatureSample {
 }
 
 export class OnnxPacmanAutoplay {
-  private session: ort.InferenceSession | null = null;
-  private qTable: Record<string, Record<string, number>> | null = null;
-  private features: string[] = [];
+  private loaded: LoadedModelPredictor | null = null;
   private intervalId: number | null = null;
   private active = false;
   private isBusy = false;
@@ -25,33 +20,15 @@ export class OnnxPacmanAutoplay {
   public onStep?: (step: PacmanAutoplayStep) => void;
 
   async init(modelName: string, isPrivate = false): Promise<boolean> {
-    try {
-      const pfx = isPrivate ? "/api/private/onnx/models" : "/api/onnx/models";
-      const metaRes = isPrivate
-        ? await authFetch(`${pfx}/${modelName}/meta`)
-        : await fetch(`${pfx}/${modelName}/meta`);
-      if (!metaRes.ok) return false;
-      const meta = await metaRes.json();
-      this.features = meta.features || [];
-
-      if (meta.model_type === "q_table") {
-        this.qTable = meta.q_table || {};
-        return true;
-      }
-
-      const modelRes = isPrivate
-        ? await authFetch(`${pfx}/${modelName}`)
-        : await fetch(`${pfx}/${modelName}`);
-      if (!modelRes.ok) return false;
-      this.session = await ort.InferenceSession.create(await modelRes.arrayBuffer());
-      return true;
-    } catch {
-      return false;
-    }
+    this.loaded = await loadModelPredictor(modelName, isPrivate, {
+      extractRLState: () => extractPacmanRLState(),
+      serializeRLState: serializePacmanState,
+    });
+    return Boolean(this.loaded);
   }
 
   start(controllerGetter: () => PacmanController | null): void {
-    if (this.active || (!this.session && !this.qTable)) return;
+    if (this.active || !this.loaded) return;
     this.active = true;
     this.startTime = Date.now();
 
@@ -61,32 +38,13 @@ export class OnnxPacmanAutoplay {
         ? rawCtrl
         : (this.fallbackController ??= createPacmanController());
 
-      if ((!this.session && !this.qTable) || this.isBusy) return;
+      if (!this.loaded || this.isBusy) return;
       if (!ctrl.isPlaying()) return;
 
       this.isBusy = true;
       try {
         const raw = extractCurrentPacmanFeatures();
-        let action = "none";
-
-        if (this.qTable) {
-          const rlState = extractPacmanRLState();
-          const qvals = this.qTable[serializePacmanState(rlState)];
-          if (qvals) {
-            let maxQ = -Infinity;
-            for (const [a, q] of Object.entries(qvals)) {
-              if (q > maxQ) {
-                maxQ = q;
-                action = a;
-              }
-            }
-          }
-        } else if (this.session) {
-          const vec = new Float32Array(this.features.map((f) => Number((raw as any)[f] ?? 0.0)));
-          const tensor = new ort.Tensor("float32", vec, [1, vec.length]);
-          const results = await this.session.run({ [this.session.inputNames[0]]: tensor });
-          action = String(results[this.session.outputNames[0]].data[0]).toLowerCase();
-        }
+        const action = await this.loaded.predict({ engine: ctrl, rawFeatures: raw });
 
         if (action && action !== "none") {
           ctrl.dispatchAction(action);

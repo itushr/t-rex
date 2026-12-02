@@ -1,12 +1,7 @@
 import { Lock } from "lucide-react";
-import type { RLConfig } from "@/types/rl";
+import type { RLConfigContentProps } from "@/types/rl";
 
-export interface QConfigContentProps {
-  draft: RLConfig<any>;
-  onChangeDraft: (next: RLConfig<any>) => void;
-  config: RLConfig<any>;
-  activeTab?: "parameters" | "rewards" | "actions" | "states";
-}
+export type QConfigContentProps = RLConfigContentProps;
 
 export function QConfigContent({ draft, onChangeDraft, config, activeTab = "parameters" }: QConfigContentProps) {
   const states = config.stateDefs ?? [];

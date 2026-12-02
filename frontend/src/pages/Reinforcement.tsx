@@ -1,10 +1,9 @@
 import { useState, useRef, useCallback, Suspense, useMemo } from "react";
 import { DEFAULT_GAME_ID, getGameDefinition } from "../constants/games";
-import { getModelVisualizerType } from "../constants/models";
+import { DEFAULT_RL_MODEL_ID, getModelDefinition, getModelVisualizerType } from "../constants/models";
 import { ActionPanel } from "../components/ActionPanel";
-import { QTableModal } from "../models/q-learning";
 import { GameNotFound } from "../components/GameNotFound";
-import { savePrivateQTableModel } from "../services/privateApi";
+import { useReinforcementSession } from "../game/useReinforcementSession";
 import { useDashboardStore } from "../stores/dashboardStore";
 import { navigateTo } from "../utils/navigation";
 import type { GameStatus } from "../games/types";
@@ -14,8 +13,8 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
   const [gameStatus, setGameStatus] = useState<GameStatus>("paused");
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [isGameLoading, setIsGameLoading] = useState(true);
-  const [isQTableOpen, setIsQTableOpen] = useState(false);
-  const [selectedModel, setSelectedModel] = useState("q_learning");
+  const [isInspectOpen, setIsInspectOpen] = useState(false);
+  const [selectedModel, setSelectedModel] = useState(DEFAULT_RL_MODEL_ID);
   const unmuted = useRef(false), ctrlRef = useRef<any>(null), engRef = useRef<any>(null);
 
   const toggleSound = useCallback(() => { unmuted.current = true; setSoundEnabled((p) => !p); }, []);
@@ -36,26 +35,27 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
   }, [gameStatus, isGameLoading]);
 
   const handleRestart = useCallback(() => { if (!isGameLoading) ctrlRef.current?.restart?.(); }, [isGameLoading]);
-  const rl = def?.useRL(engRef, gameStatus, handleRestart);
 
-  const handleSaveQTable = useCallback(async () => {
+  const rl = useReinforcementSession(def?.id || gameId, selectedModel, engRef, gameStatus, handleRestart);
+
+  const handleSaveModel = useCallback(async () => {
     if (!rl) return;
     try {
-      await savePrivateQTableModel({
-        game_id: def?.id || gameId, q_table: rl.getRawQTable(), actions: rl.actions, tries: rl.tries,
-      });
+      await rl.saveModel();
       useDashboardStore.getState().invalidate();
       navigateTo("/dashboard");
     } catch (err: any) { alert(`Save failed: ${err.message}`); }
-  }, [rl, def, gameId]);
+  }, [rl]);
 
   const handleVisualize = useCallback(() => {
-    if (getModelVisualizerType(selectedModel) === "modal") setIsQTableOpen((v) => !v);
+    if (getModelVisualizerType(selectedModel) === "modal") setIsInspectOpen((v) => !v);
     else navigateTo(`/visualize/model/${selectedModel}`);
   }, [selectedModel]);
 
   if (!def) return <GameNotFound />;
   const GameComponent = def.gameComponent;
+  const modelDef = getModelDefinition(selectedModel);
+  const InspectModal = modelDef?.inspectModalComponent;
 
   return (
     <div className="min-h-screen w-full flex flex-col items-center justify-center relative overflow-hidden bg-background">
@@ -71,11 +71,18 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
         soundDisabled={!def.hasSound} tries={rl?.tries ?? 1} repeat={rl?.repeat ?? true}
         onToggleRepeat={() => rl?.setRepeat((p: boolean) => !p)} rlConfig={rl?.config}
         onSaveRLConfig={rl?.updateConfig} showVisualize={true} onVisualize={handleVisualize}
-        selectedModel={selectedModel} onSelectModel={setSelectedModel} onForward={handleSaveQTable}
+        selectedModel={selectedModel} onSelectModel={setSelectedModel} onForward={handleSaveModel}
         isLoading={isGameLoading} />
-      {isQTableOpen && rl && (
-        <QTableModal isOpen={isQTableOpen} onClose={() => setIsQTableOpen(false)}
-          entries={rl.getQTableEntries()} epsilon={rl.getEpsilon()} actions={rl.actions} stateHeader={rl.stateHeader} />
+      {isInspectOpen && InspectModal && rl && (
+        <Suspense fallback={null}>
+          <InspectModal
+            isOpen={isInspectOpen}
+            onClose={() => setIsInspectOpen(false)}
+            inspectData={rl.getInspectData()}
+            actions={rl.actions}
+            stateHeader={rl.stateHeader}
+          />
+        </Suspense>
       )}
     </div>
   );

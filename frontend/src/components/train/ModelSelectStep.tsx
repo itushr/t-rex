@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { getModelDefinition } from "../../constants/models";
+import { getModelDefinition, getSupervisedModelIds } from "../../constants/models";
 
 export type SupportedModelType = string;
 
@@ -9,9 +9,7 @@ interface Props {
   onChange: (t: any) => void;
 }
 
-const DEFAULT_MODELS = ["decision_tree", "random_forest"];
-
-export function ModelSelectStep({ modelType, models = DEFAULT_MODELS, onChange }: Props) {
+export function ModelSelectStep({ modelType, models = getSupervisedModelIds(), onChange }: Props) {
   const modelOptions = models.map((id) => {
     const def = getModelDefinition(id);
     return { id, label: def ? def.name : id.replace("_", " ") };

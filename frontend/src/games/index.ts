@@ -1,7 +1,7 @@
 import { GameAdapter } from "./types";
 import { FeatureOption } from "../types/train";
 import { getGameDefinition, SUPPORTED_GAMES } from "../constants/games";
-import { getModelDefinition } from "../constants/models";
+import { DEFAULT_SUPERVISED_MODEL_ID, getModelDefinition } from "../constants/models";
 
 export * from "./types";
 
@@ -22,7 +22,7 @@ export function getDefaultFeatures(gameId = ""): string[] {
 
 export function getDefaultModel(gameId = ""): string {
   const def = getGameDefinition(gameId) || SUPPORTED_GAMES[0];
-  return def.default_model || "decision_tree";
+  return def.default_model || DEFAULT_SUPERVISED_MODEL_ID;
 }
 
 export function getGameTrainModels(gameId = ""): readonly string[] {

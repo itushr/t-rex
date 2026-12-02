@@ -1,9 +1,15 @@
 import { ComponentType, lazy, LazyExoticComponent, RefObject } from "react";
-import { GameAdapter, GameStatus } from "../games/types";
+import { GameAdapter } from "../games/types";
 import { FeatureOption } from "../types/train";
-import { trexAdapter, TREX_FEATURES, useDinoRL, OnnxDinoAutoplay } from "../games/t-rex";
-import { flappyAdapter, FLAPPY_FEATURES, useFlappyRL, OnnxFlappyAutoplay } from "../games/flappy-bird";
-import { pacmanAdapter, PACMAN_FEATURES, PACMAN_DEFAULT_FEATURES, OnnxPacmanAutoplay, usePacmanRL } from "../games/pacman";
+import type { GameRLEnvironment } from "../types/rl";
+import {
+  DEFAULT_SUPERVISED_MODEL_ID,
+  getReinforcementModelIds,
+  getSupervisedModelIds,
+} from "./models";
+import { trexAdapter, TREX_FEATURES, createDinoRLEnvironment, OnnxDinoAutoplay } from "../games/t-rex";
+import { flappyAdapter, FLAPPY_FEATURES, createFlappyRLEnvironment, OnnxFlappyAutoplay } from "../games/flappy-bird";
+import { pacmanAdapter, PACMAN_FEATURES, PACMAN_DEFAULT_FEATURES, OnnxPacmanAutoplay, createPacmanRLEnvironment } from "../games/pacman";
 
 export interface GameDefinition {
   id: string; name: string; thumbnail: string; description: string; icon?: string;
@@ -12,33 +18,37 @@ export interface GameDefinition {
   default_model: string; default_features: string[];
   gameComponent?: LazyExoticComponent<ComponentType<any>> | ComponentType<any>;
   adapter: GameAdapter<any>; features: FeatureOption[];
-  useRL: (engineRef: RefObject<any>, gameStatus: GameStatus, restart: () => void) => any;
+  createRLEnvironment?: (engineRef: RefObject<any>) => GameRLEnvironment<any, any>;
   createAutoplay: () => any;
 }
+
+const getAllSupportedModels = () => [...getSupervisedModelIds(), ...getReinforcementModelIds()];
 
 export const SUPPORTED_GAMES: GameDefinition[] = [
   {
     id: "t-rex", name: "T-Rex", thumbnail: "/dino.svg",
     description: "Classic offline browser runner obstacle avoidance game",
     icon: "dino", isAvailable: true, hasSound: true, hasRecorder: true, hasController: true,
-    aliases: ["trex", "dino", "Chrome T-Rex Runner"], availableModels: ["decision_tree", "random_forest", "q_learning"],
-    supportedModels: ["decision_tree", "random_forest", "q_learning"],
-    default_model: "decision_tree",
+    aliases: ["trex", "dino", "Chrome T-Rex Runner"],
+    get availableModels() { return getAllSupportedModels(); },
+    get supportedModels() { return getAllSupportedModels(); },
+    get default_model() { return DEFAULT_SUPERVISED_MODEL_ID; },
     default_features: ["obstacle1_x", "obstacle1_y", "obstacle1_size", "obstacle1_type", "speed", "time_to_impact"],
     gameComponent: lazy(() => import("../games/t-rex/game")), adapter: trexAdapter, features: TREX_FEATURES,
-    useRL: (_ref, status, restart) => useDinoRL(status, restart),
+    createRLEnvironment: () => createDinoRLEnvironment(),
     createAutoplay: () => new OnnxDinoAutoplay(),
   },
   {
     id: "flappy-bird", name: "Flappy Bird", thumbnail: "/games/flappy-bird/flappybird.png",
     description: "Classic flapping bird pipe navigation game",
     icon: "bird", isAvailable: true, hasSound: true, hasRecorder: true, hasController: true,
-    aliases: ["flappybird", "flappy-brird"], availableModels: ["decision_tree", "random_forest", "q_learning"],
-    supportedModels: ["decision_tree", "random_forest", "q_learning"],
-    default_model: "decision_tree",
+    aliases: ["flappybird", "flappy-brird"],
+    get availableModels() { return getAllSupportedModels(); },
+    get supportedModels() { return getAllSupportedModels(); },
+    get default_model() { return DEFAULT_SUPERVISED_MODEL_ID; },
     default_features: ["bird_y", "bird_vy", "pipe1_dist", "pipe1_top", "pipe1_bottom"],
     gameComponent: lazy(() => import("../games/flappy-bird/game")), adapter: flappyAdapter, features: FLAPPY_FEATURES,
-    useRL: (ref, status, restart) => useFlappyRL(ref, status, restart),
+    createRLEnvironment: (ref) => createFlappyRLEnvironment(ref),
     createAutoplay: () => new OnnxFlappyAutoplay(),
   },
   {
@@ -52,14 +62,14 @@ export const SUPPORTED_GAMES: GameDefinition[] = [
     hasRecorder: true,
     hasController: true,
     aliases: ["pacman", "pac-man"],
-    availableModels: ["decision_tree", "random_forest", "q_learning"],
-    supportedModels: ["decision_tree", "random_forest", "q_learning"],
-    default_model: "decision_tree",
+    get availableModels() { return getAllSupportedModels(); },
+    get supportedModels() { return getAllSupportedModels(); },
+    get default_model() { return DEFAULT_SUPERVISED_MODEL_ID; },
     default_features: PACMAN_DEFAULT_FEATURES,
     gameComponent: lazy(() => import("../games/pacman/game")),
     adapter: pacmanAdapter,
     features: PACMAN_FEATURES,
-    useRL: (ref, status, restart) => usePacmanRL(ref, status, restart),
+    createRLEnvironment: (ref) => createPacmanRLEnvironment(ref),
     createAutoplay: () => new OnnxPacmanAutoplay(),
   },
 ];

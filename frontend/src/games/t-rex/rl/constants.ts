@@ -39,4 +39,6 @@ export const DEFAULT_RL_CONFIG: RLConfig = {
     crash_penalty: true,
   },
   actions: ["jump", "duck", "none"],
+  stateDefs: FIXED_DINO_STATES,
+  availableActions: AVAILABLE_ACTIONS,
 };

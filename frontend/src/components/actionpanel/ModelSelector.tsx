@@ -8,7 +8,7 @@ interface ModelSelectorProps {
 
 export function ModelSelector({ selectedModel, onSelectModel, allowedModels }: ModelSelectorProps) {
   const models = GLOBAL_MODELS.filter((m) =>
-    allowedModels ? allowedModels.includes(m.id) : m.category === "reinforcement" || m.id === "q_learning"
+    allowedModels ? allowedModels.includes(m.id) : m.type === "reinforcement"
   );
   if (models.length <= 1) return null;
 

@@ -51,15 +51,16 @@ export async function listPrivateModels(): Promise<any[]> {
   return r.ok ? r.json() : [];
 }
 
-export async function savePrivateQTableModel(payload: {
-  model_name?: string; game_id?: string; q_table: any; actions?: string[]; features?: string[]; tries?: number;
-}): Promise<any> {
-  const r = await authFetch("/api/private/models/save-qtable", {
+export async function savePrivateRLModel(
+  payload: Record<string, any>,
+  endpoint = "/api/private/models/save-qtable"
+): Promise<any> {
+  const r = await authFetch(endpoint, {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
   const data = await r.json();
-  if (!r.ok) throw new Error(data.detail || "Failed to save Q-table model");
+  if (!r.ok) throw new Error(data.detail || "Failed to save RL model");
   return data;
 }
 

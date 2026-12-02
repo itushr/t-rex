@@ -4,5 +4,5 @@ export { createTRexController, dispatchDinoAction, getValidActions } from "./con
 export type { TRexController } from "./controller";
 export { extractFeatureVector, readObstacles, TREX_FEATURES, extractCurrentFeatures } from "./recorder";
 export { trexAdapter } from "./adapter";
-export { useDinoRL } from "./rl/useDinoRL";
+export { createDinoRLEnvironment } from "./rl/environment";
 export { OnnxDinoAutoplay } from "./autoplay/onnxAutoplay";

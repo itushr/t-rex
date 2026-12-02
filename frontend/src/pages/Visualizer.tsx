@@ -1,5 +1,5 @@
 import { useEffect, useState, Suspense } from "react";
-import { getModelVisualizer, getPlaybackVisualizer } from "../constants/models";
+import { DEFAULT_MODEL_ID, getModelVisualizer, getPlaybackVisualizer } from "../constants/models";
 import { fetchModelInfo } from "../services/api";
 import { getPrivateModelInfo, getPrivatePlaybackMeta } from "../services/privateApi";
 import { fetchPlaybackMeta } from "../services/api";
@@ -11,7 +11,7 @@ export interface VisualizerProps {
 }
 
 export function Visualizer({ mode, name, isPrivate = false }: VisualizerProps) {
-  const [modelType, setModelType] = useState<string>("decision_tree");
+  const [modelType, setModelType] = useState<string>(DEFAULT_MODEL_ID);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

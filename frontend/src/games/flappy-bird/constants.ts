@@ -1,4 +1,6 @@
-export const FLAPPY_SUPPORTED_MODELS = ["decision_tree", "random_forest"];
+import { getSupervisedModelIds } from "../../constants/models";
+
+export const FLAPPY_SUPPORTED_MODELS = getSupervisedModelIds();
 
 export const FLAPPY_NUMERIC_FEATURES = [
   "bird_y",

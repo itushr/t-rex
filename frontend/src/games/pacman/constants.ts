@@ -1,9 +1,10 @@
 import { PACMAN_FEATURES } from "./recorder/features";
+import { getSupervisedModelIds } from "../../constants/models";
 
 export const PACMAN_VALID_ACTIONS = ["none", "up", "down", "left", "right"] as const;
 export type PacmanAction = (typeof PACMAN_VALID_ACTIONS)[number];
 
-export const PACMAN_SUPPORTED_MODELS: string[] = ["decision_tree", "random_forest"];
+export const PACMAN_SUPPORTED_MODELS: string[] = getSupervisedModelIds();
 
 export const PACMAN_NUMERIC_FEATURES = [
   "pacman_tile_x",

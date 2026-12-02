@@ -9,7 +9,7 @@ interface Props {
 }
 
 export const PlaybackPredictionSidebar: React.FC<Props> = ({
-  modelType, steps, activeStepNo, onSelectStep,
+  steps, activeStepNo, onSelectStep,
 }) => {
   const activeRowRef = useRef<HTMLTableRowElement | null>(null);
 
@@ -17,15 +17,12 @@ export const PlaybackPredictionSidebar: React.FC<Props> = ({
     activeRowRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [activeStepNo]);
 
-  const isRf = modelType === "random_forest";
   const firstStep: Record<string, any> = steps[0] ?? {};
 
   // Discover probability columns (p_<action>) or fallback summary columns dynamically
-  const probKeys = isRf
-    ? Object.keys(firstStep).filter((k) => k.startsWith("p_") && typeof firstStep[k] === "number")
-    : [];
+  const probKeys = Object.keys(firstStep).filter((k) => k.startsWith("p_") && typeof firstStep[k] === "number");
 
-  const summaryKeys = (!isRf || probKeys.length === 0)
+  const summaryKeys = probKeys.length === 0
     ? Object.keys(firstStep)
         .filter((k) => k !== "step" && k !== "action" && !k.startsWith("p_") && typeof firstStep[k] !== "object")
         .slice(0, 2)

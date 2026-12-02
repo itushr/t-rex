@@ -84,7 +84,7 @@ export function ActionPanel({
           <TooltipContent side="right">Close Panel <Kbd>C</Kbd></TooltipContent>
         </Tooltip>
       </div>
-      {rlConfig && onSaveRLConfig && <RLConfigModal isOpen={isConfigOpen} onClose={() => setIsConfigOpen(false)} config={rlConfig} onSave={onSaveRLConfig} />}
+      {rlConfig && onSaveRLConfig && <RLConfigModal isOpen={isConfigOpen} onClose={() => setIsConfigOpen(false)} config={rlConfig} onSave={onSaveRLConfig} modelId={selectedModel} />}
     </TooltipProvider>
   );
 }

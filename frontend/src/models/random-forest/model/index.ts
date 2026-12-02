@@ -1,12 +1,32 @@
-import type { DecisionTreeNode } from "../../decision-tree/model";
-import { predictTree } from "../../decision-tree/model";
+interface ForestTreeNode {
+  id: number;
+  feature?: string;
+  threshold?: number;
+  value?: number[];
+  left?: ForestTreeNode | null;
+  right?: ForestTreeNode | null;
+  isLeaf?: boolean;
+}
+
+function predictSingleTree(node: ForestTreeNode, features: Record<string, number>): number[] | null {
+  if (!node) return null;
+  if (node.isLeaf || (!node.left && !node.right)) return node.value || null;
+  if (node.feature && typeof node.threshold === "number") {
+    const val = features[node.feature] ?? 0;
+    if (val <= node.threshold) {
+      return node.left ? predictSingleTree(node.left, features) : node.value || null;
+    }
+    return node.right ? predictSingleTree(node.right, features) : node.value || null;
+  }
+  return node.value || null;
+}
 
 export function predictForest(
-  trees: DecisionTreeNode[],
+  trees: ForestTreeNode[],
   features: Record<string, number>
 ): { prediction: number[] | null; votes: (number[] | null)[] } {
   if (!trees || trees.length === 0) return { prediction: null, votes: [] };
-  const votes = trees.map((tree) => predictTree(tree, features));
+  const votes = trees.map((tree) => predictSingleTree(tree, features));
   const validVotes = votes.filter((v): v is number[] => Array.isArray(v) && v.length > 0);
   if (validVotes.length === 0) return { prediction: null, votes };
 

@@ -1,4 +1,6 @@
-export const TREX_SUPPORTED_MODELS = ["decision_tree", "random_forest"];
+import { getSupervisedModelIds } from "../../constants/models";
+
+export const TREX_SUPPORTED_MODELS = getSupervisedModelIds();
 
 export const TREX_NUMERIC_FEATURES = [
   "speed",
