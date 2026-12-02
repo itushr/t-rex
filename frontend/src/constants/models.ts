@@ -14,6 +14,11 @@ import {
   createQLearningPredictor,
   saveQLearningModel,
 } from "../models/q-learning";
+import {
+  createDQNAgent,
+  createDQNPredictor,
+  saveDQNModel,
+} from "../models/dqn";
 
 export type ModelLearningType = "supervised" | "unsupervised" | "reinforcement";
 export type VisualizerType = "page" | "modal";
@@ -72,7 +77,7 @@ export const GLOBAL_MODELS: ModelDefinition[] = [
   },
   {
     id: "q_learning",
-    aliases: ["q_table", "qtable", "q_network", "qnetwork", "qlearning"],
+    aliases: ["q_table", "qtable", "qlearning"],
     name: "Q-Learning",
     type: "reinforcement",
     category: "reinforcement",
@@ -88,6 +93,25 @@ export const GLOBAL_MODELS: ModelDefinition[] = [
     createRLAgent: createQLearningAgent,
     createPredictor: createQLearningPredictor,
     saveModel: saveQLearningModel,
+  },
+  {
+    id: "dqn",
+    aliases: ["deep_q_network", "deepqnetwork", "q_network", "qnetwork"],
+    name: "Deep Q-Network",
+    type: "reinforcement",
+    category: "neural",
+    description: "Double-DQN neural policy powered by TensorFlow.js & experience replay",
+    supportsVisualization: true,
+    visualizerType: "modal",
+    requiresModelBinary: false,
+    defaultParams: { lr: 0.002, gamma: 0.95, batchSize: 32, hiddenUnits: 64, epsilonDecay: 0.93 },
+    modelVisualizer: lazy(() => import("../models/dqn/visualizers/model")),
+    playbackVisualizer: lazy(() => import("../models/dqn/visualizers/playback")),
+    configComponent: lazy(() => import("../models/dqn/config/DQNConfigContent")),
+    inspectModalComponent: lazy(() => import("../models/dqn/visualizers/DQNInspectModal")),
+    createRLAgent: createDQNAgent,
+    createPredictor: createDQNPredictor,
+    saveModel: saveDQNModel,
   },
 ];
 
