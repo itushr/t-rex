@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 import pandas as pd
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from server.database.crud import create_gameplay, get_gameplay, list_gameplays
+from server.database.crud import create_gameplay, get_gameplay, list_gameplays, rename_gameplay
 from server.database.session import get_db
 from server.services.auth import get_current_user_id
 from server.services.storage import get_storage, make_r2_key
@@ -19,6 +19,10 @@ class SaveGameplayRequest(BaseModel):
     name: Optional[str] = None
     game_id: Optional[str] = "dino"
     samples: List[Dict[str, Any]]
+
+
+class RenameGameplayRequest(BaseModel):
+    display_name: str
 
 
 @router.get("")
@@ -74,6 +78,22 @@ def save_user_gameplay(
         "ok": True, "name": clean_name, "samples_count": len(req.samples),
         "sr_no": rec.sr_no, "display_name": rec.display_name,
     }
+
+
+@router.patch("/{name}")
+def rename_user_gameplay(
+    name: str,
+    req: RenameGameplayRequest,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    clean = req.display_name.strip()
+    if not clean:
+        raise HTTPException(status_code=400, detail="Display name cannot be empty")
+    rec = rename_gameplay(db, user_id, sanitize_name(name), clean)
+    if not rec:
+        raise HTTPException(status_code=404, detail="Gameplay not found")
+    return {"ok": True, "display_name": rec.display_name}
 
 
 @router.get("/{name}/download")

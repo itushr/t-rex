@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from ml.models.tree_extractor import extract_tree_data
 from ml.registry import get_model_adapter
-from server.database.crud import get_gameplay, get_model, list_models
+from server.database.crud import get_gameplay, get_model, list_models, rename_model
 from server.database.session import get_db
 from server.services.auth import get_current_user_id
 from server.services.private_rl import save_user_qtable
@@ -33,6 +33,10 @@ class SaveQTableRequest(BaseModel):
     actions: Optional[List[str]] = None
     features: Optional[List[str]] = None
     tries: Optional[int] = 1
+
+
+class RenameModelRequest(BaseModel):
+    display_name: str
 
 
 def _load_bundle(db: Session, user_id: str, name: str) -> Dict[str, Any]:
@@ -146,6 +150,17 @@ def download_user_model_dataset(name: str, user_id: str = Depends(get_current_us
             )
 
     raise HTTPException(status_code=404, detail="No training dataset linked to this model")
+
+
+@router.patch("/{name}")
+def rename_user_model(name: str, req: RenameModelRequest, user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    clean = req.display_name.strip()
+    if not clean:
+        raise HTTPException(status_code=400, detail="Display name cannot be empty")
+    rec = rename_model(db, user_id, sanitize_name(name), clean)
+    if not rec:
+        raise HTTPException(status_code=404, detail="Model not found")
+    return {"ok": True, "display_name": rec.display_name}
 
 
 @router.get("/{name}/info")

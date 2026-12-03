@@ -94,3 +94,24 @@ def get_playback(db: Session, user_id: str, ident: str, game_id: Optional[str] =
         r = q.filter(PlaybackRecord.sr_no == int(ident)).first()
         if r: return r
     return q.filter((PlaybackRecord.name == ident) | (PlaybackRecord.display_name == ident)).first()
+
+
+def _rename_record(db: Session, rec, display_name: str):
+    if not rec:
+        return None
+    rec.display_name = display_name.strip()[:128]
+    db.commit()
+    db.refresh(rec)
+    return rec
+
+
+def rename_model(db: Session, user_id: str, ident: str, display_name: str) -> Optional[ModelRecord]:
+    return _rename_record(db, get_model(db, user_id, ident), display_name)
+
+
+def rename_gameplay(db: Session, user_id: str, ident: str, display_name: str) -> Optional[GameplayRecord]:
+    return _rename_record(db, get_gameplay(db, user_id, ident), display_name)
+
+
+def rename_playback(db: Session, user_id: str, ident: str, display_name: str) -> Optional[PlaybackRecord]:
+    return _rename_record(db, get_playback(db, user_id, ident), display_name)

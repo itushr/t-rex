@@ -1,6 +1,9 @@
 from typing import Any, Dict, List
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
+from server.database.crud import rename_playback
+from server.database.session import get_local_db
 from server.services.local_playback import create_local_playback
 from server.services.playback_service import (
     list_playbacks,
@@ -15,6 +18,21 @@ router = APIRouter(prefix="/api/playbacks", tags=["playbacks"])
 
 class PlaybackStepsRequest(BaseModel):
     steps: List[Dict[str, Any]]
+
+
+class RenameLocalPlaybackRequest(BaseModel):
+    display_name: str
+
+
+@router.patch("/{filename}")
+def rename_local_playback(filename: str, req: RenameLocalPlaybackRequest, db: Session = Depends(get_local_db)):
+    clean = req.display_name.strip()
+    if not clean:
+        raise HTTPException(status_code=400, detail="Display name cannot be empty")
+    rec = rename_playback(db, "local", filename.replace(".json", ""), clean)
+    if not rec:
+        raise HTTPException(status_code=404, detail="Playback not found")
+    return {"ok": True, "display_name": rec.display_name}
 
 
 @router.post("/local")

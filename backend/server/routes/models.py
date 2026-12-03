@@ -1,9 +1,11 @@
 from pathlib import Path
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
 from server.config import MODELS_DIR, ONNX_DIR
-from server.database.crud import get_model as crud_get_model
-from server.database.session import SessionSqlite
+from server.database.crud import get_model as crud_get_model, rename_model
+from server.database.session import SessionSqlite, get_local_db
 from server.services.model_service import (
     list_models,
     get_model_summary,
@@ -18,6 +20,21 @@ router = APIRouter(prefix="/api/models", tags=["models"])
 def get_models():
     """Returns list of all trained models and their metadata."""
     return list_models()
+
+
+class RenameLocalModelRequest(BaseModel):
+    display_name: str
+
+
+@router.patch("/{model_name}")
+def rename_local_model(model_name: str, req: RenameLocalModelRequest, db: Session = Depends(get_local_db)):
+    clean = req.display_name.strip()
+    if not clean:
+        raise HTTPException(status_code=400, detail="Display name cannot be empty")
+    rec = rename_model(db, "local", model_name, clean)
+    if not rec:
+        raise HTTPException(status_code=404, detail="Model not found")
+    return {"ok": True, "display_name": rec.display_name}
 
 
 @router.get("/{model_name}/download")

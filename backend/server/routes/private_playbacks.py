@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from server.database.crud import get_playback, list_playbacks
+from server.database.crud import get_playback, list_playbacks, rename_playback
 from server.database.session import get_db
 from server.services.auth import get_current_user_id
 from server.services.private_playback import save_user_playback
@@ -17,6 +17,10 @@ class SavePlaybackRequest(BaseModel):
     model_name: str
     playback_name: Optional[str] = None
     steps: List[Dict[str, Any]]
+
+
+class RenamePlaybackRequest(BaseModel):
+    display_name: str
 
 
 def _load_p(db: Session, user_id: str, name: str) -> Dict[str, Any]:
@@ -48,6 +52,23 @@ def record_user_playback(
     db: Session = Depends(get_db),
 ):
     return save_user_playback(db, user_id, req.model_name, req.steps, req.playback_name)
+
+
+@router.patch("/{name}")
+def rename_user_playback(
+    name: str,
+    req: RenamePlaybackRequest,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    clean = req.display_name.strip()
+    if not clean:
+        raise HTTPException(status_code=400, detail="Display name cannot be empty")
+    cname = sanitize_name(name.replace(".json", ""))
+    rec = rename_playback(db, user_id, cname, clean)
+    if not rec:
+        raise HTTPException(status_code=404, detail="Playback not found")
+    return {"ok": True, "display_name": rec.display_name}
 
 
 @router.get("/{name}/download")

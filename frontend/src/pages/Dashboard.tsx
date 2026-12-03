@@ -1,8 +1,13 @@
 import { useEffect, useState, useCallback } from "react";
 import { ModelCard, GameplayCard, PlaybackCard } from "../components/dashboard/BentoCards";
 import { DetailsModal } from "../components/dashboard/DetailsModal";
+import { RenameModal } from "../components/dashboard/RenameModal";
 import { useDashboardStore } from "../stores/dashboardStore";
-import { downloadDashboardResource, downloadModelDataset } from "../services/privateApi";
+import {
+  downloadDashboardResource,
+  downloadModelDataset,
+  renameDashboardResource,
+} from "../services/privateApi";
 import { normalizeGameId } from "../constants/games";
 import { navigateTo } from "../utils/navigation";
 import Header from "../components/Header";
@@ -12,13 +17,21 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
   const items = useDashboardStore((s) => (isLocal ? s.localItems : s.privateItems));
   const loaded = useDashboardStore((s) => (isLocal ? s.localLoaded : s.privateLoaded));
   const fetchDashboard = useDashboardStore((s) => s.fetchDashboard);
+  const updateItemDisplayName = useDashboardStore((s) => s.updateItemDisplayName);
 
   const [detailsItem, setDetailsItem] = useState<any | null>(null);
+  const [renameItem, setRenameItem] = useState<any | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchDashboard(isLocal);
   }, [isLocal, fetchDashboard]);
+
+  const handleConfirmRename = useCallback(async (item: any, newName: string) => {
+    const sr = String(item.sr_no || item.name);
+    const res = await renameDashboardResource(item.kind, sr, newName, isLocal);
+    updateItemDisplayName(item.kind, sr, res.display_name || newName, isLocal);
+  }, [isLocal, updateItemDisplayName]);
 
   const handleCardAction = useCallback(async (item: any, actionId: string) => {
     const sr = String(item.sr_no || item.name);
@@ -61,6 +74,11 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
       } catch (err: any) {
         setActionError(err?.message || "Dataset download failed");
       }
+      return;
+    }
+
+    if (actionId === "rename") {
+      setRenameItem(item);
       return;
     }
   }, [isLocal]);
@@ -130,6 +148,12 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
         item={detailsItem}
         isLocal={isLocal}
         onClose={() => setDetailsItem(null)}
+      />
+
+      <RenameModal
+        item={renameItem}
+        onClose={() => setRenameItem(null)}
+        onConfirm={handleConfirmRename}
       />
     </div>
   );

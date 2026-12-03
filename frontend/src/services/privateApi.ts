@@ -126,3 +126,29 @@ export async function downloadModelDataset(ident: string, isLocal = false): Prom
   const url = `/api/private/models/${encodeURIComponent(ident)}/dataset`;
   return downloadFromUrl(url, `${ident}_dataset.csv`, true);
 }
+
+const RESOURCE_SEGMENT: Record<"model" | "gameplay" | "playback", string> = {
+  model: "models",
+  gameplay: "gameplays",
+  playback: "playbacks",
+};
+
+export async function renameDashboardResource(
+  kind: "model" | "gameplay" | "playback",
+  ident: string,
+  displayName: string,
+  isLocal = false
+): Promise<{ ok: boolean; display_name: string }> {
+  const seg = RESOURCE_SEGMENT[kind];
+  const prefix = isLocal ? `/api/${seg}` : `/api/private/${seg}`;
+  const url = `${prefix}/${encodeURIComponent(ident)}`;
+  const reqOpts: RequestInit = {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ display_name: displayName }),
+  };
+  const r = isLocal ? await fetch(url, reqOpts) : await authFetch(url, reqOpts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data?.detail || "Rename failed");
+  return data;
+}

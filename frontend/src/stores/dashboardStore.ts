@@ -28,6 +28,7 @@ interface DashboardState {
   localLoaded: boolean;
   fetchDashboard: (isLocal?: boolean, force?: boolean) => Promise<void>;
   invalidate: () => void;
+  updateItemDisplayName: (kind: string, ident: string, displayName: string, isLocal?: boolean) => void;
 }
 
 export const useDashboardStore = create<DashboardState>((set, get) => ({
@@ -37,6 +38,17 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
   localLoaded: false,
 
   invalidate: () => set({ privateLoaded: false, localLoaded: false }),
+
+  updateItemDisplayName: (kind, ident, displayName, isLocal = false) => {
+    const key = isLocal ? "localItems" : "privateItems";
+    set((state) => ({
+      [key]: state[key].map((it: any) =>
+        it.kind === kind && String(it.sr_no || it.name) === String(ident)
+          ? { ...it, display_name: displayName }
+          : it
+      ),
+    }));
+  },
 
   fetchDashboard: async (isLocal = false, force = false) => {
     const s = get();
