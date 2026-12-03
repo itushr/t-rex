@@ -2,8 +2,10 @@ import { useEffect, useState, useCallback } from "react";
 import { ModelCard, GameplayCard, PlaybackCard } from "../components/dashboard/BentoCards";
 import { DetailsModal } from "../components/dashboard/DetailsModal";
 import { RenameModal } from "../components/dashboard/RenameModal";
+import { DeleteConfirmModal } from "../components/dashboard/DeleteConfirmModal";
 import { useDashboardStore } from "../stores/dashboardStore";
 import {
+  deleteDashboardResource,
   downloadDashboardResource,
   downloadModelDataset,
   renameDashboardResource,
@@ -18,9 +20,11 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
   const loaded = useDashboardStore((s) => (isLocal ? s.localLoaded : s.privateLoaded));
   const fetchDashboard = useDashboardStore((s) => s.fetchDashboard);
   const updateItemDisplayName = useDashboardStore((s) => s.updateItemDisplayName);
+  const removeItem = useDashboardStore((s) => s.removeItem);
 
   const [detailsItem, setDetailsItem] = useState<any | null>(null);
   const [renameItem, setRenameItem] = useState<any | null>(null);
+  const [deleteItem, setDeleteItem] = useState<any | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -32,6 +36,12 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
     const res = await renameDashboardResource(item.kind, sr, newName, isLocal);
     updateItemDisplayName(item.kind, sr, res.display_name || newName, isLocal);
   }, [isLocal, updateItemDisplayName]);
+
+  const handleConfirmDelete = useCallback(async (item: any) => {
+    const sr = String(item.sr_no || item.name);
+    await deleteDashboardResource(item.kind, sr, isLocal);
+    removeItem(item.kind, sr, isLocal);
+  }, [isLocal, removeItem]);
 
   const handleCardAction = useCallback(async (item: any, actionId: string) => {
     const sr = String(item.sr_no || item.name);
@@ -79,6 +89,11 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
 
     if (actionId === "rename") {
       setRenameItem(item);
+      return;
+    }
+
+    if (actionId === "delete") {
+      setDeleteItem(item);
       return;
     }
   }, [isLocal]);
@@ -154,6 +169,12 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
         item={renameItem}
         onClose={() => setRenameItem(null)}
         onConfirm={handleConfirmRename}
+      />
+
+      <DeleteConfirmModal
+        item={deleteItem}
+        onClose={() => setDeleteItem(null)}
+        onConfirm={handleConfirmDelete}
       />
     </div>
   );

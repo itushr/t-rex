@@ -115,3 +115,40 @@ def rename_gameplay(db: Session, user_id: str, ident: str, display_name: str) ->
 
 def rename_playback(db: Session, user_id: str, ident: str, display_name: str) -> Optional[PlaybackRecord]:
     return _rename_record(db, get_playback(db, user_id, ident), display_name)
+
+
+def _delete_record(db: Session, rec) -> bool:
+    if not rec:
+        return False
+    db.delete(rec)
+    db.commit()
+    return True
+
+
+def delete_model(db: Session, user_id: str, ident: str) -> Optional[dict]:
+    rec = get_model(db, user_id, ident)
+    if not rec:
+        return None
+    meta = rec.meta or {}
+    keys = [rec.r2_bundle_key, rec.r2_onnx_key, rec.r2_meta_key, meta.get("dataset_key")]
+    info = {"name": rec.name, "filename": rec.filename, "keys": [k for k in keys if k]}
+    _delete_record(db, rec)
+    return info
+
+
+def delete_gameplay(db: Session, user_id: str, ident: str) -> Optional[dict]:
+    rec = get_gameplay(db, user_id, ident)
+    if not rec:
+        return None
+    info = {"name": rec.name, "filename": rec.filename, "keys": [rec.r2_key] if rec.r2_key else []}
+    _delete_record(db, rec)
+    return info
+
+
+def delete_playback(db: Session, user_id: str, ident: str) -> Optional[dict]:
+    rec = get_playback(db, user_id, ident)
+    if not rec:
+        return None
+    info = {"name": rec.name, "filename": rec.filename, "keys": [rec.r2_key] if rec.r2_key else []}
+    _delete_record(db, rec)
+    return info

@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from server.database.crud import get_playback, list_playbacks, rename_playback
+from server.database.crud import delete_playback, get_playback, list_playbacks, rename_playback
 from server.database.session import get_db
 from server.services.auth import get_current_user_id
 from server.services.private_playback import save_user_playback
@@ -69,6 +69,22 @@ def rename_user_playback(
     if not rec:
         raise HTTPException(status_code=404, detail="Playback not found")
     return {"ok": True, "display_name": rec.display_name}
+
+
+@router.delete("/{name}")
+def delete_user_playback(
+    name: str,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    cname = sanitize_name(name.replace(".json", ""))
+    info = delete_playback(db, user_id, cname)
+    if not info:
+        raise HTTPException(status_code=404, detail="Playback not found")
+    storage = get_storage()
+    for key in info["keys"]:
+        storage.delete(key)
+    return {"ok": True, "deleted": info["name"]}
 
 
 @router.get("/{name}/download")

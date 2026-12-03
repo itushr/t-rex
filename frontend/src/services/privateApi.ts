@@ -152,3 +152,18 @@ export async function renameDashboardResource(
   if (!r.ok) throw new Error(data?.detail || "Rename failed");
   return data;
 }
+
+export async function deleteDashboardResource(
+  kind: "model" | "gameplay" | "playback",
+  ident: string,
+  isLocal = false
+): Promise<{ ok: boolean; deleted?: string }> {
+  const seg = RESOURCE_SEGMENT[kind];
+  const prefix = isLocal ? `/api/${seg}` : `/api/private/${seg}`;
+  const url = `${prefix}/${encodeURIComponent(ident)}`;
+  const reqOpts: RequestInit = { method: "DELETE" };
+  const r = isLocal ? await fetch(url, reqOpts) : await authFetch(url, reqOpts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data?.detail || "Delete failed");
+  return data;
+}

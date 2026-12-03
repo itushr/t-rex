@@ -29,6 +29,7 @@ interface DashboardState {
   fetchDashboard: (isLocal?: boolean, force?: boolean) => Promise<void>;
   invalidate: () => void;
   updateItemDisplayName: (kind: string, ident: string, displayName: string, isLocal?: boolean) => void;
+  removeItem: (kind: string, ident: string, isLocal?: boolean) => void;
 }
 
 export const useDashboardStore = create<DashboardState>((set, get) => ({
@@ -46,6 +47,15 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
         it.kind === kind && String(it.sr_no || it.name) === String(ident)
           ? { ...it, display_name: displayName }
           : it
+      ),
+    }));
+  },
+
+  removeItem: (kind, ident, isLocal = false) => {
+    const key = isLocal ? "localItems" : "privateItems";
+    set((state) => ({
+      [key]: state[key].filter(
+        (it: any) => !(it.kind === kind && String(it.sr_no || it.name) === String(ident))
       ),
     }));
   },

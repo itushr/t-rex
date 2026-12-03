@@ -4,7 +4,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from server.config import MODELS_DIR, ONNX_DIR
-from server.database.crud import get_model as crud_get_model, rename_model
+from server.database.crud import delete_model, get_model as crud_get_model, rename_model
 from server.database.session import SessionSqlite, get_local_db
 from server.services.model_service import (
     list_models,
@@ -35,6 +35,17 @@ def rename_local_model(model_name: str, req: RenameLocalModelRequest, db: Sessio
     if not rec:
         raise HTTPException(status_code=404, detail="Model not found")
     return {"ok": True, "display_name": rec.display_name}
+
+
+@router.delete("/{model_name}")
+def delete_local_model(model_name: str, db: Session = Depends(get_local_db)):
+    info = delete_model(db, "local", model_name)
+    if not info:
+        raise HTTPException(status_code=404, detail="Model not found")
+    stem = Path(info["name"]).stem
+    for path in (MODELS_DIR / f"{stem}.pkl", ONNX_DIR / f"{stem}.onnx", ONNX_DIR / f"{stem}.json"):
+        path.unlink(missing_ok=True)
+    return {"ok": True, "deleted": info["name"]}
 
 
 @router.get("/{model_name}/download")

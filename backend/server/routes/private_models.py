@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from ml.models.tree_extractor import extract_tree_data
 from ml.registry import get_model_adapter
-from server.database.crud import get_gameplay, get_model, list_models, rename_model
+from server.database.crud import delete_model, get_gameplay, get_model, list_models, rename_model
 from server.database.session import get_db
 from server.services.auth import get_current_user_id
 from server.services.private_rl import save_user_qtable
@@ -73,6 +73,17 @@ def train_private(req: TrainModelRequest, user_id: str = Depends(get_current_use
 @router.post("/save-qtable")
 def save_qtable(req: SaveQTableRequest, user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)):
     return save_user_qtable(db, user_id, req.q_table, req.model_name, req.game_id, req.actions, req.features, req.tries or 1)
+
+
+@router.delete("/{name}")
+def delete_user_model(name: str, user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    info = delete_model(db, user_id, sanitize_name(name))
+    if not info:
+        raise HTTPException(status_code=404, detail="Model not found")
+    storage = get_storage()
+    for key in info["keys"]:
+        storage.delete(key)
+    return {"ok": True, "deleted": info["name"]}
 
 
 @router.get("/{name}/download")

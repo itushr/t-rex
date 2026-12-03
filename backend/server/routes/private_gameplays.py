@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 import pandas as pd
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from server.database.crud import create_gameplay, get_gameplay, list_gameplays, rename_gameplay
+from server.database.crud import create_gameplay, delete_gameplay, get_gameplay, list_gameplays, rename_gameplay
 from server.database.session import get_db
 from server.services.auth import get_current_user_id
 from server.services.storage import get_storage, make_r2_key
@@ -94,6 +94,21 @@ def rename_user_gameplay(
     if not rec:
         raise HTTPException(status_code=404, detail="Gameplay not found")
     return {"ok": True, "display_name": rec.display_name}
+
+
+@router.delete("/{name}")
+def delete_user_gameplay(
+    name: str,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    info = delete_gameplay(db, user_id, sanitize_name(name))
+    if not info:
+        raise HTTPException(status_code=404, detail="Gameplay not found")
+    storage = get_storage()
+    for key in info["keys"]:
+        storage.delete(key)
+    return {"ok": True, "deleted": info["name"]}
 
 
 @router.get("/{name}/download")

@@ -1,8 +1,10 @@
+from pathlib import Path
 from typing import Any, Dict, List
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from server.database.crud import rename_playback
+from server.config import PLAYBACK_DIR
+from server.database.crud import delete_playback, rename_playback
 from server.database.session import get_local_db
 from server.services.local_playback import create_local_playback
 from server.services.playback_service import (
@@ -33,6 +35,16 @@ def rename_local_playback(filename: str, req: RenameLocalPlaybackRequest, db: Se
     if not rec:
         raise HTTPException(status_code=404, detail="Playback not found")
     return {"ok": True, "display_name": rec.display_name}
+
+
+@router.delete("/{filename}")
+def delete_local_playback(filename: str, db: Session = Depends(get_local_db)):
+    info = delete_playback(db, "local", filename.replace(".json", ""))
+    if not info:
+        raise HTTPException(status_code=404, detail="Playback not found")
+    pb_path = PLAYBACK_DIR / info["filename"]
+    pb_path.unlink(missing_ok=True)
+    return {"ok": True, "deleted": info["name"]}
 
 
 @router.post("/local")
