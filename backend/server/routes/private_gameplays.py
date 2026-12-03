@@ -2,7 +2,7 @@ import io
 import time
 import uuid
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 import pandas as pd
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -74,6 +74,23 @@ def save_user_gameplay(
         "ok": True, "name": clean_name, "samples_count": len(req.samples),
         "sr_no": rec.sr_no, "display_name": rec.display_name,
     }
+
+
+@router.get("/{name}/download")
+def download_user_gameplay(
+    name: str,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    rec = get_gameplay(db, user_id, sanitize_name(name))
+    if not rec or not rec.r2_key:
+        raise HTTPException(status_code=404, detail="Gameplay not found")
+    csv_bytes = get_storage().get_bytes(rec.r2_key)
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{rec.filename}"'},
+    )
 
 
 @router.get("/{name}")

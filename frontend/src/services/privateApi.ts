@@ -1,5 +1,6 @@
 import { authFetch } from "./guestAuth";
 import { DEFAULT_GAME_ID } from "../constants/games";
+import { downloadFromUrl } from "../utils/download";
 
 export async function fetchPrivateDashboard(): Promise<any> {
   const r = await authFetch("/api/private/dashboard");
@@ -98,4 +99,22 @@ export async function getPrivatePlaybackMeta(name: string): Promise<any> {
 export async function getPrivatePlaybackStep(name: string, stepNo: number): Promise<any> {
   const r = await authFetch(`/api/private/playbacks/${name}/step/${stepNo}`);
   return r.ok ? r.json() : (() => { throw new Error("Playback step error"); })();
+}
+
+export async function downloadDashboardResource(
+  kind: "model" | "gameplay" | "playback",
+  ident: string,
+  isLocal = false
+): Promise<void> {
+  const safeIdent = encodeURIComponent(ident);
+  if (kind === "model") {
+    const url = isLocal ? `/api/models/${safeIdent}/download` : `/api/private/models/${safeIdent}/download`;
+    return downloadFromUrl(url, `${ident}.onnx`, !isLocal);
+  }
+  if (kind === "gameplay") {
+    const url = isLocal ? `/api/gameplays/${safeIdent}/download` : `/api/private/gameplays/${safeIdent}/download`;
+    return downloadFromUrl(url, `${ident}.csv`, !isLocal);
+  }
+  const url = isLocal ? `/api/playbacks/${safeIdent}` : `/api/private/playbacks/${safeIdent}/download`;
+  return downloadFromUrl(url, `${ident}.json`, !isLocal);
 }

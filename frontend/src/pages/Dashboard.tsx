@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { ModelCard, GameplayCard, PlaybackCard } from "../components/dashboard/BentoCards";
 import { DetailsModal } from "../components/dashboard/DetailsModal";
 import { useDashboardStore } from "../stores/dashboardStore";
+import { downloadDashboardResource } from "../services/privateApi";
 import { normalizeGameId } from "../constants/games";
 import { navigateTo } from "../utils/navigation";
 import Header from "../components/Header";
@@ -13,14 +14,16 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
   const fetchDashboard = useDashboardStore((s) => s.fetchDashboard);
 
   const [detailsItem, setDetailsItem] = useState<any | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchDashboard(isLocal);
   }, [isLocal, fetchDashboard]);
 
-  const handleCardAction = useCallback((item: any, actionId: string) => {
-    const sr = item.sr_no || item.name;
+  const handleCardAction = useCallback(async (item: any, actionId: string) => {
+    const sr = String(item.sr_no || item.name);
     const gid = normalizeGameId(item.game_id);
+    setActionError(null);
 
     if (actionId === "details") {
       setDetailsItem(item);
@@ -42,12 +45,29 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
       navigateTo(isLocal ? `/visualizer/${vizMode}/local/${sr}` : `/visualize/${vizMode}/private/${sr}`);
       return;
     }
+
+    if (actionId === "download") {
+      try {
+        await downloadDashboardResource(item.kind, sr, isLocal);
+      } catch (err: any) {
+        setActionError(err?.message || "Download failed");
+      }
+      return;
+    }
   }, [isLocal]);
 
   return (
     <div className="min-h-screen bg-background text-foreground px-5 py-10">
       {isLocal ? <Header2 /> : <Header />}
       <div className="mt-20 max-w-275 mx-auto">
+        {actionError && (
+          <div className="mb-4 px-4 py-2.5 rounded-xl bg-destructive/15 border border-destructive/30 text-xs text-red-300 flex items-center justify-between">
+            <span>{actionError}</span>
+            <button type="button" onClick={() => setActionError(null)} className="text-red-200 hover:text-white cursor-pointer ml-4">
+              Dismiss
+            </button>
+          </div>
+        )}
         {loaded && items.length === 0 ? (
           <div className="text-center py-24 text-muted-foreground">
             <p className="text-lg">You have no data</p>

@@ -1,6 +1,6 @@
 import io, json
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 import joblib, pandas as pd
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -69,6 +69,30 @@ def train_private(req: TrainModelRequest, user_id: str = Depends(get_current_use
 @router.post("/save-qtable")
 def save_qtable(req: SaveQTableRequest, user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)):
     return save_user_qtable(db, user_id, req.q_table, req.model_name, req.game_id, req.actions, req.features, req.tries or 1)
+
+
+@router.get("/{name}/download")
+def download_user_model(name: str, user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    rec = get_model(db, user_id, sanitize_name(name))
+    if not rec:
+        raise HTTPException(status_code=404, detail="Model not found")
+    storage = get_storage()
+    if rec.r2_onnx_key:
+        data = storage.get_bytes(rec.r2_onnx_key)
+        return Response(
+            content=data,
+            media_type="application/octet-stream",
+            headers={"Content-Disposition": f'attachment; filename="{rec.name}.onnx"'},
+        )
+    if rec.r2_bundle_key:
+        data = storage.get_bytes(rec.r2_bundle_key)
+        media = "application/json" if rec.filename.endswith(".json") else "application/octet-stream"
+        return Response(
+            content=data,
+            media_type=media,
+            headers={"Content-Disposition": f'attachment; filename="{rec.filename}"'},
+        )
+    raise HTTPException(status_code=404, detail="Model artifact not found")
 
 
 @router.get("/{name}/info")

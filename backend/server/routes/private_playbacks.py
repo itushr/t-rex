@@ -1,6 +1,6 @@
 import json
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from server.database.crud import get_playback, list_playbacks
@@ -48,6 +48,22 @@ def record_user_playback(
     db: Session = Depends(get_db),
 ):
     return save_user_playback(db, user_id, req.model_name, req.steps, req.playback_name)
+
+
+@router.get("/{name}/download")
+def download_user_playback(
+    name: str, user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)
+):
+    cname = sanitize_name(name.replace(".json", ""))
+    rec = get_playback(db, user_id, cname)
+    if not rec or not rec.r2_key:
+        raise HTTPException(status_code=404, detail="Playback not found")
+    pb_bytes = get_storage().get_bytes(rec.r2_key)
+    return Response(
+        content=pb_bytes,
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="{rec.filename}"'},
+    )
 
 
 @router.get("/{name}/meta")

@@ -1,4 +1,9 @@
+from pathlib import Path
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
+from server.config import MODELS_DIR, ONNX_DIR
+from server.database.crud import get_model as crud_get_model
+from server.database.session import SessionSqlite
 from server.services.model_service import (
     list_models,
     get_model_summary,
@@ -13,6 +18,25 @@ router = APIRouter(prefix="/api/models", tags=["models"])
 def get_models():
     """Returns list of all trained models and their metadata."""
     return list_models()
+
+
+@router.get("/{model_name}/download")
+def download_local_model(model_name: str):
+    stem = Path(model_name).stem
+    db = SessionSqlite()
+    try:
+        rec = crud_get_model(db, "local", model_name)
+        if rec:
+            stem = Path(rec.name).stem
+    finally:
+        db.close()
+    onnx_path = ONNX_DIR / f"{stem}.onnx"
+    if onnx_path.exists():
+        return FileResponse(path=onnx_path, media_type="application/octet-stream", filename=f"{stem}.onnx")
+    pkl_path = MODELS_DIR / f"{stem}.pkl"
+    if pkl_path.exists():
+        return FileResponse(path=pkl_path, media_type="application/octet-stream", filename=f"{stem}.pkl")
+    raise HTTPException(status_code=404, detail="Model artifact not found")
 
 
 @router.get("/{model_name}/info")
