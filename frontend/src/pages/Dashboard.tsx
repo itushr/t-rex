@@ -36,6 +36,12 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
       navigateTo(`/try-web/train/${gid}?gameplay=${sr}`);
       return;
     }
+
+    if (actionId === "visualize") {
+      const vizMode = item.kind === "model" ? "model" : "playback";
+      navigateTo(isLocal ? `/visualizer/${vizMode}/local/${sr}` : `/visualize/${vizMode}/private/${sr}`);
+      return;
+    }
   }, [isLocal]);
 
   return (
