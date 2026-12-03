@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { ModelCard, GameplayCard, PlaybackCard } from "../components/dashboard/BentoCards";
 import { DetailsModal } from "../components/dashboard/DetailsModal";
 import { useDashboardStore } from "../stores/dashboardStore";
-import { downloadDashboardResource } from "../services/privateApi";
+import { downloadDashboardResource, downloadModelDataset } from "../services/privateApi";
 import { normalizeGameId } from "../constants/games";
 import { navigateTo } from "../utils/navigation";
 import Header from "../components/Header";
@@ -51,6 +51,15 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
         await downloadDashboardResource(item.kind, sr, isLocal);
       } catch (err: any) {
         setActionError(err?.message || "Download failed");
+      }
+      return;
+    }
+
+    if (actionId === "dataset") {
+      try {
+        await downloadModelDataset(sr, isLocal);
+      } catch (err: any) {
+        setActionError(err?.message || "Dataset download failed");
       }
       return;
     }

@@ -26,6 +26,7 @@ def train_user_model(
     model_type: str = "decision_tree",
     selected_features: Optional[List[str]] = None,
     game_id: str = "dino",
+    gameplay_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     if not samples:
         raise ValueError("Cannot train with 0 samples")
@@ -71,6 +72,15 @@ def train_user_model(
 
     storage.put_bytes(pkl_key, pkl_bytes, "application/octet-stream")
     storage.put_bytes(onnx_key, onnx_bytes, "application/octet-stream")
+
+    if gameplay_name:
+        onnx_meta["gameplay_name"] = gameplay_name
+    else:
+        dataset_key = make_r2_key(user_id, gid, "datasets", f"{cname}_dataset.csv")
+        csv_buf = io.BytesIO()
+        df.to_csv(csv_buf, index=False)
+        storage.put_bytes(dataset_key, csv_buf.getvalue(), "text/csv")
+        onnx_meta["dataset_key"] = dataset_key
 
     rec = create_model(
         db,

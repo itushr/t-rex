@@ -118,3 +118,11 @@ export async function downloadDashboardResource(
   const url = isLocal ? `/api/playbacks/${safeIdent}` : `/api/private/playbacks/${safeIdent}/download`;
   return downloadFromUrl(url, `${ident}.json`, !isLocal);
 }
+
+export async function downloadModelDataset(ident: string, isLocal = false): Promise<void> {
+  if (isLocal) {
+    throw new Error("Dataset download is only available for saved private models");
+  }
+  const url = `/api/private/models/${encodeURIComponent(ident)}/dataset`;
+  return downloadFromUrl(url, `${ident}_dataset.csv`, true);
+}

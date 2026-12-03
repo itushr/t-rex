@@ -1,4 +1,4 @@
-import io, json
+import csv, io, json
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Response
 import joblib, pandas as pd
@@ -63,7 +63,7 @@ def train_private(req: TrainModelRequest, user_id: str = Depends(get_current_use
     if not samples:
         raise HTTPException(status_code=400, detail="Samples or gameplay_name required")
     gid = req.game_id or ("flappy-bird" if samples and "bird_y" in samples[0] else ("pacman" if samples and ("pacman_tile_x" in samples[0] or "pacman_x" in samples[0]) else "dino"))
-    return train_user_model(db, user_id, samples, req.model_name, req.model_type, req.selected_features, gid)
+    return train_user_model(db, user_id, samples, req.model_name, req.model_type, req.selected_features, gid, req.gameplay_name)
 
 
 @router.post("/save-qtable")
@@ -93,6 +93,59 @@ def download_user_model(name: str, user_id: str = Depends(get_current_user_id), 
             headers={"Content-Disposition": f'attachment; filename="{rec.filename}"'},
         )
     raise HTTPException(status_code=404, detail="Model artifact not found")
+
+
+@router.get("/{name}/dataset")
+def download_user_model_dataset(name: str, user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    rec = get_model(db, user_id, sanitize_name(name))
+    if not rec:
+        raise HTTPException(status_code=404, detail="Model not found")
+    storage = get_storage()
+    meta = rec.meta or {}
+
+    if meta.get("dataset_key"):
+        csv_bytes = storage.get_bytes(meta["dataset_key"])
+        return Response(
+            content=csv_bytes,
+            media_type="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="{rec.name}_dataset.csv"'},
+        )
+
+    if meta.get("gameplay_name"):
+        gp = get_gameplay(db, user_id, str(meta["gameplay_name"]))
+        if gp and gp.r2_key:
+            csv_bytes = storage.get_bytes(gp.r2_key)
+            return Response(
+                content=csv_bytes,
+                media_type="text/csv",
+                headers={"Content-Disposition": f'attachment; filename="{gp.filename}"'},
+            )
+
+    if rec.model_type == "q_table":
+        q_table = meta.get("q_table")
+        if not q_table and rec.r2_bundle_key:
+            bundle = json.loads(storage.get_bytes(rec.r2_bundle_key).decode("utf-8"))
+            q_table = bundle.get("q_table", {})
+        if isinstance(q_table, dict) and q_table:
+            actions = list(rec.actions or [])
+            if not actions:
+                first_vals = next(iter(q_table.values()), {})
+                actions = list(first_vals.keys()) if isinstance(first_vals, dict) else []
+            out = io.StringIO()
+            writer = csv.writer(out)
+            writer.writerow(["state", *actions, "best_action"])
+            for state_key, qvals in q_table.items():
+                if not isinstance(qvals, dict):
+                    continue
+                best = max(qvals.items(), key=lambda kv: kv[1])[0] if qvals else ""
+                writer.writerow([state_key, *(qvals.get(a, 0.0) for a in actions), best])
+            return Response(
+                content=out.getvalue().encode("utf-8"),
+                media_type="text/csv",
+                headers={"Content-Disposition": f'attachment; filename="{rec.name}_policy_dataset.csv"'},
+            )
+
+    raise HTTPException(status_code=404, detail="No training dataset linked to this model")
 
 
 @router.get("/{name}/info")

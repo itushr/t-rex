@@ -59,10 +59,12 @@ export function Train({ gameId = DEFAULT_GAME_ID }: { gameId?: string }) {
   const handleTrain = async () => {
     if (!samples.length) return;
     setLoading(true); setError(null);
+    const gameplayName = new URLSearchParams(window.location.search).get("gameplay") || undefined;
     try {
       const data = await trainPrivateModel({
         samples: samples.slice(trimRange[0], trimRange[1]),
         model_type: modelType, selected_features: features, game_id: resolvedGameId,
+        gameplay_name: gameplayName,
       });
       setResult(data);
     } catch (err: any) { setError(err?.message || String(err)); }
