@@ -31,6 +31,11 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
       navigateTo(`/try-web/autoplay/${gid}/${isLocal ? "local" : "private"}/${sr}`);
       return;
     }
+
+    if (actionId === "train-model") {
+      navigateTo(`/try-web/train/${gid}?gameplay=${sr}`);
+      return;
+    }
   }, [isLocal]);
 
   return (

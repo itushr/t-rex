@@ -37,17 +37,18 @@ export function Train({ gameId = DEFAULT_GAME_ID }: { gameId?: string }) {
   }, [resolvedGameId]);
 
   useEffect(() => {
-    const raw =
-      sessionStorage.getItem(`${resolvedGameId}_local_samples`) ||
-      sessionStorage.getItem(`${gameId}_local_samples`);
-    const parsed: GameSample[] = raw ? JSON.parse(raw) : [];
-    if (parsed.length) { setSamples(parsed); setTrimRange(defaultTrim(parsed.length)); return; }
     const q = new URLSearchParams(window.location.search).get("gameplay");
     if (q) {
       getPrivateGameplay(q).then((d) => {
         if (d?.samples) { setSamples(d.samples); setTrimRange(defaultTrim(d.samples.length)); }
       }).catch(() => { });
+      return;
     }
+    const raw =
+      sessionStorage.getItem(`${resolvedGameId}_local_samples`) ||
+      sessionStorage.getItem(`${gameId}_local_samples`);
+    const parsed: GameSample[] = raw ? JSON.parse(raw) : [];
+    if (parsed.length) { setSamples(parsed); setTrimRange(defaultTrim(parsed.length)); }
   }, [resolvedGameId, gameId]);
 
   const nav = (url: string) => {
