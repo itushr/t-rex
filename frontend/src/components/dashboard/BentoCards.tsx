@@ -89,17 +89,19 @@ function getMenuItemsForKind(kind: string): MenuItemConfig[] {
     );
   }
 
+  const noun = kind === "gameplay" ? "Gameplay" : kind === "playback" ? "Autoplay" : "Model";
+
   // Common: rename
   items.push({
     id: "rename",
-    label: "Rename Model",
+    label: `Rename ${noun}`,
     icon: <Pencil className="size-4 shrink-0 text-neutral-400 group-hover:text-white group-focus:text-white transition-colors" />,
   });
 
   // Common: delete (last, no separator)
   items.push({
     id: "delete",
-    label: "Delete Model",
+    label: `Delete ${noun}`,
     icon: <Trash2 className="size-4 shrink-0 text-neutral-400 group-hover:text-white group-focus:text-white transition-colors" />,
     isDestructive: true,
   });
@@ -117,6 +119,7 @@ function CardShell({
   badge = "Private",
   icon,
   onClick,
+  onAction,
 }: {
   title: string;
   subtitle?: string;
@@ -127,6 +130,7 @@ function CardShell({
   badge?: string;
   icon?: string;
   onClick?: () => void;
+  onAction?: (actionId: string) => void;
 }) {
   const [menuValue, setMenuValue] = useState<string>("");
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -196,12 +200,14 @@ function CardShell({
                   {menuItems.map((item) => (
                     <MenubarItem
                       key={item.id}
-                      variant={"default"}
+                      variant={item.isDestructive ? "destructive" : "default"}
                       onClick={(e) => {
                         e.stopPropagation();
+                        setMenuValue("");
+                        onAction?.(item.id);
                       }}
                       className={cn(
-                        "group flex items-center gap-2.5 px-3 py-2 rounded-md cursor-pointer transition-colors outline-hidden select-nonetext-neutral-300"
+                        "group flex items-center gap-2.5 px-3 py-2 rounded-md cursor-pointer transition-colors outline-hidden select-none text-neutral-300"
                       )}
                     >
                       {item.icon}
@@ -245,10 +251,12 @@ export function ModelCard({
   model,
   isLocal,
   onClick,
+  onAction,
 }: {
   model: any;
   isLocal?: boolean;
   onClick?: () => void;
+  onAction?: (actionId: string) => void;
 }) {
   const def = getGameDefinition(model.game_id || "");
   const title = model.display_name || (model.sr_no ? `Model #${model.sr_no}` : model.name);
@@ -263,6 +271,7 @@ export function ModelCard({
       rowSpan="row-span-1 sm:row-span-3"
       badge={isLocal ? "Local" : "Private"}
       onClick={onClick}
+      onAction={onAction}
     />
   );
 }
@@ -271,10 +280,12 @@ export function GameplayCard({
   gameplay,
   isLocal,
   onClick,
+  onAction,
 }: {
   gameplay: any;
   isLocal?: boolean;
   onClick?: () => void;
+  onAction?: (actionId: string) => void;
 }) {
   const def = getGameDefinition(gameplay.game_id || "");
   const title = gameplay.display_name || (gameplay.sr_no ? `Gameplay #${gameplay.sr_no}` : gameplay.name);
@@ -289,6 +300,7 @@ export function GameplayCard({
       rowSpan="row-span-1 sm:row-span-2"
       badge={isLocal ? "Local" : "Private"}
       onClick={onClick}
+      onAction={onAction}
     />
   );
 }
@@ -297,10 +309,12 @@ export function PlaybackCard({
   playback,
   isLocal,
   onClick,
+  onAction,
 }: {
   playback: any;
   isLocal?: boolean;
   onClick?: () => void;
+  onAction?: (actionId: string) => void;
 }) {
   const def = getGameDefinition(playback.game_id || "");
   const title = playback.display_name || (playback.sr_no ? `Autoplay #${playback.sr_no}` : (playback.filename || playback.name));
@@ -315,6 +329,7 @@ export function PlaybackCard({
       rowSpan="row-span-1 sm:row-span-2"
       badge={isLocal ? "Local" : "Private"}
       onClick={onClick}
+      onAction={onAction}
     />
   );
 }

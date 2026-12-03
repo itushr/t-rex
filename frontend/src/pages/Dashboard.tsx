@@ -1,5 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { ModelCard, GameplayCard, PlaybackCard } from "../components/dashboard/BentoCards";
+import { DetailsModal } from "../components/dashboard/DetailsModal";
 import { useDashboardStore } from "../stores/dashboardStore";
 import { normalizeGameId } from "../constants/games";
 import { navigateTo } from "../utils/navigation";
@@ -11,9 +12,17 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
   const loaded = useDashboardStore((s) => (isLocal ? s.localLoaded : s.privateLoaded));
   const fetchDashboard = useDashboardStore((s) => s.fetchDashboard);
 
+  const [detailsItem, setDetailsItem] = useState<any | null>(null);
+
   useEffect(() => {
     fetchDashboard(isLocal);
   }, [isLocal, fetchDashboard]);
+
+  const handleCardAction = useCallback((item: any, actionId: string) => {
+    if (actionId === "details") {
+      setDetailsItem(item);
+    }
+  }, []);
 
   return (
     <div className="min-h-screen bg-background text-foreground px-5 py-10">
@@ -37,6 +46,7 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
                     model={it}
                     isLocal={isLocal}
                     onClick={() => navigateTo(u)}
+                    onAction={(act) => handleCardAction(it, act)}
                   />
                 );
               }
@@ -46,7 +56,9 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
                   <GameplayCard
                     key={it.id}
                     gameplay={it}
+                    isLocal={isLocal}
                     onClick={() => navigateTo(u)}
+                    onAction={(act) => handleCardAction(it, act)}
                   />
                 );
               }
@@ -57,12 +69,19 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
                   playback={it}
                   isLocal={isLocal}
                   onClick={() => navigateTo(u)}
+                  onAction={(act) => handleCardAction(it, act)}
                 />
               );
             })}
           </main>
         )}
       </div>
+
+      <DetailsModal
+        item={detailsItem}
+        isLocal={isLocal}
+        onClose={() => setDetailsItem(null)}
+      />
     </div>
   );
 }
