@@ -1,6 +1,7 @@
 import { useState, useEffect, Suspense } from "react";
 import { Check, RotateCcw, X } from "lucide-react";
 import { ActionPanelModal } from "./ActionPanelModal";
+import { ModelSelector } from "./ModelSelector";
 import { getModelDefinition } from "@/constants/models";
 import { useModalStore } from "@/stores/modalStore";
 import type { RLConfig, RLConfigContentProps } from "@/types/rl";
@@ -11,6 +12,7 @@ export interface RLConfigModalProps {
   config: RLConfig<any>;
   onSave: (config: RLConfig<any>) => void;
   modelId?: string;
+  onSelectModel?: (modelId: string) => void;
   className?: string;
 }
 
@@ -68,7 +70,7 @@ function DefaultRLConfigContent({ draft, onChangeDraft, config, activeTab = "par
 }
 
 export function RLConfigModal({
-  isOpen, onClose, config, onSave, modelId, className,
+  isOpen, onClose, config, onSave, modelId, onSelectModel, className,
 }: RLConfigModalProps) {
   const [draft, setDraft] = useState<RLConfig<any>>(config);
   const modelDef = modelId ? getModelDefinition(modelId) : undefined;
@@ -111,6 +113,15 @@ export function RLConfigModal({
         </>
       }
     >
+      {onSelectModel && (
+        <div className="px-5 pt-4 pb-3 border-b border-neutral-800/70 flex items-center justify-between gap-3">
+          <div className="flex flex-col gap-0.5">
+            <span className="font-mono text-xs text-white">RL Model</span>
+            <span className="text-[10px] text-neutral-400">Select active reinforcement algorithm</span>
+          </div>
+          <ModelSelector selectedModel={modelId} onSelectModel={onSelectModel} />
+        </div>
+      )}
       <Suspense fallback={<div className="p-5 text-xs text-neutral-400">Loading configuration...</div>}>
         <ConfigContent draft={draft} onChangeDraft={setDraft} config={config} activeTab={activeTab} />
       </Suspense>

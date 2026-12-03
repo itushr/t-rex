@@ -70,7 +70,7 @@ export function ActionPanel({
             <TooltipContent side="top">{isRL ? "Configure RL Parameters" : recordDisabled ? "Recording unavailable" : isRecording ? "Pause" : "Record"} <Kbd>R</Kbd></TooltipContent>
           </Tooltip>
           {isRL ? (
-            <ReinforcementActionBar gameStatus={gameStatus} soundEnabled={soundEnabled} soundDisabled={soundDisabled} tries={tries} repeat={repeat} selectedModel={selectedModel} onSelectModel={onSelectModel} onPlayToggle={handlePlayToggle} onToggleSound={onToggleSound} onToggleRepeat={onToggleRepeat} onVisualize={onVisualize} onForward={onForward} isLoading={isLoading} />
+            <ReinforcementActionBar gameStatus={gameStatus} soundEnabled={soundEnabled} soundDisabled={soundDisabled} tries={tries} repeat={repeat} onPlayToggle={handlePlayToggle} onToggleSound={onToggleSound} onToggleRepeat={onToggleRepeat} onVisualize={onVisualize} onForward={onForward} isLoading={isLoading} />
           ) : mode === "autoplay" ? (
             <AutoplayActionBar timer={timer} isRecording={isRecording} isRecordingPaused={isRecordingPaused} gameStatus={gameStatus} soundEnabled={soundEnabled} soundDisabled={soundDisabled} showVisualize={showVisualize} onPlayToggle={handlePlayToggle} onToggleSound={onToggleSound} onVisualize={onVisualize} isLoading={isLoading} />
           ) : (
@@ -84,7 +84,7 @@ export function ActionPanel({
           <TooltipContent side="right">Close Panel <Kbd>C</Kbd></TooltipContent>
         </Tooltip>
       </div>
-      {rlConfig && onSaveRLConfig && <RLConfigModal isOpen={isConfigOpen} onClose={() => setIsConfigOpen(false)} config={rlConfig} onSave={onSaveRLConfig} modelId={selectedModel} />}
+      {rlConfig && onSaveRLConfig && <RLConfigModal isOpen={isConfigOpen} onClose={() => setIsConfigOpen(false)} config={rlConfig} onSave={onSaveRLConfig} modelId={selectedModel} onSelectModel={onSelectModel} />}
     </TooltipProvider>
   );
 }

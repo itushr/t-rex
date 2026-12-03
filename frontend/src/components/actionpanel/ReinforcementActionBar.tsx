@@ -2,13 +2,11 @@ import { CpuAi, Pause, Play, Repeat2, SkipForward, Volume2, VolumeX } from "luci
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Kbd } from "@/components/ui/kbd";
 import { TriesCounter } from "./TriesCounter";
-import { ModelSelector } from "./ModelSelector";
 import type { GameStatus } from "../../games/types";
 
 export interface ReinforcementActionBarProps {
   gameStatus: GameStatus; soundEnabled: boolean; soundDisabled?: boolean;
-  tries?: number; repeat?: boolean; selectedModel?: string;
-  onSelectModel?: (m: string) => void; onPlayToggle: () => void;
+  tries?: number; repeat?: boolean; onPlayToggle: () => void;
   onToggleSound?: () => void; onToggleRepeat?: () => void;
   onVisualize?: () => void; onForward?: () => void;
   isLoading?: boolean;
@@ -16,14 +14,13 @@ export interface ReinforcementActionBarProps {
 
 export function ReinforcementActionBar({
   gameStatus, soundEnabled, soundDisabled, tries = 1, repeat = true,
-  selectedModel, onSelectModel, onPlayToggle, onToggleSound, onToggleRepeat,
+  onPlayToggle, onToggleSound, onToggleRepeat,
   onVisualize, onForward, isLoading = false,
 }: ReinforcementActionBarProps) {
   const isCrashed = gameStatus === "crashed", isPlaying = gameStatus === "playing";
   return (
     <div className="flex gap-5 items-center pr-7">
       <TriesCounter tries={tries} isLoading={isLoading} />
-      <ModelSelector selectedModel={selectedModel} onSelectModel={onSelectModel} />
       <Tooltip>
         <TooltipTrigger asChild>
           <button type="button" disabled={isLoading} onClick={isLoading ? undefined : onPlayToggle} className={`p-0 m-0 bg-transparent text-white flex items-center ${isLoading ? "opacity-30 cursor-not-allowed" : "cursor-pointer hover:opacity-80"}`}>

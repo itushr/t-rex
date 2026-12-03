@@ -52,16 +52,16 @@ export function ModelSelector({
         aria-label="Select RL Model"
         data-testid="rl-model-selector"
         onClick={() => setOpen((o) => !o)}
-        className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-mono transition-colors cursor-pointer whitespace-nowrap ${
+        className={`flex items-center gap-2 px-2.5 py-1 rounded-lg border text-xs font-mono transition-colors cursor-pointer whitespace-nowrap ${
           open
             ? "bg-neutral-800 border-neutral-600 text-white"
-            : "bg-neutral-950/90 border-border/25 text-neutral-200 hover:text-white hover:bg-neutral-900 hover:border-neutral-600"
+            : "bg-neutral-900 border-neutral-800 text-neutral-200 hover:text-white hover:bg-neutral-800"
         }`}
       >
-        <BrainCircuit strokeWidth={1.75} className="size-3.5 text-neutral-300 shrink-0" />
+        <BrainCircuit strokeWidth={1.75} className="size-3.5 text-neutral-400 shrink-0" />
         <span className="font-medium tracking-tight">{activeModel.name}</span>
         <ChevronDown
-          className={`size-3.5 text-neutral-400 transition-transform duration-150 ${
+          className={`size-3 text-neutral-400 transition-transform duration-150 ${
             open ? "rotate-180 text-white" : ""
           }`}
         />
@@ -71,12 +71,9 @@ export function ModelSelector({
         <div
           role="listbox"
           aria-label="Reinforcement Learning Models"
-          className="absolute bottom-full left-0 mb-3 min-w-[215px] p-1.5 bg-[#0f0f11]/95 backdrop-blur-md border border-neutral-800 rounded-2xl shadow-2xl z-50"
+          className="absolute top-full right-0 mt-1.5 min-w-[215px] p-1.5 bg-[#0f0f11] border border-neutral-800 rounded-xl shadow-2xl z-50"
         >
-          <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-neutral-500">
-            RL Model
-          </div>
-          <div className="space-y-0.5 mt-0.5">
+          <div className="space-y-0.5">
             {models.map((m) => {
               const isSelected = m.id === activeModel.id;
               return (
@@ -89,9 +86,9 @@ export function ModelSelector({
                     onSelectModel?.(m.id);
                     setOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between gap-3 px-2.5 py-2 rounded-xl text-left transition-colors cursor-pointer ${
+                  className={`w-full flex items-center justify-between gap-3 px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer ${
                     isSelected
-                      ? "bg-neutral-800/90 text-white"
+                      ? "bg-neutral-800 text-white"
                       : "text-neutral-300 hover:text-white hover:bg-neutral-800/50"
                   }`}
                 >
