@@ -79,7 +79,7 @@ export function BottomDinoRunner() {
   }, []);
 
   return (
-    <div className="w-full relative overflow-hidden">
+    <div className="w-full absolute -bottom-5 overflow-hidden">
       <canvas ref={canvasRef} height={200} className="w-full block" />
     </div>
   );
