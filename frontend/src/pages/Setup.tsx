@@ -11,7 +11,7 @@ export function Setup() {
   });
 
   return (
-    <div className="min-h-screen bg-background text-foreground px-5 py-10 flex flex-col">
+    <div className="h-dvh overflow-y-scroll scrollbar-thin scrollbar-thumb-accent-foreground bg-background text-foreground px-5 py-10">
       <Header />
       <main className="max-w-4xl mx-auto w-full mt-10 pb-20 flex flex-col items-center">
         <Tabs value={tab} onValueChange={setTab} className="w-full flex flex-col items-center">

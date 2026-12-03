@@ -29,7 +29,7 @@ export function CodeCard({ title = "Terminal", code, isCommand = false }: CodeCa
           {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
         </button>
       </div>
-      <div className="p-4 sm:p-5 overflow-x-auto select-text">
+      <div className="p-4 sm:p-5 overflow-x-auto scrollbar-thin scrollbar-thumb-accent select-text">
         {isCommand ? (
           <div className="flex items-center font-mono text-xs sm:text-sm text-neutral-200 whitespace-pre">
             <span className="text-neutral-500 select-none mr-2">$</span>
