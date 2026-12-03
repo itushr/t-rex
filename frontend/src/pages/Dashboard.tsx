@@ -19,10 +19,19 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
   }, [isLocal, fetchDashboard]);
 
   const handleCardAction = useCallback((item: any, actionId: string) => {
+    const sr = item.sr_no || item.name;
+    const gid = normalizeGameId(item.game_id);
+
     if (actionId === "details") {
       setDetailsItem(item);
+      return;
     }
-  }, []);
+
+    if (actionId === "autoplay") {
+      navigateTo(`/try-web/autoplay/${gid}/${isLocal ? "local" : "private"}/${sr}`);
+      return;
+    }
+  }, [isLocal]);
 
   return (
     <div className="min-h-screen bg-background text-foreground px-5 py-10">
