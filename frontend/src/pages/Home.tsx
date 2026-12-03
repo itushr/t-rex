@@ -11,17 +11,12 @@ export function Home() {
       >
         <div className="absolute inset-0 bg-linear-to-b from-black/55 via-black/55 to-white/95 pointer-events-none" />
 
-        <div className="relative z-20 pt-10">
+        <div className="relative z-20 p-2 sm:pt-10">
           <Header />
         </div>
 
         <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 text-center mt-2 pb-40">
-          {/* <img
-            src="/heading.png"
-            className="w-md sm:w-lg max-w-full mx-auto drop-shadow-2xl"
-            alt="T-Rex AI"
-          /> */}
-          <div className="scale-125 text-white pb-5">
+          <div className="sm:scale-125 text-white pb-5">
             <div
               style={{ fontFamily: "'Press Start 2P', monospace" }}
             >

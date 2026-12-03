@@ -20,7 +20,7 @@ html, body {
   position: relative;
 }
 
-.hidden {
+.offline .hidden {
   display: none;
 }
 

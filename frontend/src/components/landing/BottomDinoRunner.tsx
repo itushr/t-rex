@@ -15,7 +15,7 @@ export function BottomDinoRunner() {
     updateSize();
     window.addEventListener("resize", updateSize);
 
-    const S = 1.25, GY = 175, DX = 120;
+    const S = 1.25, GY = 175, DX = 10;
     let animId = 0, tick = 0, groundX = 0, speed = 7.5;
     let dinoY = 0, dinoVy = 0, isJumping = false, isDucking = false, duckTimer = 0;
     let obstacles: Obstacle[] = [

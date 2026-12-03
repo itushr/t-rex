@@ -15,13 +15,13 @@ export function Header({ onSetupClick: _unused }: HeaderProps = {}) {
   const path = typeof window !== "undefined" ? window.location.pathname : "";
 
   return (
-    <header className="bg-card w-full mx-auto max-w-3xl h-14 rounded-xl border border-border px-5 flex items-center justify-between shadow-sm">
+    <header className="bg-card w-full mx-auto max-w-3xl h-14 rounded-xl border border-border pl-2 pr-5 flex items-center justify-between shadow-sm">
       <a
         href="/"
         onClick={(e) => navClick(e, "/")}
-        className="flex items-center gap-2.5 font-bold text-sm tracking-tight hover:opacity-85 transition-opacity"
+        className="flex items-center gap-2.5 font-bold tracking-tight hover:opacity-85 transition-opacity"
       >
-        <img src="/dino.svg" className="w-6 opacity-70" alt="Logo" />
+        <img src="/logo.png" className="w-13 opacity-70" alt="Logo" />
       </a>
 
       <nav className="flex items-center gap-5 sm:gap-6">
