@@ -21,6 +21,9 @@ function arrangeBento(m: any[], g: any[], p: any[]): any[] {
   return res;
 }
 
+let localInFlight: Promise<void> | null = null;
+let privateInFlight: Promise<void> | null = null;
+
 interface DashboardState {
   privateItems: any[];
   localItems: any[];
@@ -65,18 +68,23 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
     if ((isLocal ? s.localLoaded : s.privateLoaded) && !force) return;
 
     if (isLocal) {
-      try {
-        const d = await fetchLocalDashboard();
-        const items = arrangeBento(
-          d.models.map((x: any) => ({ ...x, kind: "model", id: `m_${x.name}` })),
-          d.gameplays.map((x: any) => ({ ...x, kind: "gameplay", id: `g_${x.name}` })),
-          d.playbacks.map((x: any) => ({ ...x, kind: "playback", id: `p_${x.name}` }))
-        );
-        set({ localItems: items, localLoaded: true });
-      } catch {
-        set({ localItems: [], localLoaded: true });
-      }
-      return;
+      if (localInFlight && !force) return localInFlight;
+      localInFlight = (async () => {
+        try {
+          const d = await fetchLocalDashboard();
+          const items = arrangeBento(
+            d.models.map((x: any) => ({ ...x, kind: "model", id: `m_${x.name}` })),
+            d.gameplays.map((x: any) => ({ ...x, kind: "gameplay", id: `g_${x.name}` })),
+            d.playbacks.map((x: any) => ({ ...x, kind: "playback", id: `p_${x.name}` }))
+          );
+          set({ localItems: items, localLoaded: true });
+        } catch {
+          set({ localItems: [], localLoaded: true });
+        } finally {
+          localInFlight = null;
+        }
+      })();
+      return localInFlight;
     }
 
     const token = useAuthStore.getState().token;
@@ -85,18 +93,24 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
       return;
     }
 
-    try {
-      const d = await fetchPrivateDashboard();
-      if (d.token && d.user_id) useAuthStore.getState().setSession(d.token, d.user_id);
-      const items = arrangeBento(
-        d.models.map((x: any) => ({ ...x, kind: "model", id: `m_${x.name}` })),
-        d.gameplays.map((x: any) => ({ ...x, kind: "gameplay", id: `g_${x.name}` })),
-        d.playbacks.map((x: any) => ({ ...x, kind: "playback", id: `p_${x.name}` }))
-      );
-      set({ privateItems: items, privateLoaded: true });
-    } catch (err: any) {
-      if (err.message === "UNAUTHORIZED") useAuthStore.getState().clearSession();
-      set({ privateItems: [], privateLoaded: true });
-    }
+    if (privateInFlight && !force) return privateInFlight;
+    privateInFlight = (async () => {
+      try {
+        const d = await fetchPrivateDashboard();
+        if (d.token && d.user_id) useAuthStore.getState().setSession(d.token, d.user_id);
+        const items = arrangeBento(
+          d.models.map((x: any) => ({ ...x, kind: "model", id: `m_${x.name}` })),
+          d.gameplays.map((x: any) => ({ ...x, kind: "gameplay", id: `g_${x.name}` })),
+          d.playbacks.map((x: any) => ({ ...x, kind: "playback", id: `p_${x.name}` }))
+        );
+        set({ privateItems: items, privateLoaded: true });
+      } catch (err: any) {
+        if (err.message === "UNAUTHORIZED") useAuthStore.getState().clearSession();
+        set({ privateItems: [], privateLoaded: true });
+      } finally {
+        privateInFlight = null;
+      }
+    })();
+    return privateInFlight;
   },
 }));

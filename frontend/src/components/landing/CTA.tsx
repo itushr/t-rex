@@ -1,8 +1,16 @@
-import { Play, Terminal } from "lucide-react";
+import { MouseEvent } from "react";
+import { navigateTo } from "../../utils/navigation";
 
 interface CTAProps {
   onSetupClick?: () => void;
   contrast?: "default" | "high";
+}
+
+function handleSpaNav(e: MouseEvent<HTMLAnchorElement>, href: string, callback?: () => void) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+  e.preventDefault();
+  callback?.();
+  navigateTo(href);
 }
 
 function ArrowSvg({ className }: { className?: string }) {
@@ -32,6 +40,7 @@ export function CTA({ onSetupClick, contrast = "default" }: CTAProps) {
         <div className="relative flex flex-col items-center">
           <a
             href="/try-web"
+            onClick={(e) => handleSpaNav(e, "/try-web")}
             className="inline-flex items-center text-sm sm:text-base gap-2.5 px-7 py-3 rounded-full bg-primary text-primary-foreground hover:opacity-90 transition-all shadow-sm cursor-pointer"
           >
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" color="currentColor" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -55,6 +64,7 @@ export function CTA({ onSetupClick, contrast = "default" }: CTAProps) {
         <div className="relative flex flex-col items-center">
           <a
             href="/setup"
+            onClick={(e) => handleSpaNav(e, "/setup", onSetupClick)}
             className="inline-flex items-center gap-2.5 px-7 py-2.5 rounded-full border border-border bg-card text-foreground hover:bg-muted/50 transition-colors shadow-sm cursor-pointer"
           >
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" color="currentColor" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">

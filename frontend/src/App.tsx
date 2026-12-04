@@ -1,10 +1,11 @@
 import { useState, useEffect, lazy, Suspense } from "react";
 import { parseRoute } from "./router/routeParser";
 import { RouteInfo } from "./router/types";
+import { Home } from "./pages/Home";
+import { Dashboard } from "./pages/Dashboard";
+import { Setup } from "./pages/Setup";
+import { useDashboardStore } from "./stores/dashboardStore";
 
-const Home = lazy(() => import("./pages/Home"));
-const Dashboard = lazy(() => import("./pages/Dashboard"));
-const Setup = lazy(() => import("./pages/Setup"));
 const TryWeb = lazy(() => import("./pages/TryWeb"));
 const Immitation = lazy(() => import("./pages/Immitation"));
 const Reinforcement = lazy(() => import("./pages/Reinforcement"));
@@ -45,6 +46,11 @@ export function App() {
     const handlePop = () => setRoute(parseRoute());
     window.addEventListener("popstate", handlePop);
     return () => window.removeEventListener("popstate", handlePop);
+  }, []);
+
+  // Prefetch private dashboard data in the background before visiting /dashboard
+  useEffect(() => {
+    void useDashboardStore.getState().fetchDashboard(false);
   }, []);
 
   return (
