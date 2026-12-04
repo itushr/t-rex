@@ -4,9 +4,9 @@ import { RouteInfo } from "./router/types";
 import { Home } from "./pages/Home";
 import { Dashboard } from "./pages/Dashboard";
 import { Setup } from "./pages/Setup";
+import { TryWeb } from "./pages/TryWeb";
 import { useDashboardStore } from "./stores/dashboardStore";
 
-const TryWeb = lazy(() => import("./pages/TryWeb"));
 const Immitation = lazy(() => import("./pages/Immitation"));
 const Reinforcement = lazy(() => import("./pages/Reinforcement"));
 const Autoplay = lazy(() => import("./pages/Autoplay"));
