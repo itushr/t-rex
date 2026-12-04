@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { GameStatus } from "../games/types";
 import { savePrivatePlayback } from "../services/privateApi";
+import { useDashboardStore } from "../stores/dashboardStore";
 
 export function useAutoplayPlaybackRecorder(
   gameStatus: GameStatus, autoplay: any, modelName = "local", isPrivate = false
@@ -40,7 +41,9 @@ export function useAutoplayPlaybackRecorder(
     if (!steps.length) return;
     if (isPrivate) {
       const res = await savePrivatePlayback(modelName, steps);
-      window.history.pushState(null, "", `/visualize/playback/private/${res.name}`);
+      useDashboardStore.getState().invalidate();
+      const playbackId = res.id || res.name;
+      window.history.pushState(null, "", `/visualize/playback/private/${playbackId}`);
       window.dispatchEvent(new PopStateEvent("popstate"));
     } else {
       window.history.pushState(null, "", "/visualize/playback/local");

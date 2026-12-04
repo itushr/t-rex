@@ -34,7 +34,7 @@ export function DQNModelVisualizer({ modelName, isPrivate = false }: DQNModelVis
     <div className="flex flex-col h-full w-full overflow-hidden text-foreground bg-background">
       <header className="border-b border-border px-4 py-2.5 flex items-center justify-between flex-wrap gap-3 bg-background z-20">
         <div className="flex items-center gap-3">
-          <span className="font-semibold text-sm">{modelName}</span>
+          <span className="font-semibold text-sm">{(info as any)?.model_name || modelName}</span>
           <span className="border border-border rounded px-2 py-0.5 text-xs text-muted-foreground uppercase">
             DQN Policy (TensorFlow.js)
           </span>

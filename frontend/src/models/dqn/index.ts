@@ -19,7 +19,10 @@ export type { DQNAgentOptions, DQNTableEntry, DQNTelemetry } from "./model";
 
 export function createDQNPredictor(opts: CreatePredictorOptions): ModelPredictor {
   const qTable: Record<string, Record<string, number>> =
-    opts.meta?.q_table || opts.meta?.dqn_policy?.qTableSnapshot || {};
+    opts.meta?.q_table ||
+    opts.meta?.policy?.qTableSnapshot ||
+    opts.meta?.dqn_policy?.qTableSnapshot ||
+    {};
   const extractRLState = opts.extractRLState;
   const serializeRLState = opts.serializeRLState;
 
@@ -47,12 +50,17 @@ export async function saveDQNModel(payload: RLModelSavePayload): Promise<any> {
       ? payload.policy.qTableSnapshot
       : payload.policy;
 
-  return savePrivateRLModel({
-    model_name: payload.modelName,
-    game_id: payload.gameId,
-    q_table: qTable || {},
-    actions: payload.actions,
-    features: payload.features,
-    tries: payload.tries,
-  });
+  return savePrivateRLModel(
+    {
+      model_name: payload.modelName,
+      model_type: "dqn",
+      game_id: payload.gameId,
+      policy: payload.policy,
+      q_table: qTable || {},
+      actions: payload.actions,
+      features: payload.features || [],
+      tries: payload.tries,
+    },
+    "/api/private/models/save-rl"
+  );
 }

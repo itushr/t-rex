@@ -15,7 +15,8 @@ export { qLearningAdapter } from "./adapter";
 export type { QLearningAdapter } from "./adapter";
 
 export function createQLearningPredictor(opts: CreatePredictorOptions): ModelPredictor {
-  const qTable: Record<string, Record<string, number>> = opts.meta?.q_table || {};
+  const qTable: Record<string, Record<string, number>> =
+    opts.meta?.q_table || opts.meta?.policy || {};
   const extractRLState = opts.extractRLState;
   const serializeRLState = opts.serializeRLState;
 
@@ -38,12 +39,17 @@ export function createQLearningPredictor(opts: CreatePredictorOptions): ModelPre
 }
 
 export async function saveQLearningModel(payload: RLModelSavePayload): Promise<any> {
-  return savePrivateRLModel({
-    model_name: payload.modelName,
-    game_id: payload.gameId,
-    q_table: payload.policy,
-    actions: payload.actions,
-    features: payload.features,
-    tries: payload.tries,
-  });
+  return savePrivateRLModel(
+    {
+      model_name: payload.modelName,
+      model_type: "q_learning",
+      game_id: payload.gameId,
+      policy: payload.policy,
+      q_table: payload.policy,
+      actions: payload.actions,
+      features: payload.features || [],
+      tries: payload.tries,
+    },
+    "/api/private/models/save-rl"
+  );
 }

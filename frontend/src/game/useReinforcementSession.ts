@@ -119,13 +119,19 @@ export function useReinforcementSession(
     if (!modelDef?.saveModel || !agentRef.current) {
       throw new Error(`Saving is not supported for model: ${modelDef?.name || modelId}`);
     }
+    const featureNames = useRecorder
+      ? gameDef?.features?.map((f) => f.id) ?? []
+      : envRef.current?.defaultConfig?.stateDefs?.map((s) => s.key) ??
+        gameDef?.features?.map((f) => f.id) ??
+        [];
     return modelDef.saveModel({
       gameId: gameDef?.id || gameId,
       policy: agentRef.current.serializePolicy(),
       actions: configRef.current.actions,
+      features: featureNames,
       tries,
     });
-  }, [modelDef, gameDef?.id, gameId, modelId, tries]);
+  }, [modelDef, gameDef?.id, gameDef?.features, gameId, modelId, tries, useRecorder]);
 
   useEffect(() => {
     const env = envRef.current;
