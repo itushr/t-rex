@@ -43,19 +43,36 @@ export function useReinforcementSession(
 
   const [tries, setTries] = useState(1);
   const [repeat, setRepeat] = useState(true);
-  const [config, setConfig] = useState<RLConfig<any>>(
-    () => envRef.current?.defaultConfig ?? EMPTY_CONFIG
-  );
+  const [config, setConfig] = useState<RLConfig<any>>(() => ({
+    ...(envRef.current?.defaultConfig ?? EMPTY_CONFIG),
+    featureDefs: gameDef?.features,
+  }));
 
   // Sync config if game changes
   useEffect(() => {
     if (envRef.current?.defaultConfig) {
-      setConfig(envRef.current.defaultConfig);
+      setConfig({
+        ...envRef.current.defaultConfig,
+        featureDefs: gameDef?.features,
+      });
     }
   }, [gameDef?.id]);
 
+  const useRecorder = modelDef?.inputSource === "recorder";
+
+  const extractObservation = useCallback((currState: any) => {
+    if (!useRecorder) return currState;
+    const adapter = gameDef?.adapter;
+    const inst = engineRef.current ?? adapter?.getRunnerInstance?.();
+    const snap = adapter?.snapshot?.(inst, "none");
+    if (!snap || typeof snap !== "object") return currState;
+    const { action: _action, ...features } = snap as Record<string, any>;
+    return features;
+  }, [useRecorder, gameDef, engineRef]);
+
   const agentRef = useRef<RLAgentInstance | null>(null);
   const prevStateRef = useRef<any>(null);
+  const prevObsRef = useRef<any>(null);
   const prevActionRef = useRef<any>(null);
   const episodeCtxRef = useRef<Record<string, any>>({});
   const restartTimerRef = useRef<any>(null);
@@ -77,15 +94,16 @@ export function useReinforcementSession(
       alpha: configRef.current.alpha,
       gamma: configRef.current.gamma,
       nStep: env.nStep,
-      serializeState: env.serializeState,
-      toFeatureVector: env.toFeatureVector,
-      stateSize: env.stateSize,
+      serializeState: useRecorder ? undefined : env.serializeState,
+      toFeatureVector: useRecorder ? undefined : env.toFeatureVector,
+      stateSize: useRecorder ? undefined : env.stateSize,
     });
     prevStateRef.current = null;
+    prevObsRef.current = null;
     prevActionRef.current = null;
     episodeCtxRef.current = {};
     env.onEpisodeStart?.(episodeCtxRef.current);
-  }, [modelDef?.id, gameDef?.id]);
+  }, [modelDef?.id, gameDef?.id, useRecorder]);
 
   const updateConfig = useCallback((cfg: RLConfig<any>) => {
     setConfig(cfg);
@@ -126,6 +144,7 @@ export function useReinforcementSession(
           crashedHandledRef.current = true;
           agent.endEpisode(env.calcTerminalPenalty(configRef.current));
           prevStateRef.current = null;
+          prevObsRef.current = null;
           prevActionRef.current = null;
         }
 
@@ -146,9 +165,10 @@ export function useReinforcementSession(
       if (!env.isPlaying(gameStatusRef.current)) return;
 
       const currState = env.extractState();
+      const currObs = extractObservation(currState);
       const validNow = env.getValidActions(currState, configRef.current.actions);
 
-      if (prevStateRef.current !== null && prevActionRef.current !== null) {
+      if (prevStateRef.current !== null && prevObsRef.current !== null && prevActionRef.current !== null) {
         const reward = env.calcStepReward(
           prevStateRef.current,
           prevActionRef.current,
@@ -157,18 +177,19 @@ export function useReinforcementSession(
           configRef.current
         );
         agent.recordStep({
-          state: prevStateRef.current,
+          state: prevObsRef.current,
           action: prevActionRef.current,
           reward,
-          nextState: currState,
+          nextState: currObs,
           nextValidActions: validNow,
           done: false,
         });
       }
 
-      const action = agent.selectAction(currState, validNow);
+      const action = agent.selectAction(currObs, validNow);
       env.dispatchAction(action);
       prevStateRef.current = currState;
+      prevObsRef.current = currObs;
       prevActionRef.current = action;
     }, tickMs);
 
@@ -179,7 +200,7 @@ export function useReinforcementSession(
         restartTimerRef.current = null;
       }
     };
-  }, [repeat, restart, gameDef?.id, modelDef?.id]);
+  }, [repeat, restart, gameDef?.id, modelDef?.id, extractObservation]);
 
   if (!envRef.current) return null;
 
@@ -192,6 +213,6 @@ export function useReinforcementSession(
     getInspectData,
     saveModel,
     actions: config.actions,
-    stateHeader: envRef.current.stateHeader,
+    stateHeader: useRecorder ? "Recorder Features" : envRef.current.stateHeader,
   };
 }

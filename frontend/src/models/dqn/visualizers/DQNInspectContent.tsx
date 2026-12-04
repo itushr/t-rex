@@ -20,7 +20,7 @@ export function DQNInspectContent({
   const acts = actions && actions.length > 0 ? actions : inferredActs;
 
   if (activeTab === "architecture") {
-    const shape = telemetry?.layerShape ?? [48, 64, 32, acts.length || 3];
+    const shape = telemetry?.layerShape ?? [64, 64, 32, acts.length || 3];
     const replayPct = telemetry
       ? Math.min(100, Math.round((telemetry.replaySize / Math.max(1, telemetry.replayCapacity)) * 100))
       : 0;
@@ -67,7 +67,7 @@ export function DQNInspectContent({
           </div>
           <div className="flex items-center justify-between gap-2 pt-1">
             {[
-              { label: "Input Vec", units: shape[0], act: "Hashed State" },
+              { label: "Recorder Vec", units: shape[0], act: "Continuous" },
               { label: "Dense 1", units: shape[1], act: "ReLU" },
               { label: "Dense 2", units: shape[2], act: "ReLU" },
               { label: "Q-Output", units: shape[3], act: "Linear" },

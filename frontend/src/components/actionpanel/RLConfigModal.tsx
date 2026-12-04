@@ -81,6 +81,11 @@ export function RLConfigModal({
 
   useEffect(() => { setDraft(config); }, [config]);
   useEffect(() => { if (isOpen) setActiveModal("config"); }, [isOpen, setActiveModal]);
+  useEffect(() => {
+    if (!tabs.some((t) => t.id === activeTab)) {
+      setActiveTab(tabs[0]?.id || "parameters");
+    }
+  }, [tabs, activeTab]);
 
   const handleApply = () => { onSave(draft); };
   const handleRefresh = () => { setDraft(config); onSave(config); };

@@ -33,6 +33,7 @@ export interface ModelDefinition {
   supportsVisualization: boolean;
   visualizerType: VisualizerType;
   requiresModelBinary?: boolean;
+  inputSource?: "state" | "recorder";
   defaultParams: Record<string, number | string | boolean>;
   modelVisualizer?: LazyExoticComponent<ComponentType<any>> | ComponentType<any>;
   playbackVisualizer?: LazyExoticComponent<ComponentType<any>> | ComponentType<any>;
@@ -104,10 +105,17 @@ export const GLOBAL_MODELS: ModelDefinition[] = [
     supportsVisualization: true,
     visualizerType: "modal",
     requiresModelBinary: false,
+    inputSource: "recorder",
     defaultParams: { lr: 0.002, gamma: 0.95, batchSize: 32, hiddenUnits: 64, epsilonDecay: 0.93 },
     modelVisualizer: lazy(() => import("../models/dqn/visualizers/model")),
     playbackVisualizer: lazy(() => import("../models/dqn/visualizers/playback")),
     configComponent: lazy(() => import("../models/dqn/config/DQNConfigContent")),
+    configTabs: [
+      { id: "parameters", label: "Parameters" },
+      { id: "rewards", label: "Rewards" },
+      { id: "actions", label: "Actions" },
+      { id: "inputs", label: "Recorder Inputs" },
+    ],
     inspectModalComponent: lazy(() => import("../models/dqn/visualizers/DQNInspectModal")),
     createRLAgent: createDQNAgent,
     createPredictor: createDQNPredictor,

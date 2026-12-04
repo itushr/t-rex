@@ -7,6 +7,7 @@ export function DQNConfigContent({
   config,
   activeTab = "parameters",
 }: RLConfigContentProps) {
+  const features = config.featureDefs ?? [];
   const states = config.stateDefs ?? [];
   const actions =
     config.availableActions ??
@@ -210,21 +211,36 @@ export function DQNConfigContent({
           </label>
         ))}
 
-      {activeTab === "states" &&
-        states.map((s) => (
-          <div
-            key={s.key}
-            className="flex items-center justify-between p-2.5 rounded-lg bg-neutral-900/40 border border-neutral-800/80"
-          >
-            <div className="flex flex-col gap-0.5">
-              <span className="font-mono font-semibold text-white">{s.label}</span>
-              <span className="text-[10px] text-neutral-400">{s.desc}</span>
-            </div>
-            <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono bg-neutral-800 text-neutral-300 border border-neutral-700">
-              <Lock className="size-2.5 text-neutral-400" /> Encoded Vector
-            </span>
-          </div>
-        ))}
+      {(activeTab === "inputs" || activeTab === "states") &&
+        (features.length > 0
+          ? features.map((f) => (
+              <div
+                key={f.id}
+                className="flex items-center justify-between p-2.5 rounded-lg bg-neutral-900/40 border border-neutral-800/80"
+              >
+                <div className="flex flex-col gap-0.5 pr-2">
+                  <span className="font-mono font-semibold text-white">{f.id}</span>
+                  <span className="text-[10px] text-neutral-400">{f.desc}</span>
+                </div>
+                <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono bg-neutral-800 text-neutral-300 border border-neutral-700 shrink-0">
+                  <Lock className="size-2.5 text-neutral-400" /> Recorder
+                </span>
+              </div>
+            ))
+          : states.map((s) => (
+              <div
+                key={s.key}
+                className="flex items-center justify-between p-2.5 rounded-lg bg-neutral-900/40 border border-neutral-800/80"
+              >
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-mono font-semibold text-white">{s.label}</span>
+                  <span className="text-[10px] text-neutral-400">{s.desc}</span>
+                </div>
+                <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono bg-neutral-800 text-neutral-300 border border-neutral-700">
+                  <Lock className="size-2.5 text-neutral-400" /> Encoded Vector
+                </span>
+              </div>
+            )))}
     </div>
   );
 }

@@ -9,6 +9,7 @@ export interface RLConfig<A extends string = string> {
   enabledRewards: Record<string, boolean>;
   actions: A[];
   stateDefs?: { key: string; label: string; desc: string; type: string }[];
+  featureDefs?: { id: string; label: string; desc: string; category?: string }[];
   availableActions?: { key: A; label: string }[];
   [key: string]: any;
 }
