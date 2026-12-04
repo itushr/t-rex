@@ -2,13 +2,34 @@ import { authFetch } from "./guestAuth";
 import { DEFAULT_GAME_ID } from "../constants/games";
 import { downloadFromUrl } from "../utils/download";
 
-export async function fetchPrivateDashboard(): Promise<any> {
-  const r = await authFetch("/api/private/dashboard");
-  if (!r.ok) throw new Error(r.status === 401 ? "UNAUTHORIZED" : "Failed to fetch dashboard");
+export interface FileRecord {
+  id: string;
+  user_id?: string;
+  type: "model" | "gameplay" | "playback";
+  display_name: string;
+  game: string;
+  metadata: Record<string, any>;
+  created_at: number;
+}
+
+export interface FilesPage {
+  files: FileRecord[];
+  next_cursor: string | null;
+  has_more: boolean;
+}
+
+export async function fetchPrivateFiles(cursor?: string | null, limit = 16): Promise<FilesPage> {
+  const params = new URLSearchParams();
+  params.set("limit", String(limit));
+  if (cursor) params.set("cursor", cursor);
+  const r = await fetch(`/api/files?${params.toString()}`, { credentials: "include" });
+  if (r.status === 401) throw new Error("UNAUTHORIZED");
+  if (r.status === 404) return { files: [], next_cursor: null, has_more: false };
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.json();
 }
 
-export async function fetchLocalDashboard(): Promise<any> {
+export async function fetchLocalDashboard(): Promise<FilesPage> {
   const r = await fetch("/api/dashboard");
   if (!r.ok) throw new Error("Failed to fetch local dashboard");
   return r.json();
@@ -19,24 +40,51 @@ export async function listPrivateGameplays(): Promise<any[]> {
   return r.ok ? r.json() : [];
 }
 
-export async function savePrivateGameplay(samples: any[], name?: string, game_id = DEFAULT_GAME_ID): Promise<any> {
+export async function savePrivateGameplay(
+  samples: any[],
+  name?: string,
+  game_id = DEFAULT_GAME_ID
+): Promise<any> {
   const r = await authFetch("/api/private/gameplays", {
-    method: "POST", headers: { "Content-Type": "application/json" },
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name, samples, game_id }),
   });
   if (!r.ok) throw new Error("Failed to save gameplay");
   return r.json();
 }
 
-export async function getPrivateGameplay(name: string): Promise<any> {
-  const r = await authFetch(`/api/private/gameplays/${name}`);
+export async function getPrivateGameplay(fileId: string): Promise<any> {
+  const r = await authFetch(`/api/private/gameplays/${encodeURIComponent(fileId)}`);
   if (!r.ok) throw new Error("Failed to fetch gameplay");
+  return r.json();
+}
+
+export async function createPrivateDataset(payload: {
+  gameplay_id?: string;
+  game_id: string;
+  samples?: any[];
+  selected_features: string[];
+  start_idx?: number | null;
+  end_idx?: number | null;
+}): Promise<any> {
+  const r = await authFetch("/api/private/models/dataset", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!r.ok) {
+    let msg = `HTTP ${r.status}`;
+    try { msg = (await r.json()).detail || msg; } catch { msg = (await r.text().catch(() => "")) || msg; }
+    throw new Error(msg);
+  }
   return r.json();
 }
 
 export async function trainPrivateModel(payload: any): Promise<any> {
   const r = await authFetch("/api/private/models/train", {
-    method: "POST", headers: { "Content-Type": "application/json" },
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
   if (!r.ok) {
@@ -54,10 +102,11 @@ export async function listPrivateModels(): Promise<any[]> {
 
 export async function savePrivateRLModel(
   payload: Record<string, any>,
-  endpoint = "/api/private/models/save-qtable"
+  endpoint = "/api/private/models/save-rl"
 ): Promise<any> {
   const r = await authFetch(endpoint, {
-    method: "POST", headers: { "Content-Type": "application/json" },
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
   const data = await r.json();
@@ -65,15 +114,15 @@ export async function savePrivateRLModel(
   return data;
 }
 
-export async function getPrivateModelInfo(name: string): Promise<any> {
-  const r = await authFetch(`/api/private/models/${name}/info`);
-  if (!r.ok) throw new Error(`Model info error: ${name}`);
+export async function getPrivateModelInfo(fileId: string): Promise<any> {
+  const r = await authFetch(`/api/private/models/${encodeURIComponent(fileId)}/info`);
+  if (!r.ok) throw new Error(`Model info error: ${fileId}`);
   return r.json();
 }
 
-export async function getPrivateModelSingleTree(name: string, idx: number): Promise<any> {
-  const r = await authFetch(`/api/private/models/${name}/tree/${idx}`);
-  if (!r.ok) throw new Error(`Model tree error: ${name} tree ${idx}`);
+export async function getPrivateModelSingleTree(fileId: string, idx: number): Promise<any> {
+  const r = await authFetch(`/api/private/models/${encodeURIComponent(fileId)}/tree/${idx}`);
+  if (!r.ok) throw new Error(`Model tree error: ${fileId} tree ${idx}`);
   return r.json();
 }
 
@@ -82,49 +131,63 @@ export async function listPrivatePlaybacks(): Promise<any[]> {
   return r.ok ? r.json() : [];
 }
 
-export async function savePrivatePlayback(model_name: string, steps: any[], playback_name?: string): Promise<any> {
+export async function savePrivatePlayback(
+  model_name: string,
+  steps: any[],
+  playback_name?: string
+): Promise<any> {
   const r = await authFetch("/api/private/playbacks", {
-    method: "POST", headers: { "Content-Type": "application/json" },
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ model_name, steps, playback_name }),
   });
   if (!r.ok) throw new Error("Failed to save playback");
   return r.json();
 }
 
-export async function getPrivatePlaybackMeta(name: string): Promise<any> {
-  const r = await authFetch(`/api/private/playbacks/${name}/meta`);
-  return r.ok ? r.json() : (() => { throw new Error("Playback meta error"); })();
+export async function getPrivatePlaybackMeta(fileId: string): Promise<any> {
+  const r = await authFetch(`/api/private/playbacks/${encodeURIComponent(fileId)}/meta`);
+  if (!r.ok) throw new Error("Playback meta error");
+  return r.json();
 }
 
-export async function getPrivatePlaybackStep(name: string, stepNo: number): Promise<any> {
-  const r = await authFetch(`/api/private/playbacks/${name}/step/${stepNo}`);
-  return r.ok ? r.json() : (() => { throw new Error("Playback step error"); })();
+export async function getPrivatePlaybackStep(fileId: string, stepNo: number): Promise<any> {
+  const r = await authFetch(`/api/private/playbacks/${encodeURIComponent(fileId)}/step/${stepNo}`);
+  if (!r.ok) throw new Error("Playback step error");
+  return r.json();
 }
 
 export async function downloadDashboardResource(
-  kind: "model" | "gameplay" | "playback",
-  ident: string,
+  file: FileRecord,
   isLocal = false
 ): Promise<void> {
-  const safeIdent = encodeURIComponent(ident);
-  if (kind === "model") {
-    const url = isLocal ? `/api/models/${safeIdent}/download` : `/api/private/models/${safeIdent}/download`;
-    return downloadFromUrl(url, `${ident}.onnx`, !isLocal);
+  const safeId = encodeURIComponent(file.id);
+  const baseName = (file.display_name || file.id).replace(/[^a-zA-Z0-9_.\-]+/g, "_");
+  if (!isLocal) {
+    const ext =
+      file.type === "model"
+        ? file.metadata?.model?.endsWith(".json")
+          ? ".json"
+          : ".onnx"
+        : ".csv";
+    const filename = baseName.endsWith(ext) ? baseName : `${baseName}${ext}`;
+    return downloadFromUrl(`/api/files/${safeId}/download`, filename, true);
   }
-  if (kind === "gameplay") {
-    const url = isLocal ? `/api/gameplays/${safeIdent}/download` : `/api/private/gameplays/${safeIdent}/download`;
-    return downloadFromUrl(url, `${ident}.csv`, !isLocal);
+  if (file.type === "model") {
+    return downloadFromUrl(`/api/models/${safeId}/download`, `${baseName}.onnx`, false);
   }
-  const url = isLocal ? `/api/playbacks/${safeIdent}` : `/api/private/playbacks/${safeIdent}/download`;
-  return downloadFromUrl(url, `${ident}.json`, !isLocal);
+  if (file.type === "gameplay") {
+    return downloadFromUrl(`/api/gameplays/${safeId}/download`, `${baseName}.csv`, false);
+  }
+  return downloadFromUrl(`/api/playbacks/${safeId}`, `${baseName}.csv`, false);
 }
 
-export async function downloadModelDataset(ident: string, isLocal = false): Promise<void> {
+export async function downloadModelDataset(file: FileRecord, isLocal = false): Promise<void> {
   if (isLocal) {
     throw new Error("Dataset download is only available for saved private models");
   }
-  const url = `/api/private/models/${encodeURIComponent(ident)}/dataset`;
-  return downloadFromUrl(url, `${ident}_dataset.csv`, true);
+  const baseName = (file.display_name || file.id).replace(/[^a-zA-Z0-9_.\-]+/g, "_");
+  return downloadFromUrl(`/api/files/${encodeURIComponent(file.id)}/dataset`, `${baseName}_dataset.csv`, true);
 }
 
 const RESOURCE_SEGMENT: Record<"model" | "gameplay" | "playback", string> = {
@@ -135,13 +198,12 @@ const RESOURCE_SEGMENT: Record<"model" | "gameplay" | "playback", string> = {
 
 export async function renameDashboardResource(
   kind: "model" | "gameplay" | "playback",
-  ident: string,
+  fileId: string,
   displayName: string,
   isLocal = false
 ): Promise<{ ok: boolean; display_name: string }> {
-  const seg = RESOURCE_SEGMENT[kind];
-  const prefix = isLocal ? `/api/${seg}` : `/api/private/${seg}`;
-  const url = `${prefix}/${encodeURIComponent(ident)}`;
+  const safeId = encodeURIComponent(fileId);
+  const url = isLocal ? `/api/${RESOURCE_SEGMENT[kind]}/${safeId}` : `/api/files/${safeId}`;
   const reqOpts: RequestInit = {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -155,12 +217,11 @@ export async function renameDashboardResource(
 
 export async function deleteDashboardResource(
   kind: "model" | "gameplay" | "playback",
-  ident: string,
+  fileId: string,
   isLocal = false
 ): Promise<{ ok: boolean; deleted?: string }> {
-  const seg = RESOURCE_SEGMENT[kind];
-  const prefix = isLocal ? `/api/${seg}` : `/api/private/${seg}`;
-  const url = `${prefix}/${encodeURIComponent(ident)}`;
+  const safeId = encodeURIComponent(fileId);
+  const url = isLocal ? `/api/${RESOURCE_SEGMENT[kind]}/${safeId}` : `/api/files/${safeId}`;
   const reqOpts: RequestInit = { method: "DELETE" };
   const r = isLocal ? await fetch(url, reqOpts) : await authFetch(url, reqOpts);
   const data = await r.json().catch(() => ({}));

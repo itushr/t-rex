@@ -7,6 +7,7 @@ import { Setup } from "./pages/Setup";
 import { TryWeb } from "./pages/TryWeb";
 import { NotFound } from "./pages/NotFound";
 import { useDashboardStore } from "./stores/dashboardStore";
+import { useAuthStore } from "./stores/authStore";
 
 const Immitation = lazy(() => import("./pages/Immitation"));
 const Reinforcement = lazy(() => import("./pages/Reinforcement"));
@@ -50,9 +51,18 @@ export function App() {
     return () => window.removeEventListener("popstate", handlePop);
   }, []);
 
-  // Prefetch private dashboard data in the background before visiting /dashboard
+  // On visit: check /api/auth/me; only if 200, prefetch paginated /api/files
   useEffect(() => {
-    void useDashboardStore.getState().fetchDashboard(false);
+    let cancelled = false;
+    (async () => {
+      const ok = await useAuthStore.getState().checkMe();
+      if (!cancelled && ok) {
+        void useDashboardStore.getState().fetchFiles(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (

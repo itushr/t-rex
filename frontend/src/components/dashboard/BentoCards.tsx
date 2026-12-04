@@ -32,7 +32,7 @@ interface MenuItemConfig {
   isDestructive?: boolean;
 }
 
-function getMenuItemsForKind(kind: string): MenuItemConfig[] {
+function getMenuItemsForKind(kind: string, hasDataset = false): MenuItemConfig[] {
   const items: MenuItemConfig[] = [];
 
   // Common: info
@@ -54,13 +54,15 @@ function getMenuItemsForKind(kind: string): MenuItemConfig[] {
         id: "download",
         label: "Download Model",
         icon: <Download className="size-4 shrink-0 text-neutral-400 group-hover:text-white group-focus:text-white transition-colors" />,
-      },
-      {
+      }
+    );
+    if (hasDataset) {
+      items.push({
         id: "dataset",
         label: "Download Dataset",
         icon: <Database className="size-4 shrink-0 text-neutral-400 group-hover:text-white group-focus:text-white transition-colors" />,
-      }
-    );
+      });
+    }
   } else if (kind === "gameplay") {
     items.push(
       {
@@ -114,6 +116,7 @@ function CardShell({
   subtitle = "Game",
   modelType = "Model",
   kind = "model",
+  hasDataset = false,
   timestamp,
   rowSpan,
   badge = "Private",
@@ -125,6 +128,7 @@ function CardShell({
   subtitle?: string;
   modelType?: string;
   kind?: "model" | "gameplay" | "playback" | string;
+  hasDataset?: boolean;
   timestamp: any;
   rowSpan: string;
   badge?: string;
@@ -162,7 +166,7 @@ function CardShell({
     onClick?.();
   };
 
-  const menuItems = getMenuItemsForKind(kind);
+  const menuItems = getMenuItemsForKind(kind, hasDataset);
 
   return (
     <div
@@ -258,16 +262,19 @@ export function ModelCard({
   onClick?: () => void;
   onAction?: (actionId: string) => void;
 }) {
-  const def = getGameDefinition(model.game_id || "");
-  const title = model.display_name || (model.sr_no ? `Model #${model.sr_no}` : model.name);
+  const def = getGameDefinition(model.game || "");
+  const modelTypeRaw = model.metadata?.model_type || "decision_tree";
+  const hasDataset = Boolean(model.metadata?.dataset);
+  const title = model.display_name || model.id;
   return (
     <CardShell
       title={title}
       subtitle={def?.name || "Game"}
       icon={def?.thumbnail}
-      modelType={model.model_type?.replace(/_/g, " ") || "Decision Tree"}
+      modelType={String(modelTypeRaw).replace(/_/g, " ")}
       kind="model"
-      timestamp={model.timestamp || model.created_at || model.modified}
+      hasDataset={hasDataset}
+      timestamp={model.created_at}
       rowSpan="row-span-1 sm:row-span-3"
       badge={isLocal ? "Local" : "Private"}
       onClick={onClick}
@@ -287,8 +294,8 @@ export function GameplayCard({
   onClick?: () => void;
   onAction?: (actionId: string) => void;
 }) {
-  const def = getGameDefinition(gameplay.game_id || "");
-  const title = gameplay.display_name || (gameplay.sr_no ? `Gameplay #${gameplay.sr_no}` : gameplay.name);
+  const def = getGameDefinition(gameplay.game || "");
+  const title = gameplay.display_name || gameplay.id;
   return (
     <CardShell
       title={title}
@@ -296,7 +303,7 @@ export function GameplayCard({
       icon={def?.thumbnail}
       modelType="Gameplay"
       kind="gameplay"
-      timestamp={gameplay.timestamp || gameplay.created_at || gameplay.modified}
+      timestamp={gameplay.created_at}
       rowSpan="row-span-1 sm:row-span-2"
       badge={isLocal ? "Local" : "Private"}
       onClick={onClick}
@@ -316,16 +323,17 @@ export function PlaybackCard({
   onClick?: () => void;
   onAction?: (actionId: string) => void;
 }) {
-  const def = getGameDefinition(playback.game_id || "");
-  const title = playback.display_name || (playback.sr_no ? `Autoplay #${playback.sr_no}` : (playback.filename || playback.name));
+  const def = getGameDefinition(playback.game || "");
+  const playbackModelType = playback.metadata?.info?.model_type || "Autoplay";
+  const title = playback.display_name || playback.id;
   return (
     <CardShell
       title={title}
       subtitle={def?.name || "Game"}
       icon={def?.thumbnail}
-      modelType={playback.model_type?.replace(/_/g, " ") || "Autoplay"}
+      modelType={String(playbackModelType).replace(/_/g, " ")}
       kind="playback"
-      timestamp={playback.timestamp || playback.created_at || playback.modified}
+      timestamp={playback.created_at}
       rowSpan="row-span-1 sm:row-span-2"
       badge={isLocal ? "Local" : "Private"}
       onClick={onClick}

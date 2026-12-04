@@ -1,10 +1,11 @@
 import { useState, useEffect, FormEvent } from "react";
 import { Pencil, X } from "lucide-react";
+import { FileRecord } from "../../services/privateApi";
 
 export interface RenameModalProps {
-  item: any | null;
+  item: FileRecord | null;
   onClose: () => void;
-  onConfirm: (item: any, newName: string) => Promise<void>;
+  onConfirm: (item: FileRecord, newName: string) => Promise<void>;
 }
 
 export function RenameModal({ item, onClose, onConfirm }: RenameModalProps) {
@@ -14,20 +15,7 @@ export function RenameModal({ item, onClose, onConfirm }: RenameModalProps) {
 
   useEffect(() => {
     if (!item) return;
-    const current =
-      item.display_name ||
-      (item.kind === "gameplay"
-        ? item.sr_no
-          ? `Gameplay #${item.sr_no}`
-          : item.name
-        : item.kind === "playback"
-          ? item.sr_no
-            ? `Autoplay #${item.sr_no}`
-            : item.filename || item.name
-          : item.sr_no
-            ? `Model #${item.sr_no}`
-            : item.name);
-    setName(String(current || ""));
+    setName(String(item.display_name || item.id || ""));
     setError(null);
     setSaving(false);
   }, [item]);
@@ -35,7 +23,7 @@ export function RenameModal({ item, onClose, onConfirm }: RenameModalProps) {
   if (!item) return null;
 
   const noun =
-    item.kind === "gameplay" ? "Gameplay" : item.kind === "playback" ? "Autoplay" : "Model";
+    item.type === "gameplay" ? "Gameplay" : item.type === "playback" ? "Autoplay" : "Model";
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();

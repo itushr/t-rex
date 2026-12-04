@@ -1,10 +1,12 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { ModelCard, GameplayCard, PlaybackCard } from "../components/dashboard/BentoCards";
 import { DetailsModal } from "../components/dashboard/DetailsModal";
 import { RenameModal } from "../components/dashboard/RenameModal";
 import { DeleteConfirmModal } from "../components/dashboard/DeleteConfirmModal";
 import { useDashboardStore } from "../stores/dashboardStore";
+import { useAuthStore } from "../stores/authStore";
 import {
+  FileRecord,
   deleteDashboardResource,
   downloadDashboardResource,
   downloadModelDataset,
@@ -18,144 +20,204 @@ import { Header2 } from "../components/Header2";
 export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
   const items = useDashboardStore((s) => (isLocal ? s.localItems : s.privateItems));
   const loaded = useDashboardStore((s) => (isLocal ? s.localLoaded : s.privateLoaded));
+  const loadingMore = useDashboardStore((s) => s.loadingMore);
+  const hasMore = useDashboardStore((s) => s.hasMore);
+  const storeError = useDashboardStore((s) => s.error);
   const fetchDashboard = useDashboardStore((s) => s.fetchDashboard);
+  const fetchMoreFiles = useDashboardStore((s) => s.fetchMoreFiles);
   const updateItemDisplayName = useDashboardStore((s) => s.updateItemDisplayName);
   const removeItem = useDashboardStore((s) => s.removeItem);
 
-  const [detailsItem, setDetailsItem] = useState<any | null>(null);
-  const [renameItem, setRenameItem] = useState<any | null>(null);
-  const [deleteItem, setDeleteItem] = useState<any | null>(null);
+  const authChecked = useAuthStore((s) => s.authChecked);
+  const authenticated = useAuthStore((s) => s.authenticated);
+  const authStatus = useAuthStore((s) => s.authStatus);
+
+  const [detailsItem, setDetailsItem] = useState<FileRecord | null>(null);
+  const [renameItem, setRenameItem] = useState<FileRecord | null>(null);
+  const [deleteItem, setDeleteItem] = useState<FileRecord | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    fetchDashboard(isLocal);
-  }, [isLocal, fetchDashboard]);
-
-  const handleConfirmRename = useCallback(async (item: any, newName: string) => {
-    const sr = String(item.sr_no || item.name);
-    const res = await renameDashboardResource(item.kind, sr, newName, isLocal);
-    updateItemDisplayName(item.kind, sr, res.display_name || newName, isLocal);
-  }, [isLocal, updateItemDisplayName]);
-
-  const handleConfirmDelete = useCallback(async (item: any) => {
-    const sr = String(item.sr_no || item.name);
-    await deleteDashboardResource(item.kind, sr, isLocal);
-    removeItem(item.kind, sr, isLocal);
-  }, [isLocal, removeItem]);
-
-  const handleCardAction = useCallback(async (item: any, actionId: string) => {
-    const sr = String(item.sr_no || item.name);
-    const gid = normalizeGameId(item.game_id);
-    setActionError(null);
-
-    if (actionId === "details") {
-      setDetailsItem(item);
-      return;
+    if (isLocal || authChecked) {
+      void fetchDashboard(isLocal);
     }
+  }, [isLocal, authChecked, authenticated, fetchDashboard]);
 
-    if (actionId === "autoplay") {
-      navigateTo(`/try-web/autoplay/${gid}/${isLocal ? "local" : "private"}/${sr}`);
-      return;
-    }
+  useEffect(() => {
+    if (isLocal || !hasMore) return;
+    const el = sentinelRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
 
-    if (actionId === "train-model") {
-      navigateTo(`/try-web/train/${gid}?gameplay=${sr}`);
-      return;
-    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void fetchMoreFiles();
+        }
+      },
+      { rootMargin: "200px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isLocal, hasMore, fetchMoreFiles, items.length]);
 
-    if (actionId === "visualize") {
-      const vizMode = item.kind === "model" ? "model" : "playback";
-      navigateTo(isLocal ? `/visualizer/${vizMode}/local/${sr}` : `/visualize/${vizMode}/private/${sr}`);
-      return;
-    }
+  const handleConfirmRename = useCallback(
+    async (item: FileRecord, newName: string) => {
+      const res = await renameDashboardResource(item.type, item.id, newName, isLocal);
+      updateItemDisplayName(item.id, res.display_name || newName, isLocal);
+    },
+    [isLocal, updateItemDisplayName]
+  );
 
-    if (actionId === "download") {
-      try {
-        await downloadDashboardResource(item.kind, sr, isLocal);
-      } catch (err: any) {
-        setActionError(err?.message || "Download failed");
+  const handleConfirmDelete = useCallback(
+    async (item: FileRecord) => {
+      await deleteDashboardResource(item.type, item.id, isLocal);
+      removeItem(item.id, isLocal);
+    },
+    [isLocal, removeItem]
+  );
+
+  const handleCardAction = useCallback(
+    async (item: FileRecord, actionId: string) => {
+      const gid = normalizeGameId(item.game);
+      setActionError(null);
+
+      if (actionId === "details") {
+        setDetailsItem(item);
+        return;
       }
-      return;
-    }
 
-    if (actionId === "dataset") {
-      try {
-        await downloadModelDataset(sr, isLocal);
-      } catch (err: any) {
-        setActionError(err?.message || "Dataset download failed");
+      if (actionId === "autoplay") {
+        navigateTo(`/try-web/autoplay/${gid}/${isLocal ? "local" : "private"}/${item.id}`);
+        return;
       }
-      return;
-    }
 
-    if (actionId === "rename") {
-      setRenameItem(item);
-      return;
-    }
+      if (actionId === "train-model") {
+        navigateTo(`/try-web/train/${gid}?gameplay=${item.id}`);
+        return;
+      }
 
-    if (actionId === "delete") {
-      setDeleteItem(item);
-      return;
-    }
-  }, [isLocal]);
+      if (actionId === "visualize") {
+        const vizMode = item.type === "model" ? "model" : "playback";
+        navigateTo(
+          isLocal ? `/visualizer/${vizMode}/local/${item.id}` : `/visualize/${vizMode}/private/${item.id}`
+        );
+        return;
+      }
+
+      if (actionId === "download") {
+        try {
+          await downloadDashboardResource(item, isLocal);
+        } catch (err: any) {
+          setActionError(err?.message || "Download failed");
+        }
+        return;
+      }
+
+      if (actionId === "dataset") {
+        try {
+          await downloadModelDataset(item, isLocal);
+        } catch (err: any) {
+          setActionError(err?.message || "Dataset download failed");
+        }
+        return;
+      }
+
+      if (actionId === "rename") {
+        setRenameItem(item);
+        return;
+      }
+
+      if (actionId === "delete") {
+        setDeleteItem(item);
+        return;
+      }
+    },
+    [isLocal]
+  );
+
+  const bannerError =
+    actionError ||
+    storeError ||
+    (!isLocal && authStatus === 500 ? "Unable to verify session right now (server error)." : null);
 
   return (
     <div className="min-h-screen bg-background text-foreground px-5 py-10">
       {isLocal ? <Header2 /> : <Header />}
       <div className="mt-20 max-w-275 mx-auto">
-        {actionError && (
+        {bannerError && (
           <div className="mb-4 px-4 py-2.5 rounded-xl bg-destructive/15 border border-destructive/30 text-xs text-red-300 flex items-center justify-between">
-            <span>{actionError}</span>
-            <button type="button" onClick={() => setActionError(null)} className="text-red-200 hover:text-white cursor-pointer ml-4">
+            <span>{bannerError}</span>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="text-red-200 hover:text-white cursor-pointer ml-4"
+            >
               Dismiss
             </button>
           </div>
         )}
-        {loaded && items.length === 0 ? (
+        {(isLocal || authChecked) && loaded && items.length === 0 ? (
           <div className="text-center py-24 text-muted-foreground">
             <p className="text-lg">You have no data</p>
-            <p className="text-xs mt-2 text-muted-foreground/60">Play a game or train a model to get started</p>
+            <p className="text-xs mt-2 text-muted-foreground/60">
+              Play a game or train a model to get started
+            </p>
           </div>
         ) : (
-          <main className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 auto-rows-25 grid-flow-row-dense gap-2">
-            {items.map((it) => {
-              const sr = it.sr_no || it.name;
-              const gid = normalizeGameId(it.game_id);
-              if (it.kind === "model") {
-                const u = isLocal ? `/visualizer/model/local/${sr}` : `/try-web/autoplay/${gid}/private/${sr}`;
+          <>
+            <main className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 auto-rows-25 grid-flow-row-dense gap-2">
+              {items.map((it) => {
+                const gid = normalizeGameId(it.game);
+                if (it.type === "model") {
+                  const u = isLocal
+                    ? `/visualizer/model/local/${it.id}`
+                    : `/try-web/autoplay/${gid}/private/${it.id}`;
+                  return (
+                    <ModelCard
+                      key={it.id}
+                      model={it}
+                      isLocal={isLocal}
+                      onClick={() => navigateTo(u)}
+                      onAction={(act) => handleCardAction(it, act)}
+                    />
+                  );
+                }
+                if (it.type === "gameplay") {
+                  const u = `/try-web/train/${gid}?gameplay=${it.id}`;
+                  return (
+                    <GameplayCard
+                      key={it.id}
+                      gameplay={it}
+                      isLocal={isLocal}
+                      onClick={() => navigateTo(u)}
+                      onAction={(act) => handleCardAction(it, act)}
+                    />
+                  );
+                }
+                const u = isLocal
+                  ? `/visualizer/playback/local/${it.id}`
+                  : `/visualize/playback/private/${it.id}`;
                 return (
-                  <ModelCard
+                  <PlaybackCard
                     key={it.id}
-                    model={it}
+                    playback={it}
                     isLocal={isLocal}
                     onClick={() => navigateTo(u)}
                     onAction={(act) => handleCardAction(it, act)}
                   />
                 );
-              }
-              if (it.kind === "gameplay") {
-                const u = `/try-web/train/${gid}?gameplay=${sr}`;
-                return (
-                  <GameplayCard
-                    key={it.id}
-                    gameplay={it}
-                    isLocal={isLocal}
-                    onClick={() => navigateTo(u)}
-                    onAction={(act) => handleCardAction(it, act)}
-                  />
-                );
-              }
-              const u = isLocal ? `/visualizer/playback/local/${sr}` : `/visualize/playback/private/${sr}`;
-              return (
-                <PlaybackCard
-                  key={it.id}
-                  playback={it}
-                  isLocal={isLocal}
-                  onClick={() => navigateTo(u)}
-                  onAction={(act) => handleCardAction(it, act)}
-                />
-              );
-            })}
-          </main>
+              })}
+            </main>
+
+            {!isLocal && hasMore && (
+              <div ref={sentinelRef} className="py-8 flex justify-center">
+                {loadingMore && (
+                  <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
 

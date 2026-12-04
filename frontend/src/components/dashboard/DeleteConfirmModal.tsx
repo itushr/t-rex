@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
 import { Trash2, X } from "lucide-react";
+import { FileRecord } from "../../services/privateApi";
 
 export interface DeleteConfirmModalProps {
-  item: any | null;
+  item: FileRecord | null;
   onClose: () => void;
-  onConfirm: (item: any) => Promise<void>;
+  onConfirm: (item: FileRecord) => Promise<void>;
 }
 
 export function DeleteConfirmModal({ item, onClose, onConfirm }: DeleteConfirmModalProps) {
@@ -21,10 +22,8 @@ export function DeleteConfirmModal({ item, onClose, onConfirm }: DeleteConfirmMo
   if (!item) return null;
 
   const noun =
-    item.kind === "gameplay" ? "Gameplay" : item.kind === "playback" ? "Autoplay" : "Model";
-  const title =
-    item.display_name ||
-    (item.sr_no ? `${noun} #${item.sr_no}` : item.filename || item.name);
+    item.type === "gameplay" ? "Gameplay" : item.type === "playback" ? "Autoplay" : "Model";
+  const title = item.display_name || item.id;
 
   const handleConfirm = async () => {
     setDeleting(true);
