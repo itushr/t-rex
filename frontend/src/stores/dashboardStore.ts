@@ -87,8 +87,8 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
       return localInFlight;
     }
 
-    const token = useAuthStore.getState().token;
-    if (!token) {
+    const { authenticated } = useAuthStore.getState();
+    if (!authenticated) {
       set({ privateItems: [], privateLoaded: true });
       return;
     }
@@ -97,7 +97,7 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
     privateInFlight = (async () => {
       try {
         const d = await fetchPrivateDashboard();
-        if (d.token && d.user_id) useAuthStore.getState().setSession(d.token, d.user_id);
+        if (d.user_id) useAuthStore.getState().setSession(d.user_id, "guest");
         const items = arrangeBento(
           d.models.map((x: any) => ({ ...x, kind: "model", id: `m_${x.name}` })),
           d.gameplays.map((x: any) => ({ ...x, kind: "gameplay", id: `g_${x.name}` })),
