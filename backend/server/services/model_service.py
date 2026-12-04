@@ -3,7 +3,7 @@ from ml.models.tree_extractor import extract_tree_data
 from ml.registry import get_model_adapter
 from ml.serialization import load_trained_model
 from server.config import MODELS_DIR
-from server.database.crud import list_models as crud_list_models, get_model as crud_get_model
+from server.database.crud import list_files_paginated, get_file, serialize_file_record
 from server.database.session import SessionSqlite
 from server.services.local_store import get_local_bundle, get_local_graph
 
@@ -14,9 +14,9 @@ def _resolve_bundle(model_name: str) -> Dict[str, Any]:
         if b: return b
     db = SessionSqlite()
     try:
-        rec = crud_get_model(db, "local", model_name)
-        if rec and rec.r2_bundle_key:
-            p = MODELS_DIR / rec.filename
+        rec = get_file(db, "local", model_name, file_type="model")
+        if rec and (rec.file_meta or {}).get("pickle"):
+            p = MODELS_DIR / f"{rec.id}.pkl"
             if p.exists(): return load_trained_model(p)
     finally:
         db.close()
@@ -28,14 +28,9 @@ def _resolve_bundle(model_name: str) -> Dict[str, Any]:
 def list_models() -> List[Dict[str, Any]]:
     db = SessionSqlite()
     try:
-        recs = crud_list_models(db, "local")
+        recs, _, _ = list_files_paginated(db, "local", limit=100, file_type="model")
         if recs:
-            return [{
-                "sr_no": r.sr_no, "name": r.name, "display_name": r.display_name,
-                "filename": r.filename, "game_id": r.game_id, "model_type": r.model_type,
-                "features_count": len(r.features or []), "actions": r.actions,
-                "accuracy": r.accuracy, "size_bytes": 0, "modified": r.created_at, "timestamp": r.created_at,
-            } for r in recs]
+            return [serialize_file_record(r) for r in recs]
     finally:
         db.close()
     results = []

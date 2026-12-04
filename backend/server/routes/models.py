@@ -4,7 +4,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from server.config import MODELS_DIR, ONNX_DIR
-from server.database.crud import delete_model, get_model as crud_get_model, rename_model
+from server.database.crud import delete_file, get_file, rename_file
 from server.database.session import SessionSqlite, get_local_db
 from server.services.model_service import (
     list_models,
@@ -28,24 +28,23 @@ class RenameLocalModelRequest(BaseModel):
 
 @router.patch("/{model_name}")
 def rename_local_model(model_name: str, req: RenameLocalModelRequest, db: Session = Depends(get_local_db)):
-    clean = req.display_name.strip()
-    if not clean:
-        raise HTTPException(status_code=400, detail="Display name cannot be empty")
-    rec = rename_model(db, "local", model_name, clean)
+    try:
+        rec = rename_file(db, "local", model_name, req.display_name)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     if not rec:
         raise HTTPException(status_code=404, detail="Model not found")
-    return {"ok": True, "display_name": rec.display_name}
+    return {"ok": True, "id": rec.id, "display_name": rec.display_name}
 
 
 @router.delete("/{model_name}")
 def delete_local_model(model_name: str, db: Session = Depends(get_local_db)):
-    info = delete_model(db, "local", model_name)
+    info = delete_file(db, "local", model_name)
     if not info:
         raise HTTPException(status_code=404, detail="Model not found")
-    stem = Path(info["name"]).stem
-    for path in (MODELS_DIR / f"{stem}.pkl", ONNX_DIR / f"{stem}.onnx", ONNX_DIR / f"{stem}.json"):
+    for path in (MODELS_DIR / f"{info['id']}.pkl", ONNX_DIR / f"{info['id']}.onnx", ONNX_DIR / f"{info['id']}.json"):
         path.unlink(missing_ok=True)
-    return {"ok": True, "deleted": info["name"]}
+    return {"ok": True, "deleted": info["id"]}
 
 
 @router.get("/{model_name}/download")
@@ -53,9 +52,9 @@ def download_local_model(model_name: str):
     stem = Path(model_name).stem
     db = SessionSqlite()
     try:
-        rec = crud_get_model(db, "local", model_name)
+        rec = get_file(db, "local", model_name, file_type="model")
         if rec:
-            stem = Path(rec.name).stem
+            stem = rec.id
     finally:
         db.close()
     onnx_path = ONNX_DIR / f"{stem}.onnx"

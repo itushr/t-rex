@@ -1,23 +1,29 @@
 import io
-import time
-import uuid
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Response
 import pandas as pd
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from server.database.crud import create_gameplay, delete_gameplay, get_gameplay, list_gameplays, rename_gameplay
+from server.database.crud import (
+    create_file,
+    delete_file,
+    generate_file_id,
+    get_file,
+    list_files_paginated,
+    rename_file,
+    serialize_file_record,
+)
 from server.database.session import get_db
+from server.database.validators import normalize_game_name
 from server.services.auth import get_current_user_id
 from server.services.storage import get_storage, make_r2_key
-from server.services.user_storage import sanitize_name
 
 router = APIRouter(prefix="/api/private/gameplays", tags=["private-gameplays"])
 
 
 class SaveGameplayRequest(BaseModel):
     name: Optional[str] = None
-    game_id: Optional[str] = "dino"
+    game_id: Optional[str] = None
     samples: List[Dict[str, Any]]
 
 
@@ -25,18 +31,24 @@ class RenameGameplayRequest(BaseModel):
     display_name: str
 
 
+def _infer_game(samples: List[Dict[str, Any]], explicit: Optional[str]) -> str:
+    if explicit:
+        return normalize_game_name(explicit)
+    first = samples[0] if samples else {}
+    if "bird_y" in first:
+        return "flappy-bird"
+    if "pacman_tile_x" in first or "pacman_x" in first:
+        return "pacman"
+    return "t-rex"
+
+
 @router.get("")
-def list_user_gameplays(user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)):
-    records = list_gameplays(db, user_id)
-    return [
-        {
-            "name": r.name, "filename": r.filename, "size_bytes": r.size_bytes,
-            "samples_count": r.samples_count, "modified": r.created_at,
-            "timestamp": r.created_at, "created_at": r.created_at,
-            "sr_no": r.sr_no, "display_name": r.display_name,
-        }
-        for r in records
-    ]
+def list_user_gameplays(
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    rows, _, _ = list_files_paginated(db, user_id, limit=100, file_type="gameplay")
+    return [serialize_file_record(r) for r in rows]
 
 
 @router.post("")
@@ -47,101 +59,121 @@ def save_user_gameplay(
 ):
     if not req.samples:
         raise HTTPException(status_code=400, detail="Cannot save empty gameplay")
-    gid = req.game_id or ("flappy-bird" if "bird_y" in req.samples[0] else ("pacman" if ("pacman_tile_x" in req.samples[0] or "pacman_x" in req.samples[0]) else "dino"))
-    raw_name = req.name or f"gameplay_{time.strftime('%Y%m%d_%H%M%S')}"
-    clean_name = sanitize_name(raw_name)
-    fname = f"{clean_name}.csv"
-    r2_key = make_r2_key(user_id, gid, "gameplays", fname)
+
+    gid = _infer_game(req.samples, req.game_id)
+    file_id = generate_file_id()
+    r2_key = make_r2_key(user_id, gid, "gameplays", f"{file_id}.csv")
 
     df = pd.DataFrame(req.samples)
     buf = io.BytesIO()
     df.to_csv(buf, index=False)
     csv_bytes = buf.getvalue()
 
-    storage = get_storage()
-    storage.put_bytes(r2_key, csv_bytes, "text/csv")
+    get_storage().put_bytes(r2_key, csv_bytes, "text/csv")
 
-    now = time.time()
-    rec = create_gameplay(
+    features = [str(c) for c in df.columns if c != "action"]
+    actions = (
+        sorted(df["action"].dropna().astype(str).str.strip().str.lower().unique().tolist())
+        if "action" in df.columns
+        else []
+    )
+
+    rec = create_file(
         db,
-        id=f"gp_{uuid.uuid4().hex[:12]}",
         user_id=user_id,
-        game_id=gid,
-        name=clean_name,
-        filename=fname,
-        r2_key=r2_key,
-        size_bytes=len(csv_bytes),
-        samples_count=len(req.samples),
-        created_at=now,
+        file_id=file_id,
+        file_type="gameplay",
+        game=gid,
+        display_name=req.name,
+        metadata={
+            "gameplay": r2_key,
+            "info": {
+                "features": features,
+                "actions": actions,
+                "samples_count": len(df),
+            },
+        },
     )
     return {
-        "ok": True, "name": clean_name, "samples_count": len(req.samples),
-        "sr_no": rec.sr_no, "display_name": rec.display_name,
+        "ok": True,
+        "id": rec.id,
+        "name": rec.id,
+        "display_name": rec.display_name,
+        "game": rec.game,
+        "samples_count": len(df),
+        "metadata": rec.file_meta,
     }
 
 
-@router.patch("/{name}")
+@router.patch("/{file_id}")
 def rename_user_gameplay(
-    name: str,
+    file_id: str,
     req: RenameGameplayRequest,
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    clean = req.display_name.strip()
-    if not clean:
-        raise HTTPException(status_code=400, detail="Display name cannot be empty")
-    rec = rename_gameplay(db, user_id, sanitize_name(name), clean)
+    try:
+        rec = rename_file(db, user_id, file_id, req.display_name)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     if not rec:
         raise HTTPException(status_code=404, detail="Gameplay not found")
-    return {"ok": True, "display_name": rec.display_name}
+    return {"ok": True, "id": rec.id, "display_name": rec.display_name}
 
 
-@router.delete("/{name}")
+@router.delete("/{file_id}")
 def delete_user_gameplay(
-    name: str,
+    file_id: str,
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    info = delete_gameplay(db, user_id, sanitize_name(name))
+    info = delete_file(db, user_id, file_id)
     if not info:
         raise HTTPException(status_code=404, detail="Gameplay not found")
     storage = get_storage()
     for key in info["keys"]:
         storage.delete(key)
-    return {"ok": True, "deleted": info["name"]}
+    return {"ok": True, "id": info["id"], "deleted": info["id"]}
 
 
-@router.get("/{name}/download")
+@router.get("/{file_id}/download")
 def download_user_gameplay(
-    name: str,
+    file_id: str,
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    rec = get_gameplay(db, user_id, sanitize_name(name))
-    if not rec or not rec.r2_key:
+    rec = get_file(db, user_id, file_id, file_type="gameplay")
+    if not rec:
         raise HTTPException(status_code=404, detail="Gameplay not found")
-    csv_bytes = get_storage().get_bytes(rec.r2_key)
+    key = (rec.file_meta or {}).get("gameplay")
+    if not key:
+        raise HTTPException(status_code=404, detail="Gameplay CSV key not found")
+    csv_bytes = get_storage().get_bytes(key)
     return Response(
         content=csv_bytes,
         media_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="{rec.filename}"'},
+        headers={"Content-Disposition": f'attachment; filename="{rec.id}.csv"'},
     )
 
 
-@router.get("/{name}")
+@router.get("/{file_id}")
 def get_user_gameplay(
-    name: str,
+    file_id: str,
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    clean_name = sanitize_name(name)
-    rec = get_gameplay(db, user_id, clean_name)
+    rec = get_file(db, user_id, file_id, file_type="gameplay")
     if not rec:
         raise HTTPException(status_code=404, detail="Gameplay not found")
-    storage = get_storage()
-    csv_bytes = storage.get_bytes(rec.r2_key)
+    key = (rec.file_meta or {}).get("gameplay")
+    if not key:
+        raise HTTPException(status_code=404, detail="Gameplay CSV key not found")
+    csv_bytes = get_storage().get_bytes(key)
     df = pd.read_csv(io.BytesIO(csv_bytes))
     return {
-        "name": rec.name, "samples": df.to_dict(orient="records"),
-        "sr_no": rec.sr_no, "display_name": rec.display_name,
+        "id": rec.id,
+        "name": rec.id,
+        "display_name": rec.display_name,
+        "game": rec.game,
+        "samples": df.to_dict(orient="records"),
     }
