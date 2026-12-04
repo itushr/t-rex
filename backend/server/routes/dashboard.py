@@ -1,20 +1,35 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
-from server.database.dashboard_queries import execute_dashboard_query
+from server.database.crud import list_files_paginated, serialize_file_record, touch_user_active
 from server.database.session import get_db, get_local_db
-from server.services.auth import create_guest_token, get_current_user_id
+from server.services.auth import create_guest_token, get_current_user_id, set_session_cookie
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
 
 
 @router.get("/private/dashboard")
-def get_private_dashboard(user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)):
-    res = execute_dashboard_query(db, user_id, update_active=True)
-    res["token"] = create_guest_token(user_id)
-    res["user_id"] = user_id
-    return res
+def get_private_dashboard(
+    request: Request,
+    response: Response,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    touch_user_active(db, user_id)
+    set_session_cookie(response, request, create_guest_token(user_id))
+    rows, next_cursor, has_more = list_files_paginated(db, user_id=user_id, limit=100)
+    return {
+        "files": [serialize_file_record(r) for r in rows],
+        "next_cursor": next_cursor,
+        "has_more": has_more,
+        "user_id": user_id,
+    }
 
 
 @router.get("/dashboard")
 def get_local_dashboard(db: Session = Depends(get_local_db)):
-    return execute_dashboard_query(db, "local", update_active=False)
+    rows, next_cursor, has_more = list_files_paginated(db, user_id="local", limit=100)
+    return {
+        "files": [serialize_file_record(r) for r in rows],
+        "next_cursor": next_cursor,
+        "has_more": has_more,
+    }

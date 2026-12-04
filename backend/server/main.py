@@ -13,6 +13,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 from server.database.init_db import init_database
 from server.routes.auth import router as auth_router
+from server.routes.files import router as files_router
 from server.routes.models import router as models_router
 from server.routes.onnx_models import router as onnx_router
 from server.routes.playbacks import router as playbacks_router
@@ -55,7 +56,7 @@ app.add_middleware(
 )
 
 for r in [
-    auth_router, models_router, onnx_router, playbacks_router,
+    auth_router, files_router, models_router, onnx_router, playbacks_router,
     p_gameplays_router, p_models_router, p_onnx_router, p_playbacks_router,
     train_router, games_router, dashboard_router,
 ]:
