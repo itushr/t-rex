@@ -48,11 +48,11 @@ export function parseRoute(path = window.location.pathname): RouteInfo {
     };
   }
 
-  const playMatch = path.match(/^\/play(?:\/([a-zA-Z0-9_-]+))?\/?$/);
+  const playMatch = path.match(/^\/play\/([a-zA-Z0-9_-]+)\/?$/);
   if (playMatch) {
     return {
       type: "play",
-      gameId: playMatch[1] ? normalizeGameId(playMatch[1]) : DEFAULT_GAME_ID,
+      gameId: normalizeGameId(playMatch[1]),
     };
   }
 
@@ -77,5 +77,5 @@ export function parseRoute(path = window.location.pathname): RouteInfo {
   const tryGame = path.match(/^\/try-web\/([a-zA-Z0-9_-]+)\/?$/);
   if (tryGame) return { type: "immitation", gameId: normalizeGameId(tryGame[1]) };
 
-  return { type: "landing" };
+  return { type: "not-found" };
 }

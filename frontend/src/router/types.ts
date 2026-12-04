@@ -1,5 +1,5 @@
 export interface RouteInfo {
-  type: "landing" | "dashboard" | "setup" | "try-web" | "immitation" | "reinforcement" | "train" | "autoplay" | "visualizer" | "play";
+  type: "landing" | "dashboard" | "setup" | "try-web" | "immitation" | "reinforcement" | "train" | "autoplay" | "visualizer" | "play" | "not-found";
   isLocal?: boolean;
   gameId?: string;
   mode?: "imitation" | "reinforcement";

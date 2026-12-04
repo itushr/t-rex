@@ -1,13 +1,13 @@
 import { Suspense } from "react";
-import { DEFAULT_GAME_ID, getGameDefinition } from "../constants/games";
+import { getGameDefinition } from "../constants/games";
 import { GameNotFound } from "../components/GameNotFound";
 
 export interface PlayProps {
   gameId?: string;
 }
 
-export function Play({ gameId = DEFAULT_GAME_ID }: PlayProps) {
-  const def = getGameDefinition(gameId);
+export function Play({ gameId }: PlayProps) {
+  const def = gameId ? getGameDefinition(gameId) : undefined;
 
   if (!def) return <GameNotFound />;
   const GameComponent = def.gameComponent;

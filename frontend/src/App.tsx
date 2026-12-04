@@ -5,6 +5,7 @@ import { Home } from "./pages/Home";
 import { Dashboard } from "./pages/Dashboard";
 import { Setup } from "./pages/Setup";
 import { TryWeb } from "./pages/TryWeb";
+import { NotFound } from "./pages/NotFound";
 import { useDashboardStore } from "./stores/dashboardStore";
 
 const Immitation = lazy(() => import("./pages/Immitation"));
@@ -36,6 +37,7 @@ function RouteView({ route }: { route: RouteInfo }) {
   if (route.type === "visualizer" && route.vizMode && route.name) {
     return <Visualizer mode={route.vizMode} name={route.name} isPrivate={Boolean(route.isLocal === false)} />;
   }
+  if (route.type === "not-found") return <NotFound />;
   return <Home />;
 }
 
