@@ -11,9 +11,11 @@ export interface FeatureOption {
 }
 
 export interface TrainResult {
+  id?: string;
   accuracy: number;
   samples: number;
   features: string[];
   actions: string[];
   model_name: string;
+  display_name?: string;
 }

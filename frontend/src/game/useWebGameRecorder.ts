@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { GameRecorder } from "./gameRecorder";
-import { savePrivateGameplay } from "../services/privateApi";
 import { getGameAdapter } from "../games";
 import { DEFAULT_GAME_ID, normalizeGameId } from "../constants/games";
 import type { GameStatus } from "../games/types";
@@ -62,7 +61,6 @@ export function useWebGameRecorder(gameStatus: GameStatus, gameId: string = DEFA
     recRef.current.stop();
     setIsRecording(false);
     sessionStorage.setItem(`${normId}_local_samples`, JSON.stringify(samples));
-    if (samples.length >= 10) savePrivateGameplay(samples, undefined, normId).catch(() => {});
     const targetUrl = `/train/${normId}`;
     window.history.pushState(null, "", targetUrl);
     window.dispatchEvent(new PopStateEvent("popstate"));

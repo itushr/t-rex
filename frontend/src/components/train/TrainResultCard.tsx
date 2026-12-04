@@ -10,7 +10,9 @@ interface Props {
 
 export function TrainResultCard({ result, gameId = DEFAULT_GAME_ID, onNavigate }: Props) {
   const normGame = normalizeGameId(gameId);
-  const autoUrl = `/try-web/autoplay/${normGame}/private/${result.model_name}`;
+  const modelIdent = result.id || result.model_name;
+  const label = result.display_name || result.model_name;
+  const autoUrl = `/try-web/autoplay/${normGame}/private/${modelIdent}`;
 
   return (
     <div className="w-full border-2 border-border rounded-xl text-card-foreground p-1 block">
@@ -20,7 +22,7 @@ export function TrainResultCard({ result, gameId = DEFAULT_GAME_ID, onNavigate }
             <CheckCircle2 className="size-4 text-primary" />
             <span className="font-medium text-sm text-foreground">Model Compiled</span>
           </div>
-          <span className="text-xs font-mono text-muted-foreground">{result.model_name}.onnx</span>
+          <span className="text-xs font-mono text-muted-foreground">{label}.onnx</span>
         </div>
 
         <div className="grid grid-cols-4 gap-2 text-center">
@@ -45,7 +47,7 @@ export function TrainResultCard({ result, gameId = DEFAULT_GAME_ID, onNavigate }
         <div className="flex gap-2.5 pt-1">
           <button
             type="button"
-            onClick={() => onNavigate(`/visualize/model/private/${result.model_name}`)}
+            onClick={() => onNavigate(`/visualize/model/private/${modelIdent}`)}
             className="flex-1 py-2 px-4 rounded-lg border border-border bg-secondary text-secondary-foreground font-medium text-xs flex items-center justify-center gap-1.5 hover:bg-muted transition-colors cursor-pointer"
           >
             <Eye className="size-3.5" />
