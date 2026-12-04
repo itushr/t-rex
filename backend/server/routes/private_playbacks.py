@@ -1,14 +1,21 @@
+import io
 import json
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Response
+import pandas as pd
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from server.database.crud import delete_playback, get_playback, list_playbacks, rename_playback
+from server.database.crud import (
+    delete_file,
+    get_file,
+    list_files_paginated,
+    rename_file,
+    serialize_file_record,
+)
 from server.database.session import get_db
 from server.services.auth import get_current_user_id
 from server.services.private_playback import save_user_playback
 from server.services.storage import get_storage
-from server.services.user_storage import sanitize_name
 
 router = APIRouter(prefix="/api/private/playbacks", tags=["private-playbacks"])
 
@@ -23,26 +30,36 @@ class RenamePlaybackRequest(BaseModel):
     display_name: str
 
 
-def _load_p(db: Session, user_id: str, name: str) -> Dict[str, Any]:
-    cname = sanitize_name(name.replace(".json", ""))
-    rec = get_playback(db, user_id, cname)
-    if not rec or not rec.r2_key:
+def _load_playback_csv(db: Session, user_id: str, file_id: str) -> tuple[Any, pd.DataFrame]:
+    rec = get_file(db, user_id, file_id, file_type="playback")
+    if not rec:
         raise HTTPException(status_code=404, detail="Playback not found")
-    data = get_storage().get_bytes(rec.r2_key)
-    return json.loads(data.decode("utf-8"))
+    key = (rec.file_meta or {}).get("playback")
+    if not key:
+        raise HTTPException(status_code=404, detail="Playback CSV key missing")
+    csv_bytes = get_storage().get_bytes(key)
+    df = pd.read_csv(io.BytesIO(csv_bytes)) if csv_bytes.strip() else pd.DataFrame()
+    return rec, df
+
+
+def _safe_json(val: Any, fallback: Any):
+    if val is None or (isinstance(val, float) and pd.isna(val)):
+        return fallback
+    if isinstance(val, (dict, list)):
+        return val
+    try:
+        return json.loads(str(val))
+    except Exception:
+        return fallback
 
 
 @router.get("")
-def list_user_playbacks(user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)):
-    records = list_playbacks(db, user_id)
-    return [
-        {
-            "name": r.name, "filename": r.filename, "model_name": r.model_name,
-            "model_type": r.model_type, "total_steps": r.total_steps, "duration": r.duration,
-            "modified": r.created_at, "timestamp": r.created_at, "created_at": r.created_at,
-        }
-        for r in records
-    ]
+def list_user_playbacks(
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    rows, _, _ = list_files_paginated(db, user_id, limit=100, file_type="playback")
+    return [serialize_file_record(r) for r in rows]
 
 
 @router.post("")
@@ -54,84 +71,121 @@ def record_user_playback(
     return save_user_playback(db, user_id, req.model_name, req.steps, req.playback_name)
 
 
-@router.patch("/{name}")
+@router.patch("/{file_id}")
 def rename_user_playback(
-    name: str,
+    file_id: str,
     req: RenamePlaybackRequest,
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    clean = req.display_name.strip()
-    if not clean:
-        raise HTTPException(status_code=400, detail="Display name cannot be empty")
-    cname = sanitize_name(name.replace(".json", ""))
-    rec = rename_playback(db, user_id, cname, clean)
+    try:
+        rec = rename_file(db, user_id, file_id, req.display_name)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     if not rec:
         raise HTTPException(status_code=404, detail="Playback not found")
-    return {"ok": True, "display_name": rec.display_name}
+    return {"ok": True, "id": rec.id, "display_name": rec.display_name}
 
 
-@router.delete("/{name}")
+@router.delete("/{file_id}")
 def delete_user_playback(
-    name: str,
+    file_id: str,
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):
-    cname = sanitize_name(name.replace(".json", ""))
-    info = delete_playback(db, user_id, cname)
+    info = delete_file(db, user_id, file_id)
     if not info:
         raise HTTPException(status_code=404, detail="Playback not found")
     storage = get_storage()
     for key in info["keys"]:
         storage.delete(key)
-    return {"ok": True, "deleted": info["name"]}
+    return {"ok": True, "id": info["id"], "deleted": info["id"]}
 
 
-@router.get("/{name}/download")
+@router.get("/{file_id}/download")
 def download_user_playback(
-    name: str, user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)
+    file_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
 ):
-    cname = sanitize_name(name.replace(".json", ""))
-    rec = get_playback(db, user_id, cname)
-    if not rec or not rec.r2_key:
+    rec = get_file(db, user_id, file_id, file_type="playback")
+    if not rec:
         raise HTTPException(status_code=404, detail="Playback not found")
-    pb_bytes = get_storage().get_bytes(rec.r2_key)
+    key = (rec.file_meta or {}).get("playback")
+    if not key:
+        raise HTTPException(status_code=404, detail="Playback CSV key missing")
+    csv_bytes = get_storage().get_bytes(key)
     return Response(
-        content=pb_bytes,
-        media_type="application/json",
-        headers={"Content-Disposition": f'attachment; filename="{rec.filename}"'},
+        content=csv_bytes,
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{rec.id}.csv"'},
     )
 
 
-@router.get("/{name}/meta")
-def get_user_playback_meta(name: str, user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)):
-    data = _load_p(db, user_id, name)
-    cname = sanitize_name(name.replace(".json", ""))
-    steps = [
-        {"step": r["step"], "obstacle1": f"{r['obs1']['type']} ({r['obs1']['x']}px)",
-         "speed": r["speed"], "action": r["action"]}
-        for r in data.get("records", [])
-    ]
+@router.get("/{file_id}/meta")
+def get_user_playback_meta(
+    file_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    rec, df = _load_playback_csv(db, user_id, file_id)
+    meta = rec.file_meta or {}
+    info = meta.get("info", {})
+    mtype = info.get("model_type", "decision_tree")
+    n_est = info.get("n_estimators", 1)
+
+    steps = []
+    for _, r in df.iterrows():
+        obs1 = _safe_json(r.get("obs1_json"), {})
+        step_item: Dict[str, Any] = {
+            "step": int(r.get("step", len(steps) + 1)),
+            "obstacle1": f"{obs1.get('type', 'none')} ({obs1.get('x', -1)}px)",
+            "speed": float(r.get("speed", 0.0)),
+            "action": str(r.get("action", "none")),
+        }
+        votes = _safe_json(r.get("votes_json"), {})
+        if isinstance(votes, dict) and votes and mtype == "random_forest":
+            tot = n_est or max(sum(votes.values()), 1)
+            for k, v in votes.items():
+                step_item[f"p_{k}"] = round(float(v) / tot, 2)
+        steps.append(step_item)
+
     return {
-        "filename": f"{cname}.json", "model_name": data.get("model_name"),
-        "model_type": data.get("model_type"), "n_estimators": data.get("n_estimators", 1),
-        "total_steps": data.get("total_steps", len(steps)), "steps": steps,
+        "id": rec.id,
+        "filename": f"{rec.id}.csv",
+        "model_name": info.get("model_name"),
+        "model_type": mtype,
+        "n_estimators": n_est,
+        "total_steps": info.get("count", len(steps)),
+        "steps": steps,
     }
 
 
-@router.get("/{name}/step/{step_no}")
+@router.get("/{file_id}/step/{step_no}")
 def get_user_playback_step(
-    name: str, step_no: int, user_id: str = Depends(get_current_user_id), db: Session = Depends(get_db)
+    file_id: str,
+    step_no: int,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
 ):
-    data = _load_p(db, user_id, name)
-    recs = data.get("records", [])
-    if step_no < 1 or step_no > len(recs):
+    rec, df = _load_playback_csv(db, user_id, file_id)
+    if step_no < 1 or step_no > len(df):
         raise HTTPException(status_code=404, detail="Step out of range")
-    rec = recs[step_no - 1]
-    is_rf = data.get("model_type") == "random_forest"
-    tree = data.get("forest", {}).get("trees", [None])[0] if not is_rf else None
+
+    r = df.iloc[step_no - 1]
+    info = (rec.file_meta or {}).get("info", {})
+    mtype = info.get("model_type", "decision_tree")
+    forest_trees = info.get("forest", {}).get("trees", [])
+    tree = forest_trees[0] if (forest_trees and mtype != "random_forest") else None
+
     return {
-        "step": rec["step"], "action": rec["action"], "model_type": data.get("model_type"),
-        "path": rec.get("path", []), "leaf_id": rec.get("leaf_id", 0), "tree": tree,
-        "trees": rec.get("trees", []), "votes": rec.get("votes", {}),
+        "step": int(r.get("step", step_no)),
+        "action": str(r.get("action", "none")),
+        "model_type": mtype,
+        "path": _safe_json(r.get("path_json"), []),
+        "leaf_id": int(r.get("leaf_id", 0)),
+        "tree": tree,
+        "trees": _safe_json(r.get("trees_json"), []),
+        "votes": _safe_json(r.get("votes_json"), {}),
+        "state": _safe_json(r.get("state_json"), {}),
     }

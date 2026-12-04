@@ -1,94 +1,132 @@
 import io
 import json
-import time
-import uuid
 from typing import Any, Dict, List, Optional
 from fastapi import HTTPException
 import joblib
+import pandas as pd
 from sqlalchemy.orm import Session
 from ml.registry import get_game_adapter, get_model_adapter
-from server.database.crud import create_playback, get_model
+from server.database.crud import create_file, generate_file_id, get_file
+from server.database.validators import normalize_model_type
 from server.services.storage import get_storage, make_r2_key
-from server.services.user_storage import sanitize_name
 
 
 def save_user_playback(
     db: Session,
     user_id: str,
-    model_name: str,
+    model_id: str,
     steps: List[Dict[str, Any]],
     playback_name: Optional[str] = None,
 ) -> Dict[str, Any]:
-    cmodel = sanitize_name(model_name)
-    rec = get_model(db, user_id, cmodel)
-    if not rec or not rec.r2_bundle_key:
-        raise HTTPException(status_code=404, detail="Model bundle not found")
+    rec = get_file(db, user_id, model_id, file_type="model")
+    if not rec:
+        raise HTTPException(status_code=404, detail="Model file not found")
 
+    meta = rec.file_meta or {}
+    info = meta.get("info", {})
+    mtype = normalize_model_type(meta.get("model_type", "decision_tree"))
+    gid = rec.game
     storage = get_storage()
-    bundle_data = storage.get_bytes(rec.r2_bundle_key)
-    bundle = joblib.load(io.BytesIO(bundle_data))
-    model, features, actions = bundle["model"], bundle["features"], bundle["actions"]
-    gid = bundle.get("game_id", "dino")
-    ga = get_game_adapter(gid)
-    ma = get_model_adapter(bundle.get("model_type", "decision_tree"))
 
-    records = []
+    bundle: Dict[str, Any] = {}
+    if meta.get("pickle"):
+        bundle = joblib.load(io.BytesIO(storage.get_bytes(meta["pickle"])))
+
+    model = bundle.get("model")
+    features = bundle.get("features") or info.get("features", [])
+    actions = bundle.get("actions") or info.get("actions", [])
+
+    has_tree = model is not None
+    ga = get_game_adapter(gid) if has_tree else None
+    ma = get_model_adapter(mtype) if has_tree else None
+
+    rows = []
     for idx, s in enumerate(steps):
-        state = {
-            "speed": s.get("speed", 6.0), "jumping": s.get("jumping", False), "ducking": s.get("ducking", False),
-            "obstacles": [s.get("obs1", {"x": -1, "y": -1, "type": "none", "size": 0}),
-                          s.get("obs2", {"x": -1, "y": -1, "type": "none", "size": 0})],
-        }
-        frame, _ = ga.prepare_inference_frame(state, features)
-        path_info = ma.trace_path(model, frame, features, actions)
-        act = s.get("action") or path_info.get("action") or "none"
-        records.append({
-            "step": idx + 1, "time": round(float(s.get("time", idx * 0.05)), 2),
+        if has_tree and ga and ma:
+            state = {
+                "speed": s.get("speed", 6.0),
+                "jumping": s.get("jumping", False),
+                "ducking": s.get("ducking", False),
+                "obstacles": [
+                    s.get("obs1", {"x": -1, "y": -1, "type": "none", "size": 0}),
+                    s.get("obs2", {"x": -1, "y": -1, "type": "none", "size": 0}),
+                ],
+            }
+            frame, _ = ga.prepare_inference_frame(state, features)
+            path_info = ma.trace_path(model, frame, features, actions)
+            act = s.get("action") or path_info.get("action") or "none"
+            votes = path_info.get("votes", {act: 1})
+            trees = path_info.get("trees", [])
+            path = path_info.get("node_ids", [])
+            leaf_id = path_info.get("leaf_id", 0)
+        else:
+            act = s.get("action") or "none"
+            votes = s.get("q_values") or s.get("votes") or {}
+            trees = []
+            path = []
+            leaf_id = 0
+
+        obs1 = s.get("obs1", {"type": "none", "x": -1, "y": -1, "size": 0})
+        obs2 = s.get("obs2", {"type": "none", "x": -1, "y": -1, "size": 0})
+        rows.append({
+            "step": idx + 1,
+            "time": round(float(s.get("time", idx * 0.05)), 2),
             "speed": round(float(s.get("speed", 6.0)), 2),
             "time_to_impact": round(float(s.get("time_to_impact", -1)), 2),
-            "jumping": bool(s.get("jumping", False)), "ducking": bool(s.get("ducking", False)),
-            "obs1": s.get("obs1", {"type": "none", "x": -1, "y": -1, "size": 0}),
-            "obs2": s.get("obs2", {"type": "none", "x": -1, "y": -1, "size": 0}),
-            "action": act, "model_type": bundle.get("model_type"),
-            "votes": path_info.get("votes", {act: 1}), "trees": path_info.get("trees", []),
-            "path": path_info.get("node_ids", []), "leaf_id": path_info.get("leaf_id", 0),
-            "steps": path_info.get("steps", []),
+            "jumping": bool(s.get("jumping", False)),
+            "ducking": bool(s.get("ducking", False)),
+            "obs1_json": json.dumps(obs1),
+            "obs2_json": json.dumps(obs2),
+            "action": act,
+            "votes_json": json.dumps(votes),
+            "trees_json": json.dumps(trees),
+            "path_json": json.dumps(path),
+            "leaf_id": leaf_id,
+            "state_json": json.dumps(s.get("state") or {}),
         })
 
-    duration = records[-1]["time"] if records else 0.0
+    duration = float(rows[-1]["time"]) if rows else 0.0
     crashed = any(bool(s.get("crashed")) for s in steps)
-    graph = ma.extract_graph(model, features, actions)
-    raw_pname = playback_name or f"playback_{time.strftime('%Y%m%d_%H%M%S')}"
-    cpname = sanitize_name(raw_pname)
-    now_ts = time.time()
+    forest = ma.extract_graph(model, features, actions) if (has_tree and ma) else {"trees": []}
+    n_estimators = len(model.estimators_) if (has_tree and hasattr(model, "estimators_")) else 1
 
-    playback = {
-        "model_name": cmodel, "model_type": bundle.get("model_type"), "n_estimators": 1,
-        "recorded_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "timestamp": now_ts, "created_at": now_ts,
-        "duration": duration, "total_steps": len(records), "crashed": crashed,
-        "forest": graph, "records": records,
-    }
-    pb_bytes = json.dumps(playback).encode("utf-8")
-    r2_key = make_r2_key(user_id, gid, "playbacks", f"{cpname}.json")
-    storage.put_bytes(r2_key, pb_bytes, "application/json")
+    df = pd.DataFrame(rows)
+    buf = io.BytesIO()
+    df.to_csv(buf, index=False)
+    csv_bytes = buf.getvalue()
 
-    prec = create_playback(
+    file_id = generate_file_id()
+    r2_key = make_r2_key(user_id, gid, "playbacks", f"{file_id}.csv")
+    storage.put_bytes(r2_key, csv_bytes, "text/csv")
+
+    prec = create_file(
         db,
-        id=f"pb_{uuid.uuid4().hex[:12]}",
         user_id=user_id,
-        game_id=gid,
-        name=cpname,
-        filename=f"{cpname}.json",
-        model_name=cmodel,
-        model_type=bundle.get("model_type"),
-        r2_key=r2_key,
-        total_steps=len(records),
-        duration=duration,
-        created_at=now_ts,
+        file_id=file_id,
+        file_type="playback",
+        game=gid,
+        display_name=playback_name,
+        metadata={
+            "playback": r2_key,
+            "info": {
+                "count": len(rows),
+                "duration": duration,
+                "crashed": crashed,
+                "model_id": rec.id,
+                "model_name": rec.display_name,
+                "model_type": mtype,
+                "n_estimators": n_estimators,
+                "forest": forest,
+            },
+        },
     )
 
     return {
-        "ok": True, "name": cpname, "total_steps": len(records), "duration": duration,
-        "sr_no": prec.sr_no, "display_name": prec.display_name,
+        "ok": True,
+        "id": prec.id,
+        "name": prec.id,
+        "display_name": prec.display_name,
+        "total_steps": len(rows),
+        "duration": duration,
+        "metadata": prec.file_meta,
     }

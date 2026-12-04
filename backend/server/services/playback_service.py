@@ -1,7 +1,7 @@
 import json
 from typing import Any, Dict, List
 from server.config import PLAYBACK_DIR
-from server.database.crud import list_playbacks as crud_list_pb, get_playback as crud_get_pb
+from server.database.crud import list_files_paginated, get_file, serialize_file_record
 from server.database.session import SessionSqlite
 from server.services.local_store import get_local_playback
 
@@ -16,8 +16,8 @@ def _load_raw(fn: str) -> Dict[str, Any]:
     if name in _CACHE: return _CACHE[name]
     db = SessionSqlite()
     try:
-        rec = crud_get_pb(db, "local", fn.replace(".json", ""))
-        file = (PLAYBACK_DIR / rec.filename) if rec else (PLAYBACK_DIR / name)
+        rec = get_file(db, "local", fn.replace(".json", "").replace(".csv", ""), file_type="playback")
+        file = (PLAYBACK_DIR / f"{rec.id}.json") if rec else (PLAYBACK_DIR / name)
     finally:
         db.close()
     if not file.exists(): file = PLAYBACK_DIR / name
@@ -31,13 +31,9 @@ def _load_raw(fn: str) -> Dict[str, Any]:
 def list_playbacks() -> List[Dict[str, Any]]:
     db = SessionSqlite()
     try:
-        recs = crud_list_pb(db, "local")
+        recs, _, _ = list_files_paginated(db, "local", limit=100, file_type="playback")
         if recs:
-            return [{
-                "sr_no": r.sr_no, "name": r.name, "display_name": r.display_name,
-                "filename": r.filename, "model_name": r.model_name, "model_type": r.model_type,
-                "duration": r.duration, "total_steps": r.total_steps, "timestamp": r.created_at,
-            } for r in recs]
+            return [serialize_file_record(r) for r in recs]
     finally:
         db.close()
     results = []
