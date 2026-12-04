@@ -1,46 +1,46 @@
 import logging
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from server.database.models import Base
 from server.database.session import engine, local_engine
 
 logger = logging.getLogger("server.init_db")
 
-MIGRATIONS = [
-    "ALTER TABLE gameplays ADD COLUMN IF NOT EXISTS sr_no INTEGER;",
-    "ALTER TABLE gameplays ADD COLUMN IF NOT EXISTS display_name VARCHAR(128);",
-    "ALTER TABLE models ADD COLUMN IF NOT EXISTS sr_no INTEGER;",
-    "ALTER TABLE models ADD COLUMN IF NOT EXISTS display_name VARCHAR(128);",
-    "ALTER TABLE playbacks ADD COLUMN IF NOT EXISTS sr_no INTEGER;",
-    "ALTER TABLE playbacks ADD COLUMN IF NOT EXISTS display_name VARCHAR(128);",
-    "ALTER TABLE models ADD COLUMN IF NOT EXISTS meta JSONB;",
-    "ALTER TABLE models ADD COLUMN meta JSON;",
-]
+LEGACY_TABLES = ("playbacks", "models", "gameplays")
 
 
-def _migrate_columns(target_engine):
-    with target_engine.connect() as conn:
-        for stmt in MIGRATIONS:
-            try:
-                conn.execute(text(stmt))
-                conn.commit()
-            except Exception:
-                pass
+def _reset_legacy_tables(target_engine) -> None:
+    insp = inspect(target_engine)
+    existing = set(insp.get_table_names())
+
+    with target_engine.begin() as conn:
+        for legacy in LEGACY_TABLES:
+            if legacy in existing:
+                conn.execute(text(f'DROP TABLE IF EXISTS "{legacy}" CASCADE' if target_engine.dialect.name == "postgresql" else f'DROP TABLE IF EXISTS "{legacy}"'))
+
+        if "users" in existing:
+            cols = {c["name"] for c in insp.get_columns("users")}
+            if "type" not in cols or "email" not in cols:
+                conn.execute(text('DROP TABLE IF EXISTS "files" CASCADE' if target_engine.dialect.name == "postgresql" else 'DROP TABLE IF EXISTS "files"'))
+                conn.execute(text('DROP TABLE IF EXISTS "users" CASCADE' if target_engine.dialect.name == "postgresql" else 'DROP TABLE IF EXISTS "users"'))
+
+
+def _ensure_engine_schema(target_engine) -> None:
+    _reset_legacy_tables(target_engine)
+    Base.metadata.create_all(bind=target_engine)
 
 
 def init_database() -> None:
     try:
-        Base.metadata.create_all(bind=local_engine)
-        _migrate_columns(local_engine)
+        _ensure_engine_schema(local_engine)
     except Exception as err:
         logger.warning("Could not initialize local SQLite tables: %s", err)
     if engine != local_engine:
         try:
-            Base.metadata.create_all(bind=engine)
-            _migrate_columns(engine)
+            _ensure_engine_schema(engine)
         except Exception as err:
             logger.warning("Could not initialize database tables: %s", err)
 
 
 if __name__ == "__main__":
     init_database()
-    print("Database tables initialized successfully.")
+    print("Database tables (users, files) initialized successfully.")

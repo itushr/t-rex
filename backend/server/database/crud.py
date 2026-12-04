@@ -1,154 +1,195 @@
 import time
-from typing import List, Optional
-from sqlalchemy import func
+import uuid
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
-from server.database.models import GameplayRecord, ModelRecord, PlaybackRecord, User
+from server.database.models import FileRecord, User
+from server.database.validators import (
+    VALID_USER_TYPES,
+    normalize_game_name,
+    validate_file_metadata,
+)
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 def _save(db: Session, rec):
     try:
-        db.add(rec); db.commit(); db.refresh(rec); return rec
+        db.add(rec)
+        db.commit()
+        db.refresh(rec)
+        return rec
     except Exception:
-        db.rollback(); raise
+        db.rollback()
+        raise
 
 
-def get_next_sr_no(db: Session, model_cls, user_id: str) -> int:
-    val = db.query(func.max(model_cls.sr_no)).filter(model_cls.user_id == user_id).scalar()
-    return (val or 0) + 1
+def generate_file_id() -> str:
+    """Generates a lexicographically sortable, URL-safe unique file ID."""
+    ms = int(time.time() * 1000)
+    return f"{ms:013x}{uuid.uuid4().hex[:11]}"
+
+
+def get_user(db: Session, user_id: str) -> Optional[User]:
+    return db.query(User).filter(User.id == user_id).first()
+
+
+def create_user(
+    db: Session,
+    user_id: Optional[str] = None,
+    user_type: str = "guest",
+    name: Optional[str] = None,
+    email: Optional[str] = None,
+    password: Optional[str] = None,
+) -> User:
+    if user_type not in VALID_USER_TYPES:
+        raise ValueError(f"Invalid user type: {user_type}")
+    now = _utcnow()
+    uid = user_id or f"gst_{uuid.uuid4().hex[:12]}"
+    return _save(
+        db,
+        User(
+            id=uid,
+            type=user_type,
+            name=name,
+            email=email,
+            password=password,
+            created_at=now,
+            last_active=now,
+        ),
+    )
 
 
 def ensure_user(db: Session, user_id: str) -> User:
-    try:
-        u = db.query(User).filter(User.id == user_id).first()
-        now = time.time()
-        if not u:
-            u = User(id=user_id, created_at=now, last_active=now); db.add(u)
-        else:
-            u.last_active = now
-        db.commit(); db.refresh(u); return u
-    except Exception:
-        db.rollback(); raise
+    u = get_user(db, user_id)
+    now = _utcnow()
+    if not u:
+        return create_user(db, user_id=user_id, user_type="guest")
+    u.last_active = now
+    db.commit()
+    db.refresh(u)
+    return u
 
 
-def create_gameplay(db: Session, **kwargs) -> GameplayRecord:
-    ensure_user(db, kwargs.get("user_id", "local"))
-    kwargs.setdefault("sr_no", get_next_sr_no(db, GameplayRecord, kwargs.get("user_id", "local")))
-    kwargs.setdefault("display_name", f"Gameplay #{kwargs['sr_no']}")
-    return _save(db, GameplayRecord(**kwargs))
+def touch_user_active(db: Session, user_id: str) -> Optional[User]:
+    u = get_user(db, user_id)
+    if not u:
+        return None
+    u.last_active = _utcnow()
+    db.commit()
+    db.refresh(u)
+    return u
 
 
-def list_gameplays(db: Session, user_id: str, game_id: Optional[str] = None) -> List[GameplayRecord]:
-    q = db.query(GameplayRecord).filter(GameplayRecord.user_id == user_id)
-    if game_id: q = q.filter(GameplayRecord.game_id == game_id)
-    return q.order_by(GameplayRecord.created_at.desc()).all()
+def create_file(
+    db: Session,
+    *,
+    user_id: str,
+    file_type: str,
+    game: str,
+    metadata: Dict[str, Any],
+    file_id: Optional[str] = None,
+    display_name: Optional[str] = None,
+) -> FileRecord:
+    ensure_user(db, user_id)
+    fid = file_id or generate_file_id()
+    norm_game = normalize_game_name(game)
+    clean_meta = validate_file_metadata(file_type, metadata)
+    clean_name = (display_name or f"{file_type}_{int(time.time())}").strip()[:128]
+    if not clean_name:
+        clean_name = f"{file_type}_{int(time.time())}"
+
+    return _save(
+        db,
+        FileRecord(
+            id=fid,
+            user_id=user_id,
+            type=file_type,
+            display_name=clean_name,
+            game=norm_game,
+            file_meta=clean_meta,
+        ),
+    )
 
 
-def get_gameplay(db: Session, user_id: str, ident: str, game_id: Optional[str] = None) -> Optional[GameplayRecord]:
-    q = db.query(GameplayRecord).filter(GameplayRecord.user_id == user_id)
-    if game_id: q = q.filter(GameplayRecord.game_id == game_id)
-    if str(ident).isdigit():
-        r = q.filter(GameplayRecord.sr_no == int(ident)).first()
-        if r: return r
-    return q.filter((GameplayRecord.name == ident) | (GameplayRecord.display_name == ident)).first()
+def get_file(db: Session, user_id: str, file_id: str, file_type: Optional[str] = None) -> Optional[FileRecord]:
+    q = db.query(FileRecord).filter(FileRecord.user_id == user_id, FileRecord.id == file_id)
+    if file_type:
+        q = q.filter(FileRecord.type == file_type)
+    return q.first()
 
 
-def create_model(db: Session, **kwargs) -> ModelRecord:
-    ensure_user(db, kwargs.get("user_id", "local"))
-    kwargs.setdefault("sr_no", get_next_sr_no(db, ModelRecord, kwargs.get("user_id", "local")))
-    kwargs.setdefault("display_name", f"Model #{kwargs['sr_no']}")
-    return _save(db, ModelRecord(**kwargs))
+def list_files_paginated(
+    db: Session,
+    user_id: str,
+    cursor: Optional[str] = None,
+    limit: int = 16,
+    file_type: Optional[str] = None,
+) -> Tuple[List[FileRecord], Optional[str], bool]:
+    page_size = max(1, min(100, limit))
+    q = db.query(FileRecord).filter(FileRecord.user_id == user_id)
+    if file_type:
+        q = q.filter(FileRecord.type == file_type)
+    if cursor:
+        q = q.filter(FileRecord.id > cursor)
+    rows = q.order_by(FileRecord.id.asc()).limit(page_size + 1).all()
+    has_more = len(rows) > page_size
+    items = rows[:page_size]
+    next_cursor = items[-1].id if (has_more and items) else None
+    return items, next_cursor, has_more
 
 
-def list_models(db: Session, user_id: str, game_id: Optional[str] = None) -> List[ModelRecord]:
-    q = db.query(ModelRecord).filter(ModelRecord.user_id == user_id)
-    if game_id: q = q.filter(ModelRecord.game_id == game_id)
-    return q.order_by(ModelRecord.created_at.desc()).all()
-
-
-def get_model(db: Session, user_id: str, ident: str, game_id: Optional[str] = None) -> Optional[ModelRecord]:
-    q = db.query(ModelRecord).filter(ModelRecord.user_id == user_id)
-    if game_id: q = q.filter(ModelRecord.game_id == game_id)
-    if str(ident).isdigit():
-        r = q.filter(ModelRecord.sr_no == int(ident)).first()
-        if r: return r
-    return q.filter((ModelRecord.name == ident) | (ModelRecord.display_name == ident)).first()
-
-
-def create_playback(db: Session, **kwargs) -> PlaybackRecord:
-    ensure_user(db, kwargs.get("user_id", "local"))
-    kwargs.setdefault("sr_no", get_next_sr_no(db, PlaybackRecord, kwargs.get("user_id", "local")))
-    kwargs.setdefault("display_name", f"Autoplay #{kwargs['sr_no']}")
-    return _save(db, PlaybackRecord(**kwargs))
-
-
-def list_playbacks(db: Session, user_id: str, game_id: Optional[str] = None) -> List[PlaybackRecord]:
-    q = db.query(PlaybackRecord).filter(PlaybackRecord.user_id == user_id)
-    if game_id: q = q.filter(PlaybackRecord.game_id == game_id)
-    return q.order_by(PlaybackRecord.created_at.desc()).all()
-
-
-def get_playback(db: Session, user_id: str, ident: str, game_id: Optional[str] = None) -> Optional[PlaybackRecord]:
-    q = db.query(PlaybackRecord).filter(PlaybackRecord.user_id == user_id)
-    if game_id: q = q.filter(PlaybackRecord.game_id == game_id)
-    if str(ident).isdigit():
-        r = q.filter(PlaybackRecord.sr_no == int(ident)).first()
-        if r: return r
-    return q.filter((PlaybackRecord.name == ident) | (PlaybackRecord.display_name == ident)).first()
-
-
-def _rename_record(db: Session, rec, display_name: str):
+def rename_file(db: Session, user_id: str, file_id: str, display_name: str) -> Optional[FileRecord]:
+    rec = get_file(db, user_id, file_id)
     if not rec:
         return None
-    rec.display_name = display_name.strip()[:128]
+    clean = display_name.strip()[:128]
+    if not clean:
+        raise ValueError("display_name cannot be empty")
+    rec.display_name = clean
     db.commit()
     db.refresh(rec)
     return rec
 
 
-def rename_model(db: Session, user_id: str, ident: str, display_name: str) -> Optional[ModelRecord]:
-    return _rename_record(db, get_model(db, user_id, ident), display_name)
-
-
-def rename_gameplay(db: Session, user_id: str, ident: str, display_name: str) -> Optional[GameplayRecord]:
-    return _rename_record(db, get_gameplay(db, user_id, ident), display_name)
-
-
-def rename_playback(db: Session, user_id: str, ident: str, display_name: str) -> Optional[PlaybackRecord]:
-    return _rename_record(db, get_playback(db, user_id, ident), display_name)
-
-
-def _delete_record(db: Session, rec) -> bool:
+def delete_file(db: Session, user_id: str, file_id: str) -> Optional[Dict[str, Any]]:
+    rec = get_file(db, user_id, file_id)
     if not rec:
-        return False
+        return None
+    meta = rec.file_meta or {}
+    r2_keys = []
+    for k in ("model", "pickle", "dataset", "gameplay", "playback"):
+        val = meta.get(k)
+        if isinstance(val, str) and val:
+            r2_keys.append(val)
+    info = {
+        "id": rec.id,
+        "type": rec.type,
+        "display_name": rec.display_name,
+        "keys": r2_keys,
+    }
     db.delete(rec)
     db.commit()
-    return True
-
-
-def delete_model(db: Session, user_id: str, ident: str) -> Optional[dict]:
-    rec = get_model(db, user_id, ident)
-    if not rec:
-        return None
-    meta = rec.meta or {}
-    keys = [rec.r2_bundle_key, rec.r2_onnx_key, rec.r2_meta_key, meta.get("dataset_key")]
-    info = {"name": rec.name, "filename": rec.filename, "keys": [k for k in keys if k]}
-    _delete_record(db, rec)
     return info
 
 
-def delete_gameplay(db: Session, user_id: str, ident: str) -> Optional[dict]:
-    rec = get_gameplay(db, user_id, ident)
-    if not rec:
-        return None
-    info = {"name": rec.name, "filename": rec.filename, "keys": [rec.r2_key] if rec.r2_key else []}
-    _delete_record(db, rec)
-    return info
+def serialize_file_record(rec: FileRecord) -> Dict[str, Any]:
+    created_ts: Optional[float] = None
+    # Derive creation timestamp prefix from hex ID (first 13 chars ms) cleanly without extra DB column
+    try:
+        if len(rec.id) >= 13:
+            created_ts = int(rec.id[:13], 16) / 1000.0
+    except ValueError:
+        created_ts = None
 
-
-def delete_playback(db: Session, user_id: str, ident: str) -> Optional[dict]:
-    rec = get_playback(db, user_id, ident)
-    if not rec:
-        return None
-    info = {"name": rec.name, "filename": rec.filename, "keys": [rec.r2_key] if rec.r2_key else []}
-    _delete_record(db, rec)
-    return info
+    return {
+        "id": rec.id,
+        "user_id": rec.user_id,
+        "type": rec.type,
+        "display_name": rec.display_name,
+        "game": rec.game,
+        "metadata": rec.file_meta,
+        "created_at": created_ts,
+    }

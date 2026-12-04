@@ -2,7 +2,7 @@ import logging
 import os
 from pathlib import Path
 from dotenv import load_dotenv
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 logger = logging.getLogger("server.db")
@@ -13,6 +13,15 @@ DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 SQLITE_URL = f"sqlite:///{DATA_DIR / 'local.db'}"
 local_engine = create_engine(SQLITE_URL, connect_args={"check_same_thread": False})
+
+
+@event.listens_for(local_engine, "connect")
+def _enable_sqlite_fk(dbapi_connection, _connection_record):
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
+
+
 SessionSqlite = sessionmaker(autocommit=False, autoflush=False, bind=local_engine)
 
 DATABASE_URL = os.getenv("SUPABASE_CONNECTION_STRING", "").strip()
