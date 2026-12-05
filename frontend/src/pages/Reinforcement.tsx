@@ -7,6 +7,7 @@ import { useReinforcementSession } from "../game/useReinforcementSession";
 import { useDashboardStore } from "../stores/dashboardStore";
 import { navigateTo } from "../utils/navigation";
 import type { GameStatus } from "../games/types";
+import ActionPanel2 from "@/components/ActionPanel2";
 
 export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string }) {
   const def = useMemo(() => getGameDefinition(gameId), [gameId]);
@@ -72,13 +73,14 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
             onRunnerInstance={(r: any) => { engRef.current = r; }} onStatusChange={handleStatusChange} />
         )}
       </Suspense>
-      <ActionPanel mode="reinforcement" soundEnabled={soundEnabled} onToggleSound={toggleSound}
+      {/* <ActionPanel mode="reinforcement" soundEnabled={soundEnabled} onToggleSound={toggleSound}
         gameStatus={gameStatus} onTogglePlayPause={handlePlayToggle} onRestart={handleRestart}
         soundDisabled={!def.hasSound} tries={rl?.tries ?? 1} repeat={rl?.repeat ?? true}
         onToggleRepeat={() => rl?.setRepeat((p: boolean) => !p)} rlConfig={rl?.config}
         onSaveRLConfig={rl?.updateConfig} showVisualize={true} onVisualize={handleVisualize}
         selectedModel={selectedModel} onSelectModel={setSelectedModel} onForward={handleSaveModel}
-        isForwardLoading={isSaving} isLoading={isGameLoading} />
+        isForwardLoading={isSaving} isLoading={isGameLoading} /> */}
+      <ActionPanel2 />
       {isInspectOpen && InspectModal && rl && (
         <Suspense fallback={null}>
           <InspectModal
