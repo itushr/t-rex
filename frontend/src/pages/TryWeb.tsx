@@ -14,12 +14,12 @@ function GameCard({ game }: { game: GameDefinition }) {
   const reinforcementHref = `/try-web/reinforcement/${game.id}`;
 
   return (
-    <div className="group w-full border-2 border-border rounded-xl text-card-foreground p-1 hover:border-muted-foreground/40 transition-all hover:scale-[1.02]">
-      <div className="relative overflow-hidden bg-card rounded-xl shadow-sm px-6 py-12 flex flex-col items-center justify-center gap-5 min-h-56">
-        <img src={game.thumbnail} className="h-24 w-24 object-contain" alt={game.name} />
+    <div className="group w-full border-2 border-border rounded-xl text-card-foreground p-1 transition-all">
+      <div className="relative overflow-hidden bg-card rounded-xl shadow-sm px-6 py-12 flex group flex-col items-center justify-center gap-5 min-h-56">
+        <img src={game.thumbnail} className="group-hover:opacity-50 h-24 w-24 object-contain" alt={game.name} />
         <div
           style={{ fontFamily: "'Press Start 2P', monospace" }}
-          className="text-sm sm:text-base font-bold text-foreground whitespace-nowrap text-center"
+          className="group-hover:opacity-50 text-sm sm:text-base font-bold text-foreground whitespace-nowrap text-center"
         >
           {game.name}
         </div>
@@ -29,17 +29,17 @@ function GameCard({ game }: { game: GameDefinition }) {
             href={imitationHref}
             onClick={(e) => handleSpaNavigation(e, imitationHref)}
             style={{ fontFamily: "'Press Start 2P', monospace" }}
-            className="flex items-center justify-center bg-red-600/85 hover:bg-red-600/95 text-white text-[10px] sm:text-xs font-bold tracking-tight transition-colors cursor-pointer select-none px-2 text-center"
+            className="flex items-center justify-center bg-red-600/65 tracking-widest text-white text-sm sm:text-sm font-bold transition-colors cursor-pointer select-none px-2 text-center"
           >
-            IMMITATION
+            IMMITATE
           </a>
           <a
             href={reinforcementHref}
             onClick={(e) => handleSpaNavigation(e, reinforcementHref)}
             style={{ fontFamily: "'Press Start 2P', monospace" }}
-            className="flex items-center justify-center bg-blue-600/85 hover:bg-blue-600/95 text-white text-[10px] sm:text-xs font-bold tracking-tight transition-colors cursor-pointer select-none px-2 text-center"
+            className="flex items-center justify-center bg-blue-600/65 tracking-widest text-white text-sm sm:text-sm font-bold transition-colors cursor-pointer select-none px-2 text-center"
           >
-            REINFORCEMENT
+            REINFORCE
           </a>
         </div>
       </div>
