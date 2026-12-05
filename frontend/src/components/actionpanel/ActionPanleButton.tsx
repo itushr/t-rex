@@ -57,7 +57,7 @@ export function ActionPanelButton({ icon, onClick, shortcut = [], tooltip, toolt
             <Tooltip>
                 <TooltipTrigger asChild>
                     <div
-                        className="size-full flex justify-center items-center"
+                        className="size-full flex justify-center items-center cursor-pointer"
                         onClick={onClick}
                     >
                         {icon}
