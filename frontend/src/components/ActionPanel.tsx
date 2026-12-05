@@ -22,7 +22,7 @@ export interface ActionPanelProps {
   tries?: number; repeat?: boolean; onToggleRepeat?: () => void;
   rlConfig?: RLConfig; onSaveRLConfig?: (cfg: RLConfig) => void;
   selectedModel?: string; onSelectModel?: (model: string) => void;
-  isLoading?: boolean;
+  isLoading?: boolean; isForwardLoading?: boolean;
 }
 
 export function ActionPanel({
@@ -31,7 +31,7 @@ export function ActionPanel({
   onToggleRecord, onForward, showVisualize = false, onVisualize,
   soundDisabled = false, trainDisabled = false, recordDisabled = false,
   tries = 1, repeat = true, onToggleRepeat, rlConfig, onSaveRLConfig,
-  selectedModel, onSelectModel, isLoading = false,
+  selectedModel, onSelectModel, isLoading = false, isForwardLoading = false,
 }: ActionPanelProps) {
   const [hidden, setHidden] = useState(false), [isConfigOpen, setIsConfigOpen] = useState(false);
   const timer = useActionPanelTimer(isRecording, isRecordingPaused);
@@ -41,7 +41,7 @@ export function ActionPanel({
   useActionPanelShortcuts({
     onToggleRecord: isRL ? () => setIsConfigOpen((v) => !v) : (recordDisabled ? undefined : onToggleRecord),
     onTogglePlayPause: handlePlayToggle,
-    onToggleSound: soundDisabled ? undefined : onToggleSound, onForward: trainDisabled ? undefined : onForward,
+    onToggleSound: soundDisabled ? undefined : onToggleSound, onForward: (trainDisabled || isForwardLoading) ? undefined : onForward,
     onToggleCollapse: () => setHidden((h) => !h), onVisualize, showVisualize,
   });
 
@@ -70,7 +70,7 @@ export function ActionPanel({
             <TooltipContent side="top">{isRL ? "Configure RL Parameters" : recordDisabled ? "Recording unavailable" : isRecording ? "Pause" : "Record"} <Kbd>R</Kbd></TooltipContent>
           </Tooltip>
           {isRL ? (
-            <ReinforcementActionBar gameStatus={gameStatus} soundEnabled={soundEnabled} soundDisabled={soundDisabled} tries={tries} repeat={repeat} onPlayToggle={handlePlayToggle} onToggleSound={onToggleSound} onToggleRepeat={onToggleRepeat} onVisualize={onVisualize} onForward={onForward} isLoading={isLoading} />
+            <ReinforcementActionBar gameStatus={gameStatus} soundEnabled={soundEnabled} soundDisabled={soundDisabled} tries={tries} repeat={repeat} onPlayToggle={handlePlayToggle} onToggleSound={onToggleSound} onToggleRepeat={onToggleRepeat} onVisualize={onVisualize} onForward={onForward} isLoading={isLoading} isForwardLoading={isForwardLoading} />
           ) : mode === "autoplay" ? (
             <AutoplayActionBar timer={timer} isRecording={isRecording} isRecordingPaused={isRecordingPaused} gameStatus={gameStatus} soundEnabled={soundEnabled} soundDisabled={soundDisabled} showVisualize={showVisualize} onPlayToggle={handlePlayToggle} onToggleSound={onToggleSound} onVisualize={onVisualize} isLoading={isLoading} />
           ) : (

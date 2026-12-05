@@ -15,6 +15,7 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
   const [isGameLoading, setIsGameLoading] = useState(true);
   const [isInspectOpen, setIsInspectOpen] = useState(false);
   const [selectedModel, setSelectedModel] = useState(DEFAULT_RL_MODEL_ID);
+  const [isSaving, setIsSaving] = useState(false);
   const unmuted = useRef(false), ctrlRef = useRef<any>(null), engRef = useRef<any>(null);
 
   const toggleSound = useCallback(() => { unmuted.current = true; setSoundEnabled((p) => !p); }, []);
@@ -39,13 +40,18 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
   const rl = useReinforcementSession(def?.id || gameId, selectedModel, engRef, gameStatus, handleRestart);
 
   const handleSaveModel = useCallback(async () => {
-    if (!rl) return;
+    if (!rl || isSaving) return;
+    setIsSaving(true);
     try {
       await rl.saveModel();
       useDashboardStore.getState().invalidate();
       navigateTo("/dashboard");
-    } catch (err: any) { alert(`Save failed: ${err.message}`); }
-  }, [rl]);
+    } catch (err: any) {
+      alert(`Save failed: ${err.message}`);
+    } finally {
+      setIsSaving(false);
+    }
+  }, [rl, isSaving]);
 
   const handleVisualize = useCallback(() => {
     if (getModelVisualizerType(selectedModel) === "modal") setIsInspectOpen((v) => !v);
@@ -72,7 +78,7 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
         onToggleRepeat={() => rl?.setRepeat((p: boolean) => !p)} rlConfig={rl?.config}
         onSaveRLConfig={rl?.updateConfig} showVisualize={true} onVisualize={handleVisualize}
         selectedModel={selectedModel} onSelectModel={setSelectedModel} onForward={handleSaveModel}
-        isLoading={isGameLoading} />
+        isForwardLoading={isSaving} isLoading={isGameLoading} />
       {isInspectOpen && InspectModal && rl && (
         <Suspense fallback={null}>
           <InspectModal
