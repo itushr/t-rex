@@ -142,10 +142,10 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
     (!isLocal && authStatus === 500 ? "Unable to verify session right now (server error)." : null);
 
   return (
-    <div className="min-h-screen bg-background text-foreground px-5 py-10">
+    <div className="min-h-screen bg-background flex flex-col text-foreground px-5 py-10">
       {isLocal ? <Header2 /> : <Header />}
-      <div className="mt-20 max-w-275 mx-auto">
-        {bannerError && (
+      <div className="mt-20 max-w-275 w-full mx-auto">
+        {/* {bannerError && (
           <div className="mb-4 px-4 py-2.5 rounded-xl bg-destructive/15 border border-destructive/30 text-xs text-red-300 flex items-center justify-between">
             <span>{bannerError}</span>
             <button
@@ -156,12 +156,12 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
               Dismiss
             </button>
           </div>
-        )}
+        )} */}
         {(isLocal || authChecked) && loaded && items.length === 0 ? (
           <div className="text-center py-24 text-muted-foreground">
-            <p className="text-lg">You have no data</p>
-            <p className="text-xs mt-2 text-muted-foreground/60">
-              Play a game or train a model to get started
+            <p className="text-lg uppercase tracking-widest" style={{ fontFamily: "'Press Start 2P', monospace" }}>You have no data</p>
+            <p className="text-2xl font-handwriting mt-2 text-muted-foreground/60">
+              Record a game or train a model to get started
             </p>
           </div>
         ) : (
