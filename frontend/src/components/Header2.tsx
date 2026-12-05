@@ -15,7 +15,7 @@ export function Header2() {
         onClick={(e) => navClick(e, "/dashboard/local")}
         className="flex items-center gap-2.5 font-bold text-sm tracking-tight hover:opacity-85 transition-opacity"
       >
-        <img src="/dino.svg" className="w-6 opacity-70" alt="Logo" />
+        <img src="/logo.png" className="w-13 opacity-70" alt="Logo" />
       </a>
 
       <nav className="flex items-center gap-5 sm:gap-6">
