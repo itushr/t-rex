@@ -56,13 +56,13 @@ function GameCard({
           onSelect(game.id);
         }
       }}
-      className="group w-full border-2 border-border rounded-xl text-card-foreground p-1 hover:border-muted-foreground/40 transition-all hover:scale-[1.02] cursor-pointer focus:outline-none focus:border-muted-foreground/60"
+      className="tracking-widest group w-full border-2 border-border rounded-xl text-card-foreground p-1 transition-all cursor-pointer"
     >
       <div className="relative overflow-hidden bg-card rounded-xl shadow-sm px-6 py-12 flex flex-col items-center justify-center gap-5 min-h-56">
         <img src={game.thumbnail} className="h-24 w-24 object-contain" alt={game.name} />
         <div
           style={{ fontFamily: "'Press Start 2P', monospace" }}
-          className="text-sm sm:text-base font-bold text-foreground whitespace-nowrap text-center"
+          className="font-bold text-foreground whitespace-nowrap text-center"
         >
           {game.name}
         </div>
@@ -76,7 +76,7 @@ function GameCard({
             href={imitationHref}
             onClick={(e) => handleOptionClick(e, imitationHref)}
             style={{ fontFamily: "'Press Start 2P', monospace" }}
-            className="flex items-center justify-center bg-red-600/85 hover:bg-red-600/95 text-white text-[10px] sm:text-xs font-bold tracking-tight transition-colors cursor-pointer select-none px-2 text-center"
+            className="flex items-center justify-center bg-red-600/85 hover:bg-red-600/95 text-white text-[10px] sm:text-xs font-bold transition-colors cursor-pointer select-none px-2 text-center"
           >
             IMMITATION
           </a>
@@ -84,7 +84,7 @@ function GameCard({
             href={reinforcementHref}
             onClick={(e) => handleOptionClick(e, reinforcementHref)}
             style={{ fontFamily: "'Press Start 2P', monospace" }}
-            className="flex items-center justify-center bg-blue-600/85 hover:bg-blue-600/95 text-white text-[10px] sm:text-xs font-bold tracking-tight transition-colors cursor-pointer select-none px-2 text-center"
+            className="flex items-center justify-center bg-blue-600/85 hover:bg-blue-600/95 text-white text-[10px] sm:text-xs font-bold transition-colors cursor-pointer select-none px-2 text-center"
           >
             REINFORCEMENT
           </a>
@@ -117,7 +117,7 @@ export function TryWeb() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-background text-foreground px-5 py-10 flex flex-col">
+    <div className="min-h-screen bg-background text-foreground p-2 sm:px-5 sm:py-10 flex flex-col">
       <Header />
       <div className="flex-1 flex items-center justify-center max-w-6xl mx-auto w-full mt-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
