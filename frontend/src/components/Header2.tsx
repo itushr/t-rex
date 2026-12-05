@@ -9,7 +9,7 @@ function navClick(e: MouseEvent<HTMLAnchorElement>, href: string) {
 
 export function Header2() {
   return (
-    <header className="bg-card w-full mx-auto max-w-3xl h-14 rounded-xl border border-border px-5 flex items-center justify-between shadow-sm">
+    <header className="bg-card w-full mx-auto max-w-3xl h-14 rounded-[7px] [corner-shape:scoop] border border-border px-5 flex items-center justify-between shadow-sm">
       <a
         href="/dashboard/local"
         onClick={(e) => navClick(e, "/dashboard/local")}

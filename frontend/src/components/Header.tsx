@@ -15,7 +15,7 @@ export function Header({ onSetupClick: _unused }: HeaderProps = {}) {
   const path = typeof window !== "undefined" ? window.location.pathname : "";
 
   return (
-    <header className="bg-card w-full mx-auto max-w-3xl h-14 rounded-xl border border-border pl-2 pr-5 flex items-center justify-between shadow-sm">
+    <header className="bg-card w-full mx-auto max-w-3xl h-14 rounded-[7px] [corner-shape:scoop] border border-border pl-2 pr-5 flex items-center justify-between shadow-sm">
       <a
         href="/"
         onClick={(e) => navClick(e, "/")}
