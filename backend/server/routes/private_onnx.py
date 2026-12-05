@@ -56,6 +56,9 @@ def get_user_onnx_meta(
         "actions": info.get("actions", []),
         "accuracy": info.get("accuracy"),
         "tries": info.get("tries"),
+        "input_dim": info.get("input_dim"),
+        "layer_shape": info.get("layer_shape"),
+        "telemetry": info.get("telemetry"),
     }
 
     if model_key and str(model_key).endswith(".json"):

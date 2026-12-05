@@ -1,6 +1,11 @@
+import * as ort from "onnxruntime-web";
 import type { CreatePredictorOptions, ModelPredictor } from "@/types/model";
 import type { RLModelSavePayload } from "@/types/rl";
 import { savePrivateRLModel } from "@/services/privateApi";
+import { getGameDefinition } from "@/constants/games";
+import { DEFAULT_DQN_FEATURE_DIM, encodeStateVector } from "./model";
+
+ort.env.wasm.wasmPaths = "/ort/";
 
 export { DQNModelVisualizer } from "./visualizers/model";
 export { DQNPlaybackVisualizer } from "./visualizers/playback";
@@ -17,27 +22,48 @@ export {
 } from "./model";
 export type { DQNAgentOptions, DQNTableEntry, DQNTelemetry } from "./model";
 
-export function createDQNPredictor(opts: CreatePredictorOptions): ModelPredictor {
-  const qTable: Record<string, Record<string, number>> =
-    opts.meta?.q_table ||
-    opts.meta?.policy?.qTableSnapshot ||
-    opts.meta?.dqn_policy?.qTableSnapshot ||
-    {};
-  const extractRLState = opts.extractRLState;
-  const serializeRLState = opts.serializeRLState;
+export async function createDQNPredictor(opts: CreatePredictorOptions): Promise<ModelPredictor> {
+  if (!opts.modelBytes) {
+    throw new Error("ONNX binary is required for DQN inference");
+  }
 
-  return ({ engine }) => {
-    if (!extractRLState || !serializeRLState) return "none";
-    const state = extractRLState(engine);
-    const key = serializeRLState(state);
-    const qvals = qTable[key];
-    if (!qvals) return "none";
-    let bestAction = "none";
+  const session = await ort.InferenceSession.create(opts.modelBytes);
+  const inputName = session.inputNames[0];
+  const outputName = session.outputNames[0];
+  const actions: string[] = Array.isArray(opts.meta?.actions) && opts.meta.actions.length > 0
+    ? opts.meta.actions
+    : ["none", "jump", "duck"];
+  const inputDim = Number(
+    opts.meta?.input_dim || opts.meta?.layer_shape?.[0] || DEFAULT_DQN_FEATURE_DIM
+  );
+  const gameDef = opts.meta?.game_id ? getGameDefinition(opts.meta.game_id) : undefined;
+  const adapter = gameDef?.adapter;
+
+  return async ({ engine, rawFeatures }) => {
+    let obs: Record<string, any> | undefined;
+    if (rawFeatures && typeof rawFeatures === "object") {
+      const { action: _action, ...rest } = rawFeatures;
+      obs = rest;
+    } else if (adapter?.snapshot && engine) {
+      const snap = adapter.snapshot(engine, "none");
+      if (snap && typeof snap === "object") {
+        const { action: _action, ...rest } = snap as Record<string, any>;
+        obs = rest;
+      }
+    }
+
+    const encoded = encodeStateVector(obs ?? {}, undefined, inputDim);
+    const inputTensor = new ort.Tensor("float32", new Float32Array(encoded), [1, inputDim]);
+    const results = await session.run({ [inputName]: inputTensor });
+    const qValues = results[outputName].data as Float32Array | number[];
+
+    let bestAction = actions[0] ?? "none";
     let maxQ = -Infinity;
-    for (const [act, val] of Object.entries(qvals)) {
-      if (val > maxQ) {
-        maxQ = val;
-        bestAction = act;
+    for (let i = 0; i < actions.length; i++) {
+      const q = Number(qValues[i] ?? -Infinity);
+      if (Number.isFinite(q) && q > maxQ) {
+        maxQ = q;
+        bestAction = actions[i];
       }
     }
     return bestAction;
@@ -45,18 +71,12 @@ export function createDQNPredictor(opts: CreatePredictorOptions): ModelPredictor
 }
 
 export async function saveDQNModel(payload: RLModelSavePayload): Promise<any> {
-  const qTable =
-    payload.policy && typeof payload.policy === "object" && "qTableSnapshot" in payload.policy
-      ? payload.policy.qTableSnapshot
-      : payload.policy;
-
   return savePrivateRLModel(
     {
       model_name: payload.modelName,
       model_type: "dqn",
       game_id: payload.gameId,
       policy: payload.policy,
-      q_table: qTable || {},
       actions: payload.actions,
       features: payload.features || [],
       tries: payload.tries,

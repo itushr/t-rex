@@ -2,16 +2,23 @@ import { useEffect, useState } from "react";
 import { fetchModelInfo } from "@/services/api";
 import { getPrivateModelInfo } from "@/services/privateApi";
 import type { ModelInfo } from "@/types/model";
-import type { DQNTableEntry } from "../../model/dqnAgent";
+import type { DQNTelemetry } from "../../model/dqnAgent";
 
 export interface DQNModelVisualizerProps {
   modelName: string;
   isPrivate?: boolean;
 }
 
+interface DQNModelInfo extends ModelInfo {
+  layer_shape?: number[];
+  input_dim?: number;
+  param_count?: number;
+  tries?: number;
+  telemetry?: DQNTelemetry;
+}
+
 export function DQNModelVisualizer({ modelName, isPrivate = false }: DQNModelVisualizerProps) {
-  const [info, setInfo] = useState<ModelInfo | null>(null);
-  const [filter, setFilter] = useState("");
+  const [info, setInfo] = useState<DQNModelInfo | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -24,77 +31,106 @@ export function DQNModelVisualizer({ modelName, isPrivate = false }: DQNModelVis
       .catch(() => setLoading(false));
   }, [modelName, isPrivate]);
 
-  const rawEntries: DQNTableEntry<string>[] =
-    (info as any)?.qtable_entries || (info as any)?.entries || [];
-  const entries = rawEntries.filter((e) =>
-    e.stateKey?.toLowerCase().includes(filter.toLowerCase())
-  );
+  const shape = info?.layer_shape ?? [info?.input_dim || 64, 64, 32, info?.actions?.length || 3];
+  const layerNames = ["Recorder Input", "Dense 1 (ReLU)", "Dense 2 (ReLU)", "Q-Values (Linear)"];
+  const telemetry = info?.telemetry;
 
   return (
     <div className="flex flex-col h-full w-full overflow-hidden text-foreground bg-background">
       <header className="border-b border-border px-4 py-2.5 flex items-center justify-between flex-wrap gap-3 bg-background z-20">
         <div className="flex items-center gap-3">
-          <span className="font-semibold text-sm">{(info as any)?.model_name || modelName}</span>
+          <span className="font-semibold text-sm">{info?.model_name || modelName}</span>
           <span className="border border-border rounded px-2 py-0.5 text-xs text-muted-foreground uppercase">
-            DQN Policy (TensorFlow.js)
+            DQN Neural Network (ONNX)
           </span>
           {isPrivate && (
             <span className="bg-primary text-primary-foreground rounded px-2 py-0.5 text-xs font-mono">
               Private
             </span>
           )}
-          <span className="text-xs text-muted-foreground">{entries.length} States</span>
         </div>
-        <input
-          type="text"
-          placeholder="Filter states..."
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          className="bg-card border border-border rounded px-2.5 py-1 text-xs outline-none focus:border-primary w-48 font-mono"
-        />
+        <span className="text-xs font-mono text-muted-foreground">
+          {info?.tries !== undefined ? `${info.tries} Episodes` : ""}
+        </span>
       </header>
-      <div className="flex-1 overflow-auto p-4 max-w-4xl mx-auto w-full">
+      <div className="flex-1 overflow-auto p-6 max-w-4xl mx-auto w-full space-y-4">
         {loading ? (
           <div className="flex items-center justify-center h-48 text-xs text-muted-foreground">
-            Loading DQN policy...
+            Loading DQN ONNX model...
           </div>
-        ) : entries.length === 0 ? (
+        ) : !info ? (
           <div className="border border-dashed border-border rounded p-8 text-center text-xs text-muted-foreground">
-            No evaluated state entries found matching "{filter}".
+            Unable to load DQN model metadata.
           </div>
         ) : (
-          <div className="border border-border rounded bg-card overflow-hidden">
-            <table className="w-full border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-border bg-background text-muted-foreground text-[10px] uppercase font-mono text-left">
-                  <th className="p-2.5">State Representation</th>
-                  <th className="p-2.5">Best Action</th>
-                  <th className="p-2.5 text-right">Max Q</th>
-                  <th className="p-2.5 text-right">Predicted Q-Values</th>
-                </tr>
-              </thead>
-              <tbody>
-                {entries.map((e, idx) => (
-                  <tr key={idx} className="border-b border-border hover:bg-accent/40 transition-colors">
-                    <td className="p-2.5 font-mono text-primary">{e.stateKey}</td>
-                    <td className="p-2.5">
-                      <span className="px-2 py-0.5 rounded font-mono font-semibold bg-primary/20 text-primary border border-primary/40 uppercase">
-                        {e.bestAction}
-                      </span>
-                    </td>
-                    <td className="p-2.5 font-mono text-right font-medium">
-                      {e.bestValue?.toFixed(3)}
-                    </td>
-                    <td className="p-2.5 font-mono text-right text-muted-foreground">
-                      {Object.entries(e.values || {})
-                        .map(([act, val]) => `${act}: ${(val as number).toFixed(2)}`)
-                        .join(" | ")}
-                    </td>
-                  </tr>
+          <>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-xs">
+              <div className="p-3 rounded-xl bg-card border border-border">
+                <div className="text-[10px] text-muted-foreground uppercase">Format</div>
+                <div className="font-semibold mt-1">ONNX (Float32)</div>
+              </div>
+              <div className="p-3 rounded-xl bg-card border border-border">
+                <div className="text-[10px] text-muted-foreground uppercase">Parameters</div>
+                <div className="font-semibold mt-1">
+                  {(info.param_count ?? telemetry?.paramCount)?.toLocaleString() ?? "—"}
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-card border border-border">
+                <div className="text-[10px] text-muted-foreground uppercase">Train Steps</div>
+                <div className="font-semibold mt-1">{telemetry?.trainSteps ?? "—"}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-card border border-border">
+                <div className="text-[10px] text-muted-foreground uppercase">Last Huber Loss</div>
+                <div className="font-semibold mt-1 text-emerald-400">
+                  {telemetry?.lastLoss !== null && telemetry?.lastLoss !== undefined
+                    ? telemetry.lastLoss.toFixed(4)
+                    : "—"}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-card border border-border space-y-3 font-mono text-xs">
+              <div className="text-[11px] uppercase text-muted-foreground">Network Topology</div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {shape.map((units, idx) => (
+                  <div key={idx} className="p-3 rounded-lg bg-background border border-border text-center">
+                    <div className="text-[10px] text-muted-foreground">{layerNames[idx] || `Layer ${idx}`}</div>
+                    <div className="text-base font-bold mt-1">{units}</div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs">
+              <div className="p-4 rounded-xl bg-card border border-border">
+                <div className="text-[10px] text-muted-foreground uppercase mb-2">
+                  Output Q-Value Actions ({info.actions?.length ?? 0})
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(info.actions || []).map((act) => (
+                    <span
+                      key={act}
+                      className="px-2 py-0.5 rounded bg-background border border-border uppercase"
+                    >
+                      {act}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="p-4 rounded-xl bg-card border border-border">
+                <div className="text-[10px] text-muted-foreground uppercase mb-2">
+                  Recorder Input Features ({info.features?.length ?? 0})
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(info.features || []).map((feat) => (
+                    <span key={feat} className="px-2 py-0.5 rounded bg-background border border-border">
+                      {feat}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </>
         )}
       </div>
     </div>

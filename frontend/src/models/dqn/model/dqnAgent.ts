@@ -476,16 +476,6 @@ export class DQNAgent<S = any, A extends string = string> {
   }
 
   public serializePolicy(): Record<string, any> {
-    const entries = this.getTableEntries();
-    const qTableSnapshot: Record<string, Record<string, number>> = {};
-    for (const e of entries) {
-      const row: Record<string, number> = {};
-      for (const act of this.actions) {
-        row[act] = Number((e.values[act] ?? 0).toFixed(5));
-      }
-      qTableSnapshot[e.stateKey] = row;
-    }
-
     const weights = this.onlineNet.getWeights().map((w) => ({
       shape: [...w.shape],
       data: Array.from(w.dataSync()).map((v) => Number(v.toFixed(6))),
@@ -494,9 +484,9 @@ export class DQNAgent<S = any, A extends string = string> {
     return {
       modelType: "dqn",
       telemetry: this.getTelemetry(),
+      inputDim: this.inputDim,
       layerShape: [this.inputDim, this.hiddenUnits, Math.max(16, Math.round(this.hiddenUnits / 2)), this.actions.length],
       weights,
-      qTableSnapshot,
     };
   }
 

@@ -304,23 +304,66 @@ class RestructuredBackendTests(unittest.TestCase):
         self.assertEqual(onnx_bin.status_code, 200)
         self.assertGreater(len(onnx_bin.content), 20)
 
-        # RL model save (q_learning & dqn) with pickle=None, dataset=None
+        # RL model save: DQN must export & store a real ONNX neural network (no q_table)
+        import numpy as np
+        import onnxruntime as ort
+
+        rng = np.random.default_rng(42)
+        w1 = rng.normal(0, 0.2, size=(64, 8)).astype(np.float32)
+        b1 = np.zeros(8, dtype=np.float32)
+        w2 = rng.normal(0, 0.2, size=(8, 4)).astype(np.float32)
+        b2 = np.zeros(4, dtype=np.float32)
+        w3 = rng.normal(0, 0.2, size=(4, 2)).astype(np.float32)
+        b3 = np.array([0.1, -0.1], dtype=np.float32)
+
         rl_res = self.client.post(
             "/api/private/models/save-rl",
             json={
                 "model_type": "dqn",
                 "game_id": "t-rex",
-                "policy": {"qTableSnapshot": {"s1": {"jump": 1.2}}},
+                "policy": {
+                    "modelType": "dqn",
+                    "inputDim": 64,
+                    "layerShape": [64, 8, 4, 2],
+                    "weights": [
+                        {"shape": [64, 8], "data": w1.flatten().tolist()},
+                        {"shape": [8], "data": b1.tolist()},
+                        {"shape": [8, 4], "data": w2.flatten().tolist()},
+                        {"shape": [4], "data": b2.tolist()},
+                        {"shape": [4, 2], "data": w3.flatten().tolist()},
+                        {"shape": [2], "data": b3.tolist()},
+                    ],
+                    "telemetry": {"episodes": 4, "trainSteps": 12, "lastLoss": 0.05},
+                },
                 "actions": ["none", "jump"],
                 "features": ["speed", "obstacle1_x"],
                 "tries": 4,
             },
         )
-        self.assertEqual(rl_res.status_code, 200)
+        self.assertEqual(rl_res.status_code, 200, rl_res.text)
+        rl_id = rl_res.json()["id"]
         rl_meta = rl_res.json()["metadata"]
         self.assertEqual(rl_meta["model_type"], "dqn")
+        self.assertTrue(rl_meta["model"].endswith(f"{rl_id}.onnx"))
         self.assertIsNone(rl_meta["pickle"])
         self.assertIsNone(rl_meta["dataset"])
+
+        # Verify saved DQN ONNX binary runs numerically via onnxruntime
+        dqn_onnx_res = self.client.get(f"/api/private/onnx/models/{rl_id}")
+        self.assertEqual(dqn_onnx_res.status_code, 200)
+        sess = ort.InferenceSession(dqn_onnx_res.content)
+        x_in = rng.normal(0, 1, size=(1, 64)).astype(np.float32)
+        ort_out = sess.run(None, {"float_input": x_in})[0]
+        h1 = np.maximum(0.0, x_in @ w1 + b1)
+        h2 = np.maximum(0.0, h1 @ w2 + b2)
+        expected_q = h2 @ w3 + b3
+        np.testing.assert_allclose(ort_out, expected_q, rtol=1e-4, atol=1e-4)
+
+        # Verify DQN /info does not crash on binary .onnx and omits Q-table entries
+        dqn_info = self.client.get(f"/api/private/models/{rl_id}/info")
+        self.assertEqual(dqn_info.status_code, 200)
+        self.assertEqual(dqn_info.json()["layer_shape"], [64, 8, 4, 2])
+        self.assertEqual(dqn_info.json()["entries"], [])
 
         # CSV Playback save + meta + step read
         pb_res = self.client.post(

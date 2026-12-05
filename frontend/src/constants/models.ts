@@ -104,7 +104,7 @@ export const GLOBAL_MODELS: ModelDefinition[] = [
     description: "Double-DQN neural policy powered by TensorFlow.js & experience replay",
     supportsVisualization: true,
     visualizerType: "modal",
-    requiresModelBinary: false,
+    requiresModelBinary: true,
     inputSource: "recorder",
     defaultParams: { lr: 0.002, gamma: 0.95, batchSize: 32, hiddenUnits: 64, epsilonDecay: 0.93 },
     modelVisualizer: lazy(() => import("../models/dqn/visualizers/model")),

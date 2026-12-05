@@ -69,6 +69,8 @@ def _load_bundle(db: Session, user_id: str, file_id: str) -> tuple[Any, Dict[str
     model_key = meta.get("model")
     if not model_key:
         raise HTTPException(status_code=404, detail="Model artifact missing")
+    if str(model_key).endswith(".onnx"):
+        return rec, {"model_type": meta.get("model_type", "dqn"), **(meta.get("info") or {})}
     return rec, json.loads(storage.get_bytes(model_key).decode("utf-8"))
 
 
@@ -244,6 +246,11 @@ def get_user_model_info(
         "features": info.get("features", b.get("features", [])),
         "actions": info.get("actions", b.get("actions", [])),
         "entries": b.get("qtable_entries") or [],
+        "input_dim": info.get("input_dim"),
+        "layer_shape": info.get("layer_shape"),
+        "param_count": info.get("param_count"),
+        "tries": info.get("tries"),
+        "telemetry": info.get("telemetry"),
     }
 
 
