@@ -12,25 +12,12 @@ export function NotFound() {
         >
           404
         </div>
-        <p className="text-sm text-muted-foreground">
-          Page not found. Pick a game to play or explore in the browser.
+        <p
+          style={{ fontFamily: "'Press Start 2P', monospace" }}
+          className="text-sm text-muted-foreground uppercase tracking-widest"
+        >
+          Page not found
         </p>
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigateTo("/")}
-            className="px-5 py-2 rounded-full border border-border bg-card text-foreground text-xs font-medium hover:bg-muted/50 transition-colors cursor-pointer"
-          >
-            Home
-          </button>
-          <button
-            type="button"
-            onClick={() => navigateTo("/try-web")}
-            className="px-5 py-2 rounded-full bg-primary text-primary-foreground text-xs font-medium hover:opacity-90 transition-opacity cursor-pointer"
-          >
-            Try Web
-          </button>
-        </div>
       </div>
     </div>
   );
