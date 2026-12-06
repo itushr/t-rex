@@ -44,7 +44,24 @@ export class OnnxPacmanAutoplay {
       this.isBusy = true;
       try {
         const raw = extractCurrentPacmanFeatures();
-        const action = await this.loaded.predict({ engine: ctrl, rawFeatures: raw });
+        const win = typeof window !== "undefined" ? (window as any) : null;
+        const canMove = typeof win?.canMovePacman === "function" ? win.canMovePacman : null;
+        const dirPairs: Array<[string, number]> = [
+          ["up", 4],
+          ["down", 2],
+          ["left", 3],
+          ["right", 1],
+        ];
+        const legalActions = canMove
+          ? dirPairs.filter(([, code]) => Boolean(canMove(code))).map(([name]) => name)
+          : ["up", "down", "left", "right"];
+        const validActions = legalActions.length > 0 ? legalActions : ["up", "down", "left", "right"];
+
+        const action = await this.loaded.predict({
+          engine: ctrl,
+          rawFeatures: raw,
+          validActions,
+        });
 
         if (action && action !== "none") {
           ctrl.dispatchAction(action);

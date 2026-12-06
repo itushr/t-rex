@@ -118,9 +118,11 @@ def save_user_rl_model(
         r2_key = make_r2_key(user_id, gid, "models", f"{file_id}.onnx")
         get_storage().put_bytes(r2_key, onnx_bytes, "application/octet-stream")
         telemetry = policy.get("telemetry") if isinstance(policy, dict) else None
+        normalization = policy.get("normalization") if isinstance(policy, dict) else None
+        feature_order = (policy.get("featureOrder") if isinstance(policy, dict) else None) or feats
         info: Dict[str, Any] = {
             "tries": tries,
-            "features": feats,
+            "features": feature_order,
             "actions": acts,
             "input_dim": input_dim,
             "layer_shape": layer_shape,
@@ -128,6 +130,8 @@ def save_user_rl_model(
                 int(np.prod(w["shape"])) for w in (policy.get("weights") or []) if isinstance(w, dict) and w.get("shape")
             ),
         }
+        if isinstance(normalization, dict):
+            info["normalization"] = normalization
         if isinstance(telemetry, dict):
             info["telemetry"] = telemetry
     else:

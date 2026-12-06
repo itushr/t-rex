@@ -15,6 +15,8 @@ export function createDQNAgent<S = any, A extends string = string>(
     stateSize: opts.stateSize,
     serializeState: opts.serializeState,
     toFeatureVector: opts.toFeatureVector,
+    featureOrder: opts.featureOrder,
+    normalization: opts.normalization,
   });
 
   return {
@@ -40,8 +42,11 @@ export function createDQNAgent<S = any, A extends string = string>(
     recordStep: (t: RLTransition<S, A>) => {
       agent.recordStep(t.state, t.action, t.reward, t.nextState, t.nextValidActions, t.done);
     },
-    endEpisode: (terminalPenalty: number) => {
-      agent.onEpisodeEnd(terminalPenalty);
+    endEpisode: (terminalPenalty: number, meta?: { won?: boolean; score?: number }) => {
+      agent.onEpisodeEnd(terminalPenalty, meta);
+    },
+    setScore: (score: number) => {
+      agent.setScore(score);
     },
     getInspectData: () => ({
       entries: agent.getTableEntries(),

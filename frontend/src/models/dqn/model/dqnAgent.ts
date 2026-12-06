@@ -29,6 +29,8 @@ export interface DQNAgentOptions<S = any, A extends string = string> {
   stateSize?: number;
   serializeState?: (state: S) => string;
   toFeatureVector?: (state: S) => number[];
+  featureOrder?: string[];
+  normalization?: Record<string, any>;
 }
 
 export interface DQNTableEntry<A extends string = string> {
@@ -43,6 +45,12 @@ export interface DQNTelemetry {
   framework: string;
   backend: string;
   episodes: number;
+  wins: number;
+  winRate: number;
+  episodeReward: number;
+  lastEpisodeReward: number;
+  score: number;
+  avgQValue: number;
   trainSteps: number;
   totalSteps: number;
   replaySize: number;
@@ -81,6 +89,8 @@ export class DQNAgent<S = any, A extends string = string> {
 
   private serializeStateFn?: (state: S) => string;
   private toFeatureVectorFn?: (state: S) => number[];
+  private featureOrder?: string[];
+  private normalization?: Record<string, any>;
   private replay: ReplayBuffer;
   private onlineNet!: tf.Sequential;
   private targetNet!: tf.Sequential;
@@ -92,6 +102,12 @@ export class DQNAgent<S = any, A extends string = string> {
   private stepCount = 0;
   private trainSteps = 0;
   private episodes = 0;
+  private wins = 0;
+  private episodeReward = 0;
+  private lastEpisodeReward = 0;
+  private currentScore = 0;
+  private qValueSum = 0;
+  private qValueCount = 0;
   private lastLoss: number | null = null;
 
   constructor(opts: DQNAgentOptions<S, A>) {
@@ -109,6 +125,8 @@ export class DQNAgent<S = any, A extends string = string> {
     this.inputDim = opts.stateSize ?? DEFAULT_DQN_FEATURE_DIM;
     this.serializeStateFn = opts.serializeState;
     this.toFeatureVectorFn = opts.toFeatureVector;
+    this.featureOrder = opts.featureOrder ? [...opts.featureOrder] : undefined;
+    this.normalization = opts.normalization ? { ...opts.normalization } : undefined;
     this.replay = new ReplayBuffer(opts.replayCapacity ?? 5000);
 
     this.buildNetworks();
@@ -218,11 +236,18 @@ export class DQNAgent<S = any, A extends string = string> {
     const candidates = validActions.length > 0 ? validActions : this.actions;
     const { stateVec } = this.encode(state);
 
+    const qArr = this.predictVector(stateVec);
+    const finiteQ = qArr.filter((v) => Number.isFinite(v));
+    if (finiteQ.length > 0) {
+      const meanQ = finiteQ.reduce((s, v) => s + v, 0) / finiteQ.length;
+      this.qValueSum += meanQ;
+      this.qValueCount += 1;
+    }
+
     let chosen = candidates[0];
     if (Math.random() < this.epsilon) {
       chosen = candidates[Math.floor(Math.random() * candidates.length)];
     } else {
-      const qArr = this.predictVector(stateVec);
       let bestVal = -Infinity;
       let bestList: A[] = [];
       for (const act of candidates) {
@@ -245,6 +270,12 @@ export class DQNAgent<S = any, A extends string = string> {
     return chosen;
   }
 
+  public setScore(score: number): void {
+    if (Number.isFinite(score)) {
+      this.currentScore = score;
+    }
+  }
+
   public recordStep(
     state: S,
     action: A,
@@ -261,7 +292,9 @@ export class DQNAgent<S = any, A extends string = string> {
     const validSet = new Set(nextValidActions.length > 0 ? nextValidActions : this.actions);
     const nextValidMask = this.actions.map((a) => validSet.has(a));
 
-    const clippedReward = Math.max(-25, Math.min(25, Number.isFinite(reward) ? reward : 0));
+    const safeReward = Number.isFinite(reward) ? reward : 0;
+    const clippedReward = Math.max(-250, Math.min(250, safeReward));
+    this.episodeReward += safeReward;
 
     this.replay.add({
       stateVec,
@@ -348,21 +381,29 @@ export class DQNAgent<S = any, A extends string = string> {
     }
   }
 
-  public onEpisodeEnd(terminalPenalty: number): void {
+  public onEpisodeEnd(terminalPenalty: number, meta?: { won?: boolean; score?: number }): void {
+    const safeTerminal = Number.isFinite(terminalPenalty) ? terminalPenalty : 0;
+    const clippedTerminal = Math.max(-250, Math.min(250, safeTerminal));
     if (this.lastStateVec !== null && this.lastActionIdx !== null) {
       this.replay.add({
         stateVec: this.lastStateVec,
         actionIdx: this.lastActionIdx,
-        reward: Math.max(-25, Math.min(25, terminalPenalty)),
+        reward: clippedTerminal,
         nextStateVec: this.lastStateVec,
         nextValidMask: this.actions.map(() => false),
         done: true,
       });
     }
-    this.replay.applyTerminalShaping(terminalPenalty, this.gamma);
+    this.replay.applyTerminalShaping(clippedTerminal, this.gamma);
     this.lastStateVec = null;
     this.lastActionIdx = null;
     this.episodes += 1;
+    if (meta?.won) this.wins += 1;
+    if (typeof meta?.score === "number" && Number.isFinite(meta.score)) {
+      this.currentScore = meta.score;
+    }
+    this.lastEpisodeReward = Number((this.episodeReward + safeTerminal).toFixed(3));
+    this.episodeReward = 0;
 
     // Extra gradient passes at episode end to consolidate terminal feedback
     if (this.replay.size >= Math.min(this.batchSize, 12)) {
@@ -418,6 +459,12 @@ export class DQNAgent<S = any, A extends string = string> {
       framework: "TensorFlow.js",
       backend: tf.getBackend() || "cpu",
       episodes: this.episodes,
+      wins: this.wins,
+      winRate: this.episodes > 0 ? Number((this.wins / this.episodes).toFixed(4)) : 0,
+      episodeReward: Number(this.episodeReward.toFixed(3)),
+      lastEpisodeReward: this.lastEpisodeReward,
+      score: this.currentScore,
+      avgQValue: this.qValueCount > 0 ? Number((this.qValueSum / this.qValueCount).toFixed(4)) : 0,
       trainSteps: this.trainSteps,
       totalSteps: this.stepCount,
       replaySize: this.replay.size,
@@ -486,6 +533,8 @@ export class DQNAgent<S = any, A extends string = string> {
       telemetry: this.getTelemetry(),
       inputDim: this.inputDim,
       layerShape: [this.inputDim, this.hiddenUnits, Math.max(16, Math.round(this.hiddenUnits / 2)), this.actions.length],
+      featureOrder: this.featureOrder,
+      normalization: this.normalization,
       weights,
     };
   }
@@ -498,6 +547,12 @@ export class DQNAgent<S = any, A extends string = string> {
     this.stepCount = 0;
     this.trainSteps = 0;
     this.episodes = 0;
+    this.wins = 0;
+    this.episodeReward = 0;
+    this.lastEpisodeReward = 0;
+    this.currentScore = 0;
+    this.qValueSum = 0;
+    this.qValueCount = 0;
     this.lastLoss = null;
     this.epsilon = 0.35;
     this.buildNetworks();

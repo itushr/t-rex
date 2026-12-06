@@ -1,41 +1,61 @@
 import { FeatureOption } from "../../../types/train";
 
+const GHOST_NAMES = [
+  { id: "blinky", label: "Blinky" },
+  { id: "pinky", label: "Pinky" },
+  { id: "inky", label: "Inky" },
+  { id: "clyde", label: "Clyde" },
+] as const;
+
+const DIRS = [
+  { id: "up", label: "Up" },
+  { id: "down", label: "Down" },
+  { id: "left", label: "Left" },
+  { id: "right", label: "Right" },
+] as const;
+
 export const PACMAN_FEATURES: FeatureOption[] = [
-  // Grid coordinates
-  { id: "pacman_tile_x", label: "Pac-Man Grid X", desc: "Grid column of Pac-Man (0 to 27)", category: "Pac-Man Grid" },
-  { id: "pacman_tile_y", label: "Pac-Man Grid Y", desc: "Grid row of Pac-Man (0 to 30)", category: "Pac-Man Grid" },
-  { id: "pacman_dir", label: "Pac-Man Direction", desc: "Current direction (1=Right, 2=Down, 3=Left, 4=Up)", category: "Pac-Man Grid" },
+  // A. Pac-Man Information (6 features)
+  { id: "pacman_x", label: "Pac-Man Grid X", desc: "Normalized grid X coordinate [0, 1]", category: "Pac-Man" },
+  { id: "pacman_y", label: "Pac-Man Grid Y", desc: "Normalized grid Y coordinate [0, 1]", category: "Pac-Man" },
+  { id: "pacman_dir_up", label: "Pac-Man Dir Up", desc: "One-hot movement direction Up (0 or 1)", category: "Pac-Man" },
+  { id: "pacman_dir_down", label: "Pac-Man Dir Down", desc: "One-hot movement direction Down (0 or 1)", category: "Pac-Man" },
+  { id: "pacman_dir_left", label: "Pac-Man Dir Left", desc: "One-hot movement direction Left (0 or 1)", category: "Pac-Man" },
+  { id: "pacman_dir_right", label: "Pac-Man Dir Right", desc: "One-hot movement direction Right (0 or 1)", category: "Pac-Man" },
 
-  // Legal actions (Wall collision sensors)
-  { id: "can_move_up", label: "Can Move Up", desc: "1 if path is open upward, 0 if blocked by wall", category: "Legal Moves" },
-  { id: "can_move_down", label: "Can Move Down", desc: "1 if path is open downward, 0 if blocked by wall", category: "Legal Moves" },
-  { id: "can_move_left", label: "Can Move Left", desc: "1 if path is open leftward, 0 if blocked by wall", category: "Legal Moves" },
-  { id: "can_move_right", label: "Can Move Right", desc: "1 if path is open rightward, 0 if blocked by wall", category: "Legal Moves" },
+  // B. Ghost Information (4 ghosts x 9 = 36 features)
+  ...GHOST_NAMES.flatMap(({ id, label }) => [
+    { id: `${id}_dx`, label: `${label} dX`, desc: `Normalized horizontal distance to ${label} [-1, 1]`, category: "Ghosts" },
+    { id: `${id}_dy`, label: `${label} dY`, desc: `Normalized vertical distance to ${label} [-1, 1]`, category: "Ghosts" },
+    { id: `${id}_dir_up`, label: `${label} Dir Up`, desc: `${label} moving Up (0 or 1)`, category: "Ghosts" },
+    { id: `${id}_dir_down`, label: `${label} Dir Down`, desc: `${label} moving Down (0 or 1)`, category: "Ghosts" },
+    { id: `${id}_dir_left`, label: `${label} Dir Left`, desc: `${label} moving Left (0 or 1)`, category: "Ghosts" },
+    { id: `${id}_dir_right`, label: `${label} Dir Right`, desc: `${label} moving Right (0 or 1)`, category: "Ghosts" },
+    { id: `${id}_distance`, label: `${label} Distance`, desc: `Normalized Euclidean distance to ${label} [0, 1]`, category: "Ghosts" },
+    { id: `${id}_vulnerable`, label: `${label} Vulnerable`, desc: `1 if ${label} is frightened/vulnerable, else 0`, category: "Ghosts" },
+    { id: `${id}_active`, label: `${label} Active`, desc: `1 if ${label} is active in maze, else 0`, category: "Ghosts" },
+  ]),
 
-  // Immediate neighbor vision (0=empty, 1=wall, 2=egg, 3=energizer, 4-9=ghosts)
-  { id: "tile_up_type", label: "Tile Above Type", desc: "Object type in tile directly above", category: "Local Vision" },
-  { id: "tile_down_type", label: "Tile Below Type", desc: "Object type in tile directly below", category: "Local Vision" },
-  { id: "tile_left_type", label: "Tile Left Type", desc: "Object type in tile directly to left", category: "Local Vision" },
-  { id: "tile_right_type", label: "Tile Right Type", desc: "Object type in tile directly to right", category: "Local Vision" },
+  // C. Nearby Environment (4 directions x 4 = 16 features)
+  ...DIRS.flatMap(({ id, label }) => [
+    { id: `adj_${id}_wall`, label: `Adj ${label} Wall`, desc: `1 if wall blocks ${label}, else 0`, category: "Nearby Environment" },
+    { id: `adj_${id}_pellet`, label: `Adj ${label} Pellet`, desc: `1 if normal pellet is ${label}, else 0`, category: "Nearby Environment" },
+    { id: `adj_${id}_power_pellet`, label: `Adj ${label} Power Pellet`, desc: `1 if power pellet is ${label}, else 0`, category: "Nearby Environment" },
+    { id: `adj_${id}_ghost`, label: `Adj ${label} Ghost`, desc: `1 if ghost occupies ${label} cell, else 0`, category: "Nearby Environment" },
+  ]),
 
-  // Ghost proximity
-  { id: "closest_ghost_dist", label: "Closest Ghost Distance", desc: "Distance in tiles to the nearest ghost", category: "Ghost Proximity" },
-  { id: "closest_ghost_state", label: "Closest Ghost State", desc: "0=chase/dangerous, 1=frightened/edible, 2=eaten", category: "Ghost Proximity" },
-  { id: "closest_ghost_dx", label: "Closest Ghost Relative X", desc: "Relative tile X offset to nearest ghost", category: "Ghost Proximity" },
-  { id: "closest_ghost_dy", label: "Closest Ghost Relative Y", desc: "Relative tile Y offset to nearest ghost", category: "Ghost Proximity" },
-  { id: "blinky_dist", label: "Blinky Distance", desc: "Distance to Blinky (red)", category: "Ghost Proximity" },
-  { id: "pinky_dist", label: "Pinky Distance", desc: "Distance to Pinky (pink)", category: "Ghost Proximity" },
-  { id: "inky_dist", label: "Inky Distance", desc: "Distance to Inky (cyan)", category: "Ghost Proximity" },
-  { id: "clyde_dist", label: "Clyde Distance", desc: "Distance to Clyde (orange)", category: "Ghost Proximity" },
+  // D. Target Information (6 features)
+  { id: "target_pellet_dx", label: "Target Pellet dX", desc: "Normalized X delta to nearest reachable pellet [-1, 1]", category: "Targets" },
+  { id: "target_pellet_dy", label: "Target Pellet dY", desc: "Normalized Y delta to nearest reachable pellet [-1, 1]", category: "Targets" },
+  { id: "target_pellet_distance", label: "Target Pellet Manhattan Dist", desc: "Normalized Manhattan distance to nearest reachable pellet [0, 1]", category: "Targets" },
+  { id: "target_power_pellet_dx", label: "Target Power Pellet dX", desc: "Normalized X delta to nearest reachable power pellet [-1, 1]", category: "Targets" },
+  { id: "target_power_pellet_dy", label: "Target Power Pellet dY", desc: "Normalized Y delta to nearest reachable power pellet [-1, 1]", category: "Targets" },
+  { id: "target_power_pellet_distance", label: "Target Power Pellet Manhattan Dist", desc: "Normalized Manhattan distance to nearest reachable power pellet [0, 1]", category: "Targets" },
 
-  // Collectibles proximity
-  { id: "nearest_egg_dist", label: "Nearest Egg Distance", desc: "Tile distance to closest normal pellet", category: "Collectibles" },
-  { id: "nearest_egg_dx", label: "Nearest Egg Relative X", desc: "Relative tile X offset to closest pellet", category: "Collectibles" },
-  { id: "nearest_egg_dy", label: "Nearest Egg Relative Y", desc: "Relative tile Y offset to closest pellet", category: "Collectibles" },
-  { id: "nearest_energizer_dist", label: "Nearest Energizer Distance", desc: "Tile distance to closest power pellet", category: "Collectibles" },
-  { id: "pellets_remaining", label: "Pellets Remaining", desc: "Total uneaten pellets on board", category: "Collectibles" },
-
-  // Pixel legacy coordinates
-  { id: "pacman_x", label: "Pac-Man Pixel X", desc: "Exact pixel X coordinate", category: "Continuous State" },
-  { id: "pacman_y", label: "Pac-Man Pixel Y", desc: "Exact pixel Y coordinate", category: "Continuous State" },
+  // E. Additional Game Information (5 features)
+  { id: "remaining_pellets", label: "Remaining Pellets", desc: "Normalized remaining normal pellets [0, 1]", category: "Game State" },
+  { id: "power_mode_active", label: "Power Mode Active", desc: "1 if power mode is active, else 0", category: "Game State" },
+  { id: "power_mode_remaining", label: "Power Mode Remaining", desc: "Normalized remaining power mode duration [0, 1]", category: "Game State" },
+  { id: "lives_remaining", label: "Lives Remaining", desc: "Normalized remaining lives [0, 1]", category: "Game State" },
+  { id: "current_level", label: "Current Level", desc: "Normalized current maze level [0, 1]", category: "Game State" },
 ];

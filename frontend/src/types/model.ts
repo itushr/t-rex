@@ -37,6 +37,7 @@ export interface ModelPredictInput {
   engine?: any;
   featureVector?: Float32Array;
   rawFeatures?: Record<string, any>;
+  validActions?: string[];
 }
 
 export type ModelPredictor = (input: ModelPredictInput) => Promise<string> | string;

@@ -251,6 +251,7 @@ def get_user_model_info(
         "param_count": info.get("param_count"),
         "tries": info.get("tries"),
         "telemetry": info.get("telemetry"),
+        "normalization": info.get("normalization"),
     }
 
 

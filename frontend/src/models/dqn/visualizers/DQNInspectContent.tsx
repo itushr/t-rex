@@ -55,10 +55,33 @@ export function DQNInspectContent({
                 : "Warmup"}
             </div>
             <div className="text-[10px] text-neutral-400">
-              ε = {(telemetry?.epsilon ?? 0.35).toFixed(3)}
+              ε = {(telemetry?.epsilon ?? 0.35).toFixed(3)} · Q̄ = {(telemetry?.avgQValue ?? 0).toFixed(2)}
             </div>
           </div>
         </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="p-2.5 rounded-xl bg-neutral-900/70 border border-neutral-800">
+              <div className="text-[10px] text-neutral-400">Ep Reward</div>
+              <div className="text-white font-semibold mt-0.5">{(telemetry?.episodeReward ?? 0).toFixed(1)}</div>
+              <div className="text-[10px] text-neutral-400">Prev: {(telemetry?.lastEpisodeReward ?? 0).toFixed(1)}</div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-neutral-900/70 border border-neutral-800">
+              <div className="text-[10px] text-neutral-400">Score</div>
+              <div className="text-white font-semibold mt-0.5">{telemetry?.score ?? 0}</div>
+              <div className="text-[10px] text-neutral-400">Current ep</div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-neutral-900/70 border border-neutral-800">
+              <div className="text-[10px] text-neutral-400">Win Rate</div>
+              <div className="text-emerald-400 font-semibold mt-0.5">{((telemetry?.winRate ?? 0) * 100).toFixed(1)}%</div>
+              <div className="text-[10px] text-neutral-400">{telemetry?.wins ?? 0} / {telemetry?.episodes ?? 0}</div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-neutral-900/70 border border-neutral-800">
+              <div className="text-[10px] text-neutral-400">Avg Q-Value</div>
+              <div className="text-white font-semibold mt-0.5">{(telemetry?.avgQValue ?? 0).toFixed(3)}</div>
+              <div className="text-[10px] text-neutral-400">Online net</div>
+            </div>
+          </div>
 
         <div className="p-3 rounded-xl bg-neutral-900/50 border border-neutral-800 space-y-2">
           <div className="flex items-center justify-between text-[11px] text-neutral-300">
@@ -131,6 +154,15 @@ export function DQNInspectContent({
           </span>
           <span>
             ε: <strong className="text-white">{telemetry.epsilon.toFixed(3)}</strong>
+          </span>
+          <span>
+            EpR: <strong className="text-white">{telemetry.episodeReward.toFixed(1)}</strong>
+          </span>
+          <span>
+            Q̄: <strong className="text-white">{telemetry.avgQValue.toFixed(2)}</strong>
+          </span>
+          <span>
+            Win: <strong className="text-emerald-400">{(telemetry.winRate * 100).toFixed(0)}%</strong>
           </span>
         </div>
       )}

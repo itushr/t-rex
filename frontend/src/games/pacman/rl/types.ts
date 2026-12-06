@@ -1,14 +1,18 @@
 export type PacmanRLAction = "up" | "down" | "left" | "right";
 
 export interface PacmanRewardConfig {
-  survive: number;
-  eat_pellet: number;
-  eat_energizer: number;
+  collect_pellet: number;
+  collect_power_pellet: number;
   eat_ghost: number;
-  ghost_penalty: number;
-  move_toward_food: number;
+  complete_level: number;
+  move_closer_pellet: number;
+  move_farther_pellet: number;
+  death_penalty: number;
+  wall_collision: number;
+  stationary: number;
   danger_proximity: number;
-  wall_bump: number;
+  escape_ghost: number;
+  approach_vulnerable_ghost: number;
 }
 
 export interface PacmanRLConfig {

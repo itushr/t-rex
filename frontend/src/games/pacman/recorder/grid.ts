@@ -6,7 +6,7 @@
  * 0 = nothing (walkable empty corridor)
  * 1 = wall
  * 2 = egg (normal pellet)
- * 3 = corner dot (energizer / super bubble)
+ * 3 = corner dot (energizer / power bubble)
  * 4 = pinky
  * 5 = blinky
  * 6 = inky
@@ -18,6 +18,10 @@
 
 export const GRID_COLS = 28;
 export const GRID_ROWS = 31;
+export const MAX_GRID_COL = GRID_COLS - 1;
+export const MAX_GRID_ROW = GRID_ROWS - 1;
+export const MAX_MANHATTAN_DIST = MAX_GRID_COL + MAX_GRID_ROW;
+export const MAX_EUCLIDEAN_DIST = Math.hypot(MAX_GRID_COL, MAX_GRID_ROW);
 
 const TILE_X_ORIGIN = 30;
 const TILE_Y_ORIGIN = 26;
@@ -25,6 +29,7 @@ const TILE_X_STEP = (518 - 30) / 25; // 19.52 (exact BUBBLES_GAP)
 const TILE_Y_STEP = (522 - 26) / 28; // 17.714... (29 lines across 26..522)
 
 export interface ParsedBubble {
+  key: string;
   x: number;
   y: number;
   row: number;
@@ -33,9 +38,31 @@ export interface ParsedBubble {
   eaten: boolean;
 }
 
+export interface ReachableTargetInfo {
+  col: number;
+  row: number;
+  dx: number;
+  dy: number;
+  manhattanDist: number;
+  bfsDist: number;
+  key: string;
+}
+
+export interface MazeTargetScan {
+  nearestPellet: ReachableTargetInfo | null;
+  nearestPowerPellet: ReachableTargetInfo | null;
+  normalPelletsRemaining: number;
+  normalPelletsTotal: number;
+  powerPelletsRemaining: number;
+  activeNormalKeys: string[];
+  activePowerKeys: string[];
+  normalTileSet: Set<string>;
+  powerTileSet: Set<string>;
+}
+
 export function parseBubbleEntry(entry: unknown): ParsedBubble | null {
   if (typeof entry !== "string") return null;
-  // Format from bubbles.js: "x,y;line;bubble;type;eaten"
+  // Format from pacmanCore bubbles: "x,y;line;bubble;type;eaten"
   const parts = entry.split(";");
   if (parts.length < 5) return null;
   const coords = parts[0].split(",");
@@ -46,11 +73,15 @@ export function parseBubbleEntry(entry: unknown): ParsedBubble | null {
   const bubbleCol = Number(parts[2]);
   if (Number.isNaN(x) || Number.isNaN(y)) return null;
 
+  const row = !Number.isNaN(line) && line >= 1 && line <= 29 ? line : pixelToTile(x, y).row;
+  const col = !Number.isNaN(bubbleCol) && bubbleCol >= 1 && bubbleCol <= 26 ? bubbleCol : pixelToTile(x, y).col;
+
   return {
+    key: `${col},${row}`,
     x,
     y,
-    row: !Number.isNaN(line) && line >= 1 && line <= 29 ? line : pixelToTile(x, y).row,
-    col: !Number.isNaN(bubbleCol) && bubbleCol >= 1 && bubbleCol <= 26 ? bubbleCol : pixelToTile(x, y).col,
+    row,
+    col,
     isSuper: parts[3] === "s",
     eaten: parts[4] === "1",
   };
@@ -66,6 +97,27 @@ export function tileToPixel(col: number, row: number): { x: number; y: number } 
   const x = TILE_X_ORIGIN + (col - 1) * TILE_X_STEP;
   const y = TILE_Y_ORIGIN + (row - 1) * TILE_Y_STEP;
   return { x, y };
+}
+
+/**
+ * Returns the adjacent tile coordinate for direction delta (dx, dy),
+ * handling the horizontal wrap-around tunnel on row 14.
+ */
+export function stepTileWithTunnel(
+  col: number,
+  row: number,
+  dx: number,
+  dy: number
+): { col: number; row: number } | null {
+  const nextRow = row + dy;
+  if (nextRow < 0 || nextRow >= GRID_ROWS) return null;
+  let nextCol = col + dx;
+  if (nextRow === 14) {
+    nextCol = (nextCol + GRID_COLS) % GRID_COLS;
+  } else if (nextCol < 0 || nextCol >= GRID_COLS) {
+    return null;
+  }
+  return { col: nextCol, row: nextRow };
 }
 
 // Pre-computed static wall matrix (1 = wall, 0 = walkable path)
@@ -115,6 +167,133 @@ export function getStaticMazeGrid(): number[][] {
     cachedStaticMaze = grid;
   }
   return grid.map((r) => [...r]);
+}
+
+function isGhostHouseInterior(col: number, row: number): boolean {
+  return row >= 12 && row <= 15 && col >= 11 && col <= 16;
+}
+
+/**
+ * Computes BFS shortest-path reachability from Pac-Man's current tile to all
+ * active normal pellets and power pellets, handling wrap tunnels and unreachable cells.
+ */
+export function scanMazeTargets(
+  staticGrid: number[][],
+  pacCol: number,
+  pacRow: number,
+  bubblesArray: unknown[]
+): MazeTargetScan {
+  const normalTileSet = new Set<string>();
+  const powerTileSet = new Set<string>();
+  const activeNormalKeys: string[] = [];
+  const activePowerKeys: string[] = [];
+  const normalTargets = new Map<string, ParsedBubble>();
+  const powerTargets = new Map<string, ParsedBubble>();
+
+  let normalPelletsTotal = 0;
+  for (const rawBubble of bubblesArray) {
+    const b = parseBubbleEntry(rawBubble);
+    if (!b) continue;
+    if (!b.isSuper) normalPelletsTotal++;
+    if (b.eaten) continue;
+    if (b.isSuper) {
+      powerTileSet.add(b.key);
+      activePowerKeys.push(b.key);
+      powerTargets.set(b.key, b);
+    } else {
+      normalTileSet.add(b.key);
+      activeNormalKeys.push(b.key);
+      normalTargets.set(b.key, b);
+    }
+  }
+
+  let nearestPellet: ReachableTargetInfo | null = null;
+  let nearestPowerPellet: ReachableTargetInfo | null = null;
+
+  if (activeNormalKeys.length > 0 || activePowerKeys.length > 0) {
+    const visited = new Uint8Array(GRID_ROWS * GRID_COLS);
+    const queueCol = new Int16Array(GRID_ROWS * GRID_COLS);
+    const queueRow = new Int16Array(GRID_ROWS * GRID_COLS);
+    const queueDist = new Int16Array(GRID_ROWS * GRID_COLS);
+
+    let head = 0;
+    let tail = 0;
+    const startIdx = pacRow * GRID_COLS + pacCol;
+    visited[startIdx] = 1;
+    queueCol[tail] = pacCol;
+    queueRow[tail] = pacRow;
+    queueDist[tail] = 0;
+    tail++;
+
+    const DIRS = [
+      [0, -1],
+      [0, 1],
+      [-1, 0],
+      [1, 0],
+    ];
+
+    while (head < tail) {
+      const c = queueCol[head];
+      const r = queueRow[head];
+      const d = queueDist[head];
+      head++;
+
+      const key = `${c},${r}`;
+      if (!nearestPellet && normalTargets.has(key)) {
+        const dx = c - pacCol;
+        const dy = r - pacRow;
+        nearestPellet = {
+          col: c,
+          row: r,
+          dx,
+          dy,
+          manhattanDist: Math.abs(dx) + Math.abs(dy),
+          bfsDist: d,
+          key,
+        };
+      }
+      if (!nearestPowerPellet && powerTargets.has(key)) {
+        const dx = c - pacCol;
+        const dy = r - pacRow;
+        nearestPowerPellet = {
+          col: c,
+          row: r,
+          dx,
+          dy,
+          manhattanDist: Math.abs(dx) + Math.abs(dy),
+          bfsDist: d,
+          key,
+        };
+      }
+      if (nearestPellet && nearestPowerPellet) break;
+
+      for (let i = 0; i < 4; i++) {
+        const nxt = stepTileWithTunnel(c, r, DIRS[i][0], DIRS[i][1]);
+        if (!nxt) continue;
+        if (staticGrid[nxt.row][nxt.col] === 1) continue;
+        if (isGhostHouseInterior(nxt.col, nxt.row)) continue;
+        const idx = nxt.row * GRID_COLS + nxt.col;
+        if (visited[idx]) continue;
+        visited[idx] = 1;
+        queueCol[tail] = nxt.col;
+        queueRow[tail] = nxt.row;
+        queueDist[tail] = d + 1;
+        tail++;
+      }
+    }
+  }
+
+  return {
+    nearestPellet,
+    nearestPowerPellet,
+    normalPelletsRemaining: activeNormalKeys.length,
+    normalPelletsTotal: Math.max(normalPelletsTotal, activeNormalKeys.length, 1),
+    powerPelletsRemaining: activePowerKeys.length,
+    activeNormalKeys,
+    activePowerKeys,
+    normalTileSet,
+    powerTileSet,
+  };
 }
 
 export function extractPacmanGrid(customWin?: any): number[][] {

@@ -89,14 +89,17 @@ export function useReinforcementSession(
       agentRef.current = null;
       return;
     }
+    const passEnvVectors = !useRecorder || Boolean(env.useEnvFeaturesForRecorder);
     agentRef.current = modelDef.createRLAgent({
       actions: configRef.current.actions,
       alpha: configRef.current.alpha,
       gamma: configRef.current.gamma,
       nStep: env.nStep,
       serializeState: useRecorder ? undefined : env.serializeState,
-      toFeatureVector: useRecorder ? undefined : env.toFeatureVector,
-      stateSize: useRecorder ? undefined : env.stateSize,
+      toFeatureVector: passEnvVectors ? env.toFeatureVector : undefined,
+      stateSize: passEnvVectors ? env.stateSize : undefined,
+      featureOrder: env.featureOrder,
+      normalization: env.normalization,
     });
     prevStateRef.current = null;
     prevObsRef.current = null;
@@ -120,7 +123,7 @@ export function useReinforcementSession(
       throw new Error(`Saving is not supported for model: ${modelDef?.name || modelId}`);
     }
     const featureNames = useRecorder
-      ? gameDef?.features?.map((f) => f.id) ?? []
+      ? envRef.current?.featureOrder ?? gameDef?.features?.map((f) => f.id) ?? []
       : envRef.current?.defaultConfig?.stateDefs?.map((s) => s.key) ??
         gameDef?.features?.map((f) => f.id) ??
         [];
@@ -129,6 +132,7 @@ export function useReinforcementSession(
       policy: agentRef.current.serializePolicy(),
       actions: configRef.current.actions,
       features: featureNames,
+      normalization: envRef.current?.normalization,
       tries,
     });
   }, [modelDef, gameDef?.id, gameDef?.features, gameId, modelId, tries, useRecorder]);
@@ -144,17 +148,28 @@ export function useReinforcementSession(
 
       const isDead = env.isDead();
       const isGameOver = env.isGameOver();
+      const isLevelComplete = env.isLevelComplete ? env.isLevelComplete() : false;
+      const steps = Number(episodeCtxRef.current.steps ?? 0);
+      const maxStepsReached = Boolean(env.maxEpisodeSteps && steps >= env.maxEpisodeSteps);
 
-      if (isDead || isGameOver) {
+      if (isDead || isGameOver || isLevelComplete || maxStepsReached) {
         if (!crashedHandledRef.current) {
           crashedHandledRef.current = true;
-          agent.endEpisode(env.calcTerminalPenalty(configRef.current));
+          episodeCtxRef.current.levelCompleted = isLevelComplete;
+          episodeCtxRef.current.maxStepsReached = maxStepsReached && !isDead && !isGameOver && !isLevelComplete;
+          const terminalReward = env.calcTerminalReward
+            ? env.calcTerminalReward(episodeCtxRef.current, configRef.current)
+            : env.calcTerminalPenalty(configRef.current);
+          agent.endEpisode(terminalReward, {
+            won: isLevelComplete,
+            score: env.getScore ? env.getScore() : undefined,
+          });
           prevStateRef.current = null;
           prevObsRef.current = null;
           prevActionRef.current = null;
         }
 
-        if (isGameOver && repeat && !restartTimerRef.current) {
+        if ((isGameOver || isLevelComplete || maxStepsReached) && repeat && !restartTimerRef.current) {
           restartTimerRef.current = setTimeout(() => {
             restartTimerRef.current = null;
             crashedHandledRef.current = false;
@@ -169,6 +184,11 @@ export function useReinforcementSession(
 
       crashedHandledRef.current = false;
       if (!env.isPlaying(gameStatusRef.current)) return;
+
+      episodeCtxRef.current.steps = steps + 1;
+      if (agent.setScore && env.getScore) {
+        agent.setScore(env.getScore());
+      }
 
       const currState = env.extractState();
       const currObs = extractObservation(currState);

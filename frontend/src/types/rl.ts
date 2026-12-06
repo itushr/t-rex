@@ -33,7 +33,8 @@ export interface RLAgentInstance<S = any, A extends string = string> {
   updateConfig: (cfg: RLConfig<A>) => void;
   selectAction: (state: S, validActions: A[]) => A;
   recordStep: (transition: RLTransition<S, A>) => void;
-  endEpisode: (terminalPenalty: number) => void;
+  endEpisode: (terminalPenalty: number, meta?: { won?: boolean; score?: number }) => void;
+  setScore?: (score: number) => void;
   getInspectData: () => RLInspectData;
   serializePolicy: () => Record<string, any>;
   reset: () => void;
@@ -47,6 +48,8 @@ export interface RLAgentInitOptions<S = any, A extends string = string> {
   serializeState?: (state: S) => string;
   toFeatureVector?: (state: S) => number[];
   stateSize?: number;
+  featureOrder?: string[];
+  normalization?: Record<string, any>;
 }
 
 export interface RLConfigContentProps {
@@ -71,6 +74,7 @@ export interface RLModelSavePayload {
   policy: any;
   actions: string[];
   features?: string[];
+  normalization?: Record<string, any>;
   tries: number;
 }
 
@@ -80,7 +84,11 @@ export interface GameRLEnvironment<S = any, A extends string = string> {
   tickMs?: number;
   nStep?: number;
   restartDelayMs?: number;
+  maxEpisodeSteps?: number;
   stateSize?: number;
+  featureOrder?: string[];
+  normalization?: Record<string, any>;
+  useEnvFeaturesForRecorder?: boolean;
   extractState: () => S;
   serializeState: (state: S) => string;
   toFeatureVector?: (state: S) => number[];
@@ -94,8 +102,11 @@ export interface GameRLEnvironment<S = any, A extends string = string> {
     cfg: RLConfig<A>
   ) => number;
   calcTerminalPenalty: (cfg: RLConfig<A>) => number;
+  calcTerminalReward?: (episodeCtx: Record<string, any>, cfg: RLConfig<A>) => number;
+  getScore?: () => number;
   isPlaying: (gameStatus: GameStatus) => boolean;
   isDead: () => boolean;
   isGameOver: () => boolean;
+  isLevelComplete?: () => boolean;
   onEpisodeStart?: (episodeCtx: Record<string, any>) => void;
 }

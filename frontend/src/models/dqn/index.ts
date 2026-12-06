@@ -30,16 +30,23 @@ export async function createDQNPredictor(opts: CreatePredictorOptions): Promise<
   const session = await ort.InferenceSession.create(opts.modelBytes);
   const inputName = session.inputNames[0];
   const outputName = session.outputNames[0];
-  const actions: string[] = Array.isArray(opts.meta?.actions) && opts.meta.actions.length > 0
-    ? opts.meta.actions
-    : ["none", "jump", "duck"];
+  const actions: string[] =
+    Array.isArray(opts.meta?.actions) && opts.meta.actions.length > 0
+      ? opts.meta.actions
+      : ["none", "jump", "duck"];
+  const features: string[] = Array.isArray(opts.meta?.features) ? opts.meta.features : [];
+  const normalization = opts.meta?.normalization || {};
+  const isOrderedNumeric =
+    normalization?.mode === "ordered_numeric" && features.length > 0;
   const inputDim = Number(
-    opts.meta?.input_dim || opts.meta?.layer_shape?.[0] || DEFAULT_DQN_FEATURE_DIM
+    opts.meta?.input_dim ||
+      opts.meta?.layer_shape?.[0] ||
+      (isOrderedNumeric ? features.length : DEFAULT_DQN_FEATURE_DIM)
   );
   const gameDef = opts.meta?.game_id ? getGameDefinition(opts.meta.game_id) : undefined;
   const adapter = gameDef?.adapter;
 
-  return async ({ engine, rawFeatures }) => {
+  return async ({ engine, rawFeatures, validActions }) => {
     let obs: Record<string, any> | undefined;
     if (rawFeatures && typeof rawFeatures === "object") {
       const { action: _action, ...rest } = rawFeatures;
@@ -52,18 +59,38 @@ export async function createDQNPredictor(opts: CreatePredictorOptions): Promise<
       }
     }
 
-    const encoded = encodeStateVector(obs ?? {}, undefined, inputDim);
-    const inputTensor = new ort.Tensor("float32", new Float32Array(encoded), [1, inputDim]);
+    let tensorVec: Float32Array;
+    if (isOrderedNumeric) {
+      const ordered = new Float32Array(inputDim);
+      const safeObs = obs ?? {};
+      for (let i = 0; i < inputDim; i++) {
+        const featKey = features[i];
+        const v = featKey ? Number(safeObs[featKey] ?? 0) : 0;
+        ordered[i] = Number.isFinite(v) ? v : 0;
+      }
+      tensorVec = ordered;
+    } else {
+      tensorVec = new Float32Array(encodeStateVector(obs ?? {}, undefined, inputDim));
+    }
+
+    const inputTensor = new ort.Tensor("float32", tensorVec, [1, inputDim]);
     const results = await session.run({ [inputName]: inputTensor });
     const qValues = results[outputName].data as Float32Array | number[];
 
-    let bestAction = actions[0] ?? "none";
+    const allowedSet =
+      Array.isArray(validActions) && validActions.length > 0
+        ? new Set(validActions.map((a) => String(a).toLowerCase()))
+        : null;
+
+    let bestAction = validActions?.[0] ?? actions[0] ?? "none";
     let maxQ = -Infinity;
     for (let i = 0; i < actions.length; i++) {
+      const act = actions[i];
+      if (allowedSet && !allowedSet.has(act.toLowerCase())) continue;
       const q = Number(qValues[i] ?? -Infinity);
       if (Number.isFinite(q) && q > maxQ) {
         maxQ = q;
-        bestAction = actions[i];
+        bestAction = act;
       }
     }
     return bestAction;
@@ -71,12 +98,20 @@ export async function createDQNPredictor(opts: CreatePredictorOptions): Promise<
 }
 
 export async function saveDQNModel(payload: RLModelSavePayload): Promise<any> {
+  const policy =
+    payload.policy && typeof payload.policy === "object"
+      ? {
+          ...payload.policy,
+          ...(payload.normalization ? { normalization: payload.normalization } : {}),
+        }
+      : payload.policy;
+
   return savePrivateRLModel(
     {
       model_name: payload.modelName,
       model_type: "dqn",
       game_id: payload.gameId,
-      policy: payload.policy,
+      policy,
       actions: payload.actions,
       features: payload.features || [],
       tries: payload.tries,
