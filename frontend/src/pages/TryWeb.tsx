@@ -76,7 +76,7 @@ function GameCard({
             href={imitationHref}
             onClick={(e) => handleOptionClick(e, imitationHref)}
             style={{ fontFamily: "'Press Start 2P', monospace" }}
-            className="flex items-center justify-center bg-red-600/85 hover:bg-red-600/95 text-white text-[10px] sm:text-xs font-bold transition-colors cursor-pointer select-none px-2 text-center"
+            className="flex items-center justify-center bg-black/60 hover:bg-black/75 text-white text-[10px] sm:text-[10px] tracking-widest transition-colors cursor-pointer select-none px-2 text-center border-black/75"
           >
             IMMITATION
           </a>
@@ -84,7 +84,7 @@ function GameCard({
             href={reinforcementHref}
             onClick={(e) => handleOptionClick(e, reinforcementHref)}
             style={{ fontFamily: "'Press Start 2P', monospace" }}
-            className="flex items-center justify-center bg-blue-600/85 hover:bg-blue-600/95 text-white text-[10px] sm:text-xs font-bold transition-colors cursor-pointer select-none px-2 text-center"
+            className="flex items-center justify-center bg-black/60 hover:bg-black/75 text-white text-[10px] sm:text-[10px] tracking-widest transition-colors cursor-pointer select-none px-2 text-center"
           >
             REINFORCEMENT
           </a>
