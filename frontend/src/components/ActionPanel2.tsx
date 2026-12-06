@@ -14,6 +14,8 @@ interface ActionPanel2Props {
     gameStatus?: GameStatus;
     onTogglePlayPause?: () => void;
     tries?: number;
+    repeat?: boolean;
+    onToggleRepeat?: () => void;
     isLoading?: boolean;
 }
 
@@ -21,6 +23,8 @@ export default function ActionPanel2({
     gameStatus = "paused",
     onTogglePlayPause,
     tries = 1,
+    repeat = true,
+    onToggleRepeat,
     isLoading = false,
 }: ActionPanel2Props) {
     const [hide, setHide] = useState(false);
@@ -73,10 +77,10 @@ export default function ActionPanel2({
                     }
 
                     <ActionPanelButton
-                        icon={<Reload />}
+                        icon={repeat ? <Reload /> : <NoReload />}
                         tooltip="Auto retry"
                         shortcut={["R"]}
-                        onClick={() => alert("Auto retry")}
+                        onClick={onToggleRepeat}
                     />
 
                     <ActionPanelButton

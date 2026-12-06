@@ -84,6 +84,8 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
         gameStatus={gameStatus}
         onTogglePlayPause={handlePlayToggle}
         tries={rl?.tries ?? 1}
+        repeat={rl?.repeat ?? true}
+        onToggleRepeat={() => rl?.setRepeat((p: boolean) => !p)}
         isLoading={isGameLoading}
       />
       {isInspectOpen && InspectModal && rl && (
