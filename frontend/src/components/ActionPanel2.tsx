@@ -69,97 +69,99 @@ export default function ActionPanel2({
 
     return (
         <>
-        <div className={`bottom-10 w-full flex justify-center select-none ${hide ? "hidden" : "fixed"}`}>
-            {expand &&
-                <div className="flex items-center">
-                    <div className="bg-black text-white px-6 h-16 rounded-l-[36px] rounded-r-[6px] [corner-shape:round_bevel_bevel_round] flex items-center gap-7.5">
-                        <ActionPanelButton
-                            icon={isPlaying ? <Pause /> : <Play />}
-                            tooltip={isPlaying ? "Pause gameplay" : "Resume gameplay"}
-                            shortcut={["P"]}
-                            onClick={handleTogglePlayPause}
-                        />
+            <div className={`bottom-10 w-full flex justify-center select-none ${hide ? "hidden" : "fixed"}`}>
+                <div className="flex justify-center bg-white rounded-[36px] p-px">
+                    {expand &&
+                        <div className="flex items-center">
+                            <div className="bg-black text-white px-6 h-16 rounded-l-[36px] rounded-r-[6px] [corner-shape:round_bevel_bevel_round] flex items-center gap-7.5">
+                                <ActionPanelButton
+                                    icon={isPlaying ? <Pause /> : <Play />}
+                                    tooltip={isPlaying ? "Pause gameplay" : "Resume gameplay"}
+                                    shortcut={["P"]}
+                                    onClick={handleTogglePlayPause}
+                                />
 
-                        <div
-                            className="font-pixel text-[21px]"
-                            style={{ fontFamily: "'Press Start 2P', monospace" }}
-                        >
-                            {formattedTries}
+                                <div
+                                    className="font-pixel text-[21px]"
+                                    style={{ fontFamily: "'Press Start 2P', monospace" }}
+                                >
+                                    {formattedTries}
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    <div className="flex items-center">
+                        <div className={`bg-black text-white px-6 h-16 ${expand ? "rounded-r-[36px] rounded-l-[6px] [corner-shape:bevel_round_round_bevel]" : "rounded-[36px]"} flex items-center gap-7.5`}>
+                            {!expand &&
+                                <ActionPanelButton
+                                    icon={<Play />}
+                                    tooltip="Start gameplay"
+                                    shortcut={["P"]}
+                                    onClick={handleStartGameplay}
+                                />
+                            }
+
+                            <ActionPanelButton
+                                icon={repeat ? <Reload /> : <NoReload />}
+                                tooltip="Auto retry"
+                                shortcut={["R"]}
+                                onClick={onToggleRepeat}
+                            />
+
+                            <ActionPanelButton
+                                icon={soundEnabled ? <Sound size={34} /> : <NoSound size={34} />}
+                                tooltip={soundEnabled ? "Disable Sound" : "Enable Sound"}
+                                shortcut={["M"]}
+                                onClick={onToggleSound}
+                            />
+
+                            <ActionPanelButton
+                                icon={<Setting />}
+                                tooltip="Configuration"
+                                shortcut={["C"]}
+                                onClick={() => setIsConfigOpen((v) => !v)}
+                            />
+
+                            <ActionPanelButton
+                                icon={<Chip />}
+                                tooltip="Visualizer"
+                                shortcut={["V"]}
+                                onClick={onVisualize}
+                            />
+
+                            <ActionPanelButton
+                                icon={isSaving ? <DiamondLoader /> : <Next />}
+                                tooltip="Save model"
+                                shortcut={["S"]}
+                                onClick={isSaving ? undefined : onSaveModel}
+                            />
                         </div>
                     </div>
                 </div>
-            }
 
-            <div className="flex items-center">
-                <div className={`bg-black text-white px-6 h-16 ${expand ? "rounded-r-[36px] rounded-l-[6px] [corner-shape:bevel_round_round_bevel]" : "rounded-[36px]"} flex items-center gap-7.5`}>
-                    {!expand &&
+                <div className="flex items-center">
+                    <div className="bg-black text-white size-10 rounded-full ml-[1.5px] border border-white">
                         <ActionPanelButton
-                            icon={<Play />}
-                            tooltip="Start gameplay"
-                            shortcut={["P"]}
-                            onClick={handleStartGameplay}
+                            icon={<Close size={18} />}
+                            onClick={() => { setHide(!hide) }}
+                            tooltip="Close panel"
+                            tooltipSide="right"
+                            shortcut={["X"]}
                         />
-                    }
-
-                    <ActionPanelButton
-                        icon={repeat ? <Reload /> : <NoReload />}
-                        tooltip="Auto retry"
-                        shortcut={["R"]}
-                        onClick={onToggleRepeat}
-                    />
-
-                    <ActionPanelButton
-                        icon={soundEnabled ? <Sound size={34} /> : <NoSound size={34} />}
-                        tooltip={soundEnabled ? "Disable Sound" : "Enable Sound"}
-                        shortcut={["M"]}
-                        onClick={onToggleSound}
-                    />
-
-                    <ActionPanelButton
-                        icon={<Setting />}
-                        tooltip="Configuration"
-                        shortcut={["C"]}
-                        onClick={() => setIsConfigOpen((v) => !v)}
-                    />
-
-                    <ActionPanelButton
-                        icon={<Chip />}
-                        tooltip="Visualizer"
-                        shortcut={["V"]}
-                        onClick={onVisualize}
-                    />
-
-                    <ActionPanelButton
-                        icon={isSaving ? <DiamondLoader /> : <Next />}
-                        tooltip="Save model"
-                        shortcut={["S"]}
-                        onClick={isSaving ? undefined : onSaveModel}
-                    />
+                    </div>
                 </div>
             </div>
-
-            <div className="flex items-center">
-                <div className="bg-black text-white size-10 rounded-full ml-[1.5px]">
-                    <ActionPanelButton
-                        icon={<Close size={18} />}
-                        onClick={() => { setHide(!hide) }}
-                        tooltip="Close panel"
-                        tooltipSide="right"
-                        shortcut={["X"]}
-                    />
-                </div>
-            </div>
-        </div>
-        {rlConfig && onSaveRLConfig && (
-            <RLConfigModal
-                isOpen={isConfigOpen}
-                onClose={() => setIsConfigOpen(false)}
-                config={rlConfig}
-                onSave={onSaveRLConfig}
-                modelId={selectedModel}
-                onSelectModel={onSelectModel}
-            />
-        )}
+            {rlConfig && onSaveRLConfig && (
+                <RLConfigModal
+                    isOpen={isConfigOpen}
+                    onClose={() => setIsConfigOpen(false)}
+                    config={rlConfig}
+                    onSave={onSaveRLConfig}
+                    modelId={selectedModel}
+                    onSelectModel={onSelectModel}
+                />
+            )}
         </>
     );
 }
