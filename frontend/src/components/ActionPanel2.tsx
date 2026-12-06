@@ -7,10 +7,37 @@ import { Setting } from "./icons/Setting";
 import { Reload } from "./icons/Reload";
 import { Play } from "./icons/Play";
 import { Pause } from "./icons/Pause";
+import type { GameStatus } from "../games/types";
+import { NoReload } from "./icons/NoReload";
 
-export default function ActionPanel2() {
+interface ActionPanel2Props {
+    gameStatus?: GameStatus;
+    onTogglePlayPause?: () => void;
+    tries?: number;
+    isLoading?: boolean;
+}
+
+export default function ActionPanel2({
+    gameStatus = "paused",
+    onTogglePlayPause,
+    tries = 1,
+    isLoading = false,
+}: ActionPanel2Props) {
     const [hide, setHide] = useState(false);
-    const [expand, setExpand] = useState(true);
+    const [expand, setExpand] = useState(false);
+    const isPlaying = gameStatus === "playing";
+    const formattedTries = String(Math.max(1, tries)).padStart(3, "0");
+
+    const handleStartGameplay = () => {
+        if (isLoading) return;
+        setExpand(true);
+        if (!isPlaying) onTogglePlayPause?.();
+    };
+
+    const handleTogglePlayPause = () => {
+        if (isLoading) return;
+        onTogglePlayPause?.();
+    };
 
     return (
         <div className={`bottom-10 w-full flex justify-center select-none ${hide ? "hidden" : "fixed"}`}>
@@ -18,17 +45,17 @@ export default function ActionPanel2() {
                 <div className="flex items-center">
                     <div className="bg-black text-white px-6 h-16 rounded-l-[36px] rounded-r-[6px] [corner-shape:round_bevel_bevel_round] flex items-center gap-7.5">
                         <ActionPanelButton
-                            icon={<Pause />}
-                            tooltip="Pause gameplay"
+                            icon={isPlaying ? <Pause /> : <Play />}
+                            tooltip={isPlaying ? "Pause gameplay" : "Resume gameplay"}
                             shortcut={["P"]}
-                            onClick={() => setExpand(false)}
+                            onClick={handleTogglePlayPause}
                         />
 
                         <div
                             className="font-pixel text-[21px]"
                             style={{ fontFamily: "'Press Start 2P', monospace" }}
                         >
-                            061
+                            {formattedTries}
                         </div>
                     </div>
                 </div>
@@ -41,7 +68,7 @@ export default function ActionPanel2() {
                             icon={<Play />}
                             tooltip="Start gameplay"
                             shortcut={["P"]}
-                            onClick={() => setExpand(true)}
+                            onClick={handleStartGameplay}
                         />
                     }
 

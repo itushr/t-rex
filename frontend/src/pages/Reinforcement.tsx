@@ -80,7 +80,12 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
         onSaveRLConfig={rl?.updateConfig} showVisualize={true} onVisualize={handleVisualize}
         selectedModel={selectedModel} onSelectModel={setSelectedModel} onForward={handleSaveModel}
         isForwardLoading={isSaving} isLoading={isGameLoading} /> */}
-      <ActionPanel2 />
+      <ActionPanel2
+        gameStatus={gameStatus}
+        onTogglePlayPause={handlePlayToggle}
+        tries={rl?.tries ?? 1}
+        isLoading={isGameLoading}
+      />
       {isInspectOpen && InspectModal && rl && (
         <Suspense fallback={null}>
           <InspectModal
