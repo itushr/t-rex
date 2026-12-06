@@ -7,8 +7,12 @@ import { Setting } from "./icons/Setting";
 import { Reload } from "./icons/Reload";
 import { Play } from "./icons/Play";
 import { Pause } from "./icons/Pause";
+import { RLConfigModal } from "./actionpanel/RLConfigModal";
 import type { GameStatus } from "../games/types";
+import type { RLConfig } from "@/types/rl";
 import { NoReload } from "./icons/NoReload";
+import { Sound } from "./icons/Sound";
+import { NoSound } from "./icons/NoSound";
 
 interface ActionPanel2Props {
     gameStatus?: GameStatus;
@@ -16,6 +20,11 @@ interface ActionPanel2Props {
     tries?: number;
     repeat?: boolean;
     onToggleRepeat?: () => void;
+    rlConfig?: RLConfig;
+    onSaveRLConfig?: (cfg: RLConfig) => void;
+    selectedModel?: string;
+    onSelectModel?: (model: string) => void;
+    onVisualize?: () => void;
     isLoading?: boolean;
 }
 
@@ -25,10 +34,16 @@ export default function ActionPanel2({
     tries = 1,
     repeat = true,
     onToggleRepeat,
+    rlConfig,
+    onSaveRLConfig,
+    selectedModel,
+    onSelectModel,
+    onVisualize,
     isLoading = false,
 }: ActionPanel2Props) {
     const [hide, setHide] = useState(false);
     const [expand, setExpand] = useState(false);
+    const [isConfigOpen, setIsConfigOpen] = useState(false);
     const isPlaying = gameStatus === "playing";
     const formattedTries = String(Math.max(1, tries)).padStart(3, "0");
 
@@ -44,6 +59,7 @@ export default function ActionPanel2({
     };
 
     return (
+        <>
         <div className={`bottom-10 w-full flex justify-center select-none ${hide ? "hidden" : "fixed"}`}>
             {expand &&
                 <div className="flex items-center">
@@ -84,17 +100,24 @@ export default function ActionPanel2({
                     />
 
                     <ActionPanelButton
+                        icon={<Sound size={34} />}
+                        tooltip="Disable Sound"
+                        shortcut={["M"]}
+                        onClick={() => {}}
+                    />
+
+                    <ActionPanelButton
                         icon={<Setting />}
                         tooltip="Configuration"
                         shortcut={["C"]}
-                        onClick={() => alert("Open configuration")}
+                        onClick={() => setIsConfigOpen((v) => !v)}
                     />
 
                     <ActionPanelButton
                         icon={<Chip />}
                         tooltip="Visualizer"
                         shortcut={["V"]}
-                        onClick={() => alert("Open visualizer")}
+                        onClick={onVisualize}
                     />
 
                     <ActionPanelButton
@@ -118,5 +141,16 @@ export default function ActionPanel2({
                 </div>
             </div>
         </div>
+        {rlConfig && onSaveRLConfig && (
+            <RLConfigModal
+                isOpen={isConfigOpen}
+                onClose={() => setIsConfigOpen(false)}
+                config={rlConfig}
+                onSave={onSaveRLConfig}
+                modelId={selectedModel}
+                onSelectModel={onSelectModel}
+            />
+        )}
+        </>
     );
 }

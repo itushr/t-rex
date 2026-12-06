@@ -86,6 +86,11 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
         tries={rl?.tries ?? 1}
         repeat={rl?.repeat ?? true}
         onToggleRepeat={() => rl?.setRepeat((p: boolean) => !p)}
+        rlConfig={rl?.config}
+        onSaveRLConfig={rl?.updateConfig}
+        selectedModel={selectedModel}
+        onSelectModel={setSelectedModel}
+        onVisualize={handleVisualize}
         isLoading={isGameLoading}
       />
       {isInspectOpen && InspectModal && rl && (
