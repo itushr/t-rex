@@ -20,6 +20,8 @@ interface ActionPanel2Props {
     tries?: number;
     repeat?: boolean;
     onToggleRepeat?: () => void;
+    soundEnabled?: boolean;
+    onToggleSound?: () => void;
     rlConfig?: RLConfig;
     onSaveRLConfig?: (cfg: RLConfig) => void;
     selectedModel?: string;
@@ -34,6 +36,8 @@ export default function ActionPanel2({
     tries = 1,
     repeat = true,
     onToggleRepeat,
+    soundEnabled = true,
+    onToggleSound,
     rlConfig,
     onSaveRLConfig,
     selectedModel,
@@ -100,10 +104,10 @@ export default function ActionPanel2({
                     />
 
                     <ActionPanelButton
-                        icon={<Sound size={34} />}
-                        tooltip="Disable Sound"
+                        icon={soundEnabled ? <Sound size={34} /> : <NoSound size={34} />}
+                        tooltip={soundEnabled ? "Disable Sound" : "Enable Sound"}
                         shortcut={["M"]}
-                        onClick={() => {}}
+                        onClick={onToggleSound}
                     />
 
                     <ActionPanelButton

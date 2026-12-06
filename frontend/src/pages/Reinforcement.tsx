@@ -12,18 +12,17 @@ import ActionPanel2 from "@/components/ActionPanel2";
 export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string }) {
   const def = useMemo(() => getGameDefinition(gameId), [gameId]);
   const [gameStatus, setGameStatus] = useState<GameStatus>("paused");
-  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
   const [isGameLoading, setIsGameLoading] = useState(true);
   const [isInspectOpen, setIsInspectOpen] = useState(false);
   const [selectedModel, setSelectedModel] = useState(DEFAULT_RL_MODEL_ID);
   const [isSaving, setIsSaving] = useState(false);
-  const unmuted = useRef(false), ctrlRef = useRef<any>(null), engRef = useRef<any>(null);
+  const ctrlRef = useRef<any>(null), engRef = useRef<any>(null);
 
-  const toggleSound = useCallback(() => { unmuted.current = true; setSoundEnabled((p) => !p); }, []);
+  const toggleSound = useCallback(() => { setSoundEnabled((p) => !p); }, []);
   const handleStatusChange = useCallback((s: GameStatus) => {
     if (isGameLoading && s === "playing") { ctrlRef.current?.pause?.(); return; }
     setGameStatus(s);
-    if (!unmuted.current && s === "playing") { unmuted.current = true; setSoundEnabled(true); }
   }, [isGameLoading]);
 
   const handlePlayToggle = useCallback(() => {
@@ -31,7 +30,6 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
     if (gameStatus === "crashed") ctrlRef.current?.restart?.();
     else if (gameStatus === "playing") ctrlRef.current?.pause?.();
     else {
-      if (!unmuted.current) { unmuted.current = true; setSoundEnabled(true); }
       ctrlRef.current?.play?.();
     }
   }, [gameStatus, isGameLoading]);
@@ -86,6 +84,8 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
         tries={rl?.tries ?? 1}
         repeat={rl?.repeat ?? true}
         onToggleRepeat={() => rl?.setRepeat((p: boolean) => !p)}
+        soundEnabled={soundEnabled}
+        onToggleSound={toggleSound}
         rlConfig={rl?.config}
         onSaveRLConfig={rl?.updateConfig}
         selectedModel={selectedModel}
