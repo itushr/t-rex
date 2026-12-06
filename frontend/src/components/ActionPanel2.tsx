@@ -6,32 +6,45 @@ import { Chip } from "./icons/Chip";
 import { Setting } from "./icons/Setting";
 import { Reload } from "./icons/Reload";
 import { Play } from "./icons/Play";
+import { Pause } from "./icons/Pause";
 
 export default function ActionPanel2() {
     const [hide, setHide] = useState(false);
+    const [expand, setExpand] = useState(true);
 
     return (
         <div className={`bottom-10 w-full flex justify-center select-none ${hide ? "hidden" : "fixed"}`}>
-            <div className="flex items-center">
-                <div className="bg-black text-white px-6 h-16 rounded-l-[36px] rounded-r-[6px] [corner-shape:round_bevel_bevel_round] flex items-center gap-7.5">
-                    <ActionPanelButton
-                        icon={<Play />}
-                        tooltip="Start gameplay"
-                        shortcut={["P"]}
-                        onClick={() => alert("Start gameplay")}
-                    />
+            {expand &&
+                <div className="flex items-center">
+                    <div className="bg-black text-white px-6 h-16 rounded-l-[36px] rounded-r-[6px] [corner-shape:round_bevel_bevel_round] flex items-center gap-7.5">
+                        <ActionPanelButton
+                            icon={<Pause />}
+                            tooltip="Pause gameplay"
+                            shortcut={["P"]}
+                            onClick={() => setExpand(false)}
+                        />
 
-                    <div
-                        className="font-pixel text-[21px]"
-                        style={{ fontFamily: "'Press Start 2P', monospace" }}
-                    >
-                        061
+                        <div
+                            className="font-pixel text-[21px]"
+                            style={{ fontFamily: "'Press Start 2P', monospace" }}
+                        >
+                            061
+                        </div>
                     </div>
                 </div>
-            </div>
+            }
 
             <div className="flex items-center">
-                <div className="bg-black text-white px-6 h-16 rounded-r-[36px] rounded-l-[6px] [corner-shape:bevel_round_round_bevel] flex items-center gap-7.5">
+                <div className={`bg-black text-white px-6 h-16 ${expand ? "rounded-r-[36px] rounded-l-[6px] [corner-shape:bevel_round_round_bevel]" : "rounded-[36px]"} flex items-center gap-7.5`}>
+                    {!expand &&
+                        <ActionPanelButton
+                            icon={<Play />}
+                            tooltip="Start gameplay"
+                            shortcut={["P"]}
+                            onClick={() => setExpand(true)}
+                        />
+                    }
+
                     <ActionPanelButton
                         icon={<Reload />}
                         tooltip="Auto retry"
