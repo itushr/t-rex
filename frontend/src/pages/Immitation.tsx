@@ -74,6 +74,10 @@ export function Immitation({ gameId = DEFAULT_GAME_ID }: ImmitationProps) {
         onTogglePlayPause={handlePlayToggle}
         soundEnabled={soundEnabled}
         onToggleSound={toggleSound}
+        isRecording={rec.isRecording}
+        isRecordingPaused={rec.isRecordingPaused}
+        onToggleRecord={rec.toggleRecord}
+        onForward={rec.forwardToTrain}
         isLoading={isGameLoading}
       />
     </div>

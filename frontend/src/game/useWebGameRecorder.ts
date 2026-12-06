@@ -11,6 +11,13 @@ export function useWebGameRecorder(gameStatus: GameStatus, gameId: string = DEFA
   const [isRecording, setIsRecording] = useState(false);
   const [isRecordingPaused, setIsRecordingPaused] = useState(false);
 
+  const prevAdapterRef = useRef(adapter);
+  if (prevAdapterRef.current !== adapter) {
+    recRef.current.stop();
+    recRef.current = new GameRecorder(adapter);
+    prevAdapterRef.current = adapter;
+  }
+
   useEffect(() => {
     const rec = recRef.current;
     if (isRecording) {
