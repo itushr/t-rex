@@ -11,6 +11,8 @@ import { Camera } from "./icons/Camera";
 import { FlipDigit } from "./FlipDigit";
 import { useActionPanelTimer } from "../hooks/useActionPanelTimer";
 import type { GameStatus } from "../games/types";
+import { Home } from "./icons/Home";
+import { navigateTo } from "../utils/navigation";
 
 interface ActionPanel1Props {
     gameStatus?: GameStatus;
@@ -124,6 +126,13 @@ export default function ActionPanel1({
                                 tooltip="Start training"
                                 shortcut={["T"]}
                                 onClick={onForward}
+                            />
+
+                            <ActionPanelButton
+                                icon={<Home />}
+                                tooltip="Return home"
+                                shortcut={["H"]}
+                                onClick={() => navigateTo("/")}
                             />
                         </div>
                     </div>

@@ -15,6 +15,8 @@ import { Sound } from "./icons/Sound";
 import { NoSound } from "./icons/NoSound";
 import { DiamondLoader } from "./DiamondLoader";
 import { FlipDigit } from "./FlipDigit";
+import { Home } from "./icons/Home";
+import { navigateTo } from "../utils/navigation";
 
 interface ActionPanel2Props {
     gameStatus?: GameStatus;
@@ -138,6 +140,13 @@ export default function ActionPanel2({
                                 tooltip="Save model"
                                 shortcut={["S"]}
                                 onClick={isSaving ? undefined : onSaveModel}
+                            />
+
+                            <ActionPanelButton
+                                icon={<Home />}
+                                tooltip="Return home"
+                                shortcut={["H"]}
+                                onClick={() => navigateTo("/")}
                             />
                         </div>
                     </div>
