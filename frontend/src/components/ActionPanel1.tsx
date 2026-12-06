@@ -71,7 +71,7 @@ export default function ActionPanel1({
                                 <ActionPanelButton
                                     icon={isRecordingPaused ? <Play /> : <Pause />}
                                     tooltip={isRecordingPaused ? "Resume recording" : "Pause recording"}
-                                    shortcut={["C"]}
+                                    shortcut={["R"]}
                                     onClick={onToggleRecord}
                                 />
 
@@ -91,7 +91,7 @@ export default function ActionPanel1({
                                 <ActionPanelButton
                                     icon={<Camera />}
                                     tooltip="Start recording"
-                                    shortcut={["C"]}
+                                    shortcut={["R"]}
                                     onClick={() => {
                                         setExpand(true);
                                         if (!isRecording) onToggleRecord?.();
