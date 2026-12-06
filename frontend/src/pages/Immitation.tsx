@@ -79,7 +79,11 @@ export function Immitation({ gameId = DEFAULT_GAME_ID }: ImmitationProps) {
         onForward={rec.forwardToTrain}
         isLoading={isGameLoading}
       /> */}
-      <ActionPanel1 />
+      <ActionPanel1
+        gameStatus={gameStatus}
+        onTogglePlayPause={handlePlayToggle}
+        isLoading={isGameLoading}
+      />
     </div>
   );
 }

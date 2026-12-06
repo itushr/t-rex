@@ -1,16 +1,51 @@
 import { Close } from "./icons/Close";
 import { ActionPanelButton } from "./actionpanel/ActionPanleButton";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Next } from "./icons/Next";
 import { Play } from "./icons/Play";
 import { Pause } from "./icons/Pause";
+import { Reload } from "./icons/Reload";
 import { Sound } from "./icons/Sound";
 import { NoSound } from "./icons/NoSound";
 import { Camera } from "./icons/Camera";
+import type { GameStatus } from "../games/types";
 
-export default function ActionPanel1() {
+interface ActionPanel1Props {
+    gameStatus?: GameStatus;
+    onTogglePlayPause?: () => void;
+    isLoading?: boolean;
+}
+
+export default function ActionPanel1({
+    gameStatus = "paused",
+    onTogglePlayPause,
+    isLoading = false,
+}: ActionPanel1Props) {
     const [hide, setHide] = useState(false);
     const [expand, setExpand] = useState(false);
+    const [hasStarted, setHasStarted] = useState(false);
+
+    useEffect(() => {
+        if (gameStatus === "playing") {
+            setHasStarted(true);
+        }
+    }, [gameStatus]);
+
+    const isPlaying = gameStatus === "playing";
+    const isCrashed = gameStatus === "crashed";
+    const playPauseIcon = isCrashed ? <Reload /> : isPlaying ? <Pause /> : <Play />;
+    const playPauseTooltip = isCrashed
+        ? "Restart gameplay"
+        : !hasStarted && !isPlaying
+            ? "Start gameplay"
+            : isPlaying
+                ? "Pause gameplay"
+                : "Resume gameplay";
+
+    const handlePlayPause = () => {
+        if (isLoading) return;
+        onTogglePlayPause?.();
+    };
 
     return (
         <>
@@ -48,10 +83,10 @@ export default function ActionPanel1() {
                             }
 
                             <ActionPanelButton
-                                icon={<Play />}
-                                tooltip="Start gameplay"
+                                icon={playPauseIcon}
+                                tooltip={playPauseTooltip}
                                 shortcut={["P"]}
-                                onClick={() => { }}
+                                onClick={handlePlayPause}
                             />
 
                             <ActionPanelButton
