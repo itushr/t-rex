@@ -14,6 +14,7 @@ import { NoReload } from "./icons/NoReload";
 import { Sound } from "./icons/Sound";
 import { NoSound } from "./icons/NoSound";
 import { DiamondLoader } from "./DiamondLoader";
+import { FlipDigit } from "./FlipDigit";
 
 interface ActionPanel2Props {
     gameStatus?: GameStatus;
@@ -82,10 +83,12 @@ export default function ActionPanel2({
                                 />
 
                                 <div
-                                    className="font-pixel text-[21px]"
+                                    className="font-pixel text-[21px] flex items-center tabular-nums"
                                     style={{ fontFamily: "'Press Start 2P', monospace" }}
                                 >
-                                    {formattedTries}
+                                    {formattedTries.split("").map((c, i) => (
+                                        <FlipDigit key={i} char={c} />
+                                    ))}
                                 </div>
                             </div>
                         </div>

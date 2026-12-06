@@ -8,6 +8,7 @@ import { Reload } from "./icons/Reload";
 import { Sound } from "./icons/Sound";
 import { NoSound } from "./icons/NoSound";
 import { Camera } from "./icons/Camera";
+import { FlipDigit } from "./FlipDigit";
 import { useActionPanelTimer } from "../hooks/useActionPanelTimer";
 import type { GameStatus } from "../games/types";
 
@@ -76,10 +77,15 @@ export default function ActionPanel1({
                                 />
 
                                 <div
-                                    className="font-pixel text-[21px]"
+                                    className="font-pixel text-[21px] flex items-center tabular-nums"
                                     style={{ fontFamily: "'Press Start 2P', monospace" }}
                                 >
-                                    {`${timer.mins}:${timer.secs}:${timer.ms}`}
+                                    <FlipDigit char={timer.mins[0] || "0"} />
+                                    <FlipDigit char={timer.mins[1] || "0"} />
+                                    <span>:</span>
+                                    <FlipDigit char={timer.secs[0] || "0"} />
+                                    <FlipDigit char={timer.secs[1] || "0"} />
+                                    <span>:{timer.ms}</span>
                                 </div>
                             </div>
                         </div>
