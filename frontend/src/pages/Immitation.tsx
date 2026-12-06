@@ -13,23 +13,17 @@ export interface ImmitationProps {
 export function Immitation({ gameId = DEFAULT_GAME_ID }: ImmitationProps) {
   const def = getGameDefinition(gameId);
   const [gameStatus, setGameStatus] = useState<GameStatus>("paused");
-  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
   const [isGameLoading, setIsGameLoading] = useState(true);
-  const hasAutoUnmutedRef = useRef(false);
   const controllerRef = useRef<any>(null);
 
   const toggleSound = useCallback(() => {
-    hasAutoUnmutedRef.current = true;
     setSoundEnabled((p) => !p);
   }, []);
 
   const handleStatusChange = useCallback((nextStatus: GameStatus) => {
     if (isGameLoading && nextStatus === "playing") { controllerRef.current?.pause?.(); return; }
     setGameStatus(nextStatus);
-    if (!hasAutoUnmutedRef.current && nextStatus === "playing") {
-      hasAutoUnmutedRef.current = true;
-      setSoundEnabled(true);
-    }
   }, [isGameLoading]);
 
   const handlePlayToggle = useCallback(() => {
@@ -37,10 +31,6 @@ export function Immitation({ gameId = DEFAULT_GAME_ID }: ImmitationProps) {
     if (gameStatus === "crashed") controllerRef.current?.restart?.();
     else if (gameStatus === "playing") controllerRef.current?.pause?.();
     else {
-      if (!hasAutoUnmutedRef.current) {
-        hasAutoUnmutedRef.current = true;
-        setSoundEnabled(true);
-      }
       controllerRef.current?.play?.();
     }
   }, [gameStatus, isGameLoading]);
@@ -82,6 +72,8 @@ export function Immitation({ gameId = DEFAULT_GAME_ID }: ImmitationProps) {
       <ActionPanel1
         gameStatus={gameStatus}
         onTogglePlayPause={handlePlayToggle}
+        soundEnabled={soundEnabled}
+        onToggleSound={toggleSound}
         isLoading={isGameLoading}
       />
     </div>

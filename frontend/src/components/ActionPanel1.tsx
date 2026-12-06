@@ -13,12 +13,16 @@ import type { GameStatus } from "../games/types";
 interface ActionPanel1Props {
     gameStatus?: GameStatus;
     onTogglePlayPause?: () => void;
+    soundEnabled?: boolean;
+    onToggleSound?: () => void;
     isLoading?: boolean;
 }
 
 export default function ActionPanel1({
     gameStatus = "paused",
     onTogglePlayPause,
+    soundEnabled = true,
+    onToggleSound,
     isLoading = false,
 }: ActionPanel1Props) {
     const [hide, setHide] = useState(false);
@@ -90,10 +94,10 @@ export default function ActionPanel1({
                             />
 
                             <ActionPanelButton
-                                icon={true ? <Sound size={34} /> : <NoSound size={34} />}
-                                tooltip={true ? "Disable Sound" : "Enable Sound"}
+                                icon={soundEnabled ? <Sound size={34} /> : <NoSound size={34} />}
+                                tooltip={soundEnabled ? "Disable Sound" : "Enable Sound"}
                                 shortcut={["M"]}
-                                onClick={() => { }}
+                                onClick={onToggleSound}
                             />
 
                             <ActionPanelButton
