@@ -4,6 +4,7 @@ import { ActionPanel } from "../components/ActionPanel";
 import { GameNotFound } from "../components/GameNotFound";
 import { useWebGameRecorder } from "../game/useWebGameRecorder";
 import type { GameStatus } from "../games/types";
+import ActionPanel1 from "@/components/ActionPanel1";
 
 export interface ImmitationProps {
   gameId?: string;
@@ -62,7 +63,7 @@ export function Immitation({ gameId = DEFAULT_GAME_ID }: ImmitationProps) {
           />
         )}
       </Suspense>
-      <ActionPanel
+      {/* <ActionPanel
         mode="imitation"
         soundEnabled={soundEnabled}
         onToggleSound={toggleSound}
@@ -77,7 +78,8 @@ export function Immitation({ gameId = DEFAULT_GAME_ID }: ImmitationProps) {
         onToggleRecord={rec.toggleRecord}
         onForward={rec.forwardToTrain}
         isLoading={isGameLoading}
-      />
+      /> */}
+      <ActionPanel1 />
     </div>
   );
 }
