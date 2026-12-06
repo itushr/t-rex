@@ -13,6 +13,7 @@ import type { RLConfig } from "@/types/rl";
 import { NoReload } from "./icons/NoReload";
 import { Sound } from "./icons/Sound";
 import { NoSound } from "./icons/NoSound";
+import { DiamondLoader } from "./DiamondLoader";
 
 interface ActionPanel2Props {
     gameStatus?: GameStatus;
@@ -27,6 +28,8 @@ interface ActionPanel2Props {
     selectedModel?: string;
     onSelectModel?: (model: string) => void;
     onVisualize?: () => void;
+    onSaveModel?: () => void;
+    isSaving?: boolean;
     isLoading?: boolean;
 }
 
@@ -43,6 +46,8 @@ export default function ActionPanel2({
     selectedModel,
     onSelectModel,
     onVisualize,
+    onSaveModel,
+    isSaving = false,
     isLoading = false,
 }: ActionPanel2Props) {
     const [hide, setHide] = useState(false);
@@ -52,13 +57,13 @@ export default function ActionPanel2({
     const formattedTries = String(Math.max(1, tries)).padStart(3, "0");
 
     const handleStartGameplay = () => {
-        if (isLoading) return;
+        if (isLoading || isSaving) return;
         setExpand(true);
         if (!isPlaying) onTogglePlayPause?.();
     };
 
     const handleTogglePlayPause = () => {
-        if (isLoading) return;
+        if (isLoading || isSaving) return;
         onTogglePlayPause?.();
     };
 
@@ -125,10 +130,10 @@ export default function ActionPanel2({
                     />
 
                     <ActionPanelButton
-                        icon={<Next />}
+                        icon={isSaving ? <DiamondLoader /> : <Next />}
                         tooltip="Save model"
                         shortcut={["S"]}
-                        onClick={() => alert("Save model")}
+                        onClick={isSaving ? undefined : onSaveModel}
                     />
                 </div>
             </div>

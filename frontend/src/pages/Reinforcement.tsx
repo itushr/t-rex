@@ -21,25 +21,28 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
 
   const toggleSound = useCallback(() => { setSoundEnabled((p) => !p); }, []);
   const handleStatusChange = useCallback((s: GameStatus) => {
-    if (isGameLoading && s === "playing") { ctrlRef.current?.pause?.(); return; }
+    if ((isGameLoading || isSaving) && s === "playing") { ctrlRef.current?.pause?.(); return; }
     setGameStatus(s);
-  }, [isGameLoading]);
+  }, [isGameLoading, isSaving]);
 
   const handlePlayToggle = useCallback(() => {
-    if (isGameLoading) return;
+    if (isGameLoading || isSaving) return;
     if (gameStatus === "crashed") ctrlRef.current?.restart?.();
     else if (gameStatus === "playing") ctrlRef.current?.pause?.();
     else {
       ctrlRef.current?.play?.();
     }
-  }, [gameStatus, isGameLoading]);
+  }, [gameStatus, isGameLoading, isSaving]);
 
-  const handleRestart = useCallback(() => { if (!isGameLoading) ctrlRef.current?.restart?.(); }, [isGameLoading]);
+  const handleRestart = useCallback(() => {
+    if (!isGameLoading && !isSaving) ctrlRef.current?.restart?.();
+  }, [isGameLoading, isSaving]);
 
   const rl = useReinforcementSession(def?.id || gameId, selectedModel, engRef, gameStatus, handleRestart);
 
   const handleSaveModel = useCallback(async () => {
     if (!rl || isSaving) return;
+    ctrlRef.current?.pause?.();
     setIsSaving(true);
     try {
       await rl.saveModel();
@@ -91,6 +94,8 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
         selectedModel={selectedModel}
         onSelectModel={setSelectedModel}
         onVisualize={handleVisualize}
+        onSaveModel={handleSaveModel}
+        isSaving={isSaving}
         isLoading={isGameLoading}
       />
       {isInspectOpen && InspectModal && rl && (
