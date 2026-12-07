@@ -23,6 +23,8 @@ interface ActionPanel3Props {
     isRecording?: boolean;
     isRecordingPaused?: boolean;
     onToggleRecord?: () => void;
+    onVisualize?: () => void;
+    isSaving?: boolean;
     isLoading?: boolean;
 }
 
@@ -34,6 +36,8 @@ export default function ActionPanel3({
     isRecording = false,
     isRecordingPaused = false,
     onToggleRecord,
+    onVisualize,
+    isSaving = false,
     isLoading = false,
 }: ActionPanel3Props) {
     const [hide, setHide] = useState(false);
@@ -121,10 +125,10 @@ export default function ActionPanel3({
                             />
 
                             <ActionPanelButton
-                                icon={<Next />}
-                                tooltip="Visualizer"
+                                icon={isSaving ? <DiamondLoader /> : <Next />}
+                                tooltip={isSaving ? "Saving recording..." : "Visualizer"}
                                 shortcut={["V"]}
-                                onClick={() => {}}
+                                onClick={isSaving ? undefined : onVisualize}
                             />
 
                             <ActionPanelButton

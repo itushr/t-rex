@@ -97,6 +97,8 @@ export function Autoplay({ gameId = DEFAULT_GAME_ID, modelName, isPrivate = fals
         isRecording={rec.isRecording}
         isRecordingPaused={rec.isRecordingPaused}
         onToggleRecord={rec.toggleRecord}
+        onVisualize={rec.visualizePlayback}
+        isSaving={rec.isSaving}
         isLoading={isLoading}
       />
     </div>

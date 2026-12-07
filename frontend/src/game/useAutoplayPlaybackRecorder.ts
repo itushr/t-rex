@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import type { GameStatus } from "../games/types";
 import { savePrivatePlayback } from "../services/privateApi";
 import { useDashboardStore } from "../stores/dashboardStore";
+import { navigateTo } from "../utils/navigation";
 
 export function useAutoplayPlaybackRecorder(
   gameStatus: GameStatus, autoplay: any, modelName = "local", isPrivate = false
 ) {
   const [isRecording, setIsRecording] = useState(false);
   const [isRecordingPaused, setIsRecordingPaused] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const stepsRef = useRef<any[]>([]);
 
   useEffect(() => {
@@ -35,21 +37,27 @@ export function useAutoplayPlaybackRecorder(
   };
 
   const visualizePlayback = async () => {
+    if (isSaving) return;
     const steps = stepsRef.current;
     setIsRecording(false);
     setIsRecordingPaused(false);
     if (!steps.length) return;
-    if (isPrivate) {
-      const res = await savePrivatePlayback(modelName, steps);
-      useDashboardStore.getState().invalidate();
-      const playbackId = res.id || res.name;
-      window.history.pushState(null, "", `/visualize/playback/private/${playbackId}`);
-      window.dispatchEvent(new PopStateEvent("popstate"));
-    } else {
-      window.history.pushState(null, "", "/visualize/playback/local");
-      window.dispatchEvent(new PopStateEvent("popstate"));
+    setIsSaving(true);
+    try {
+      if (isPrivate) {
+        const res = await savePrivatePlayback(modelName, steps);
+        useDashboardStore.getState().invalidate();
+        const playbackId = res.id || res.name;
+        navigateTo(`/visualize/playback/private/${playbackId}`);
+      } else {
+        navigateTo("/visualize/playback/local");
+      }
+    } catch (err) {
+      console.error("Failed to save playback:", err);
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  return { isRecording, isRecordingPaused, toggleRecord, visualizePlayback };
+  return { isRecording, isRecordingPaused, isSaving, toggleRecord, visualizePlayback };
 }
