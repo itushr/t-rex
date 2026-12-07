@@ -9,6 +9,7 @@ import { Sound } from "./icons/Sound";
 import { NoSound } from "./icons/NoSound";
 import { Camera } from "./icons/Camera";
 import { Home } from "./icons/Home";
+import { DiamondLoader } from "./DiamondLoader";
 import { navigateTo } from "../utils/navigation";
 import type { GameStatus } from "../games/types";
 
@@ -93,10 +94,10 @@ export default function ActionPanel3({
                             }
 
                             <ActionPanelButton
-                                icon={playPauseIcon}
-                                tooltip={playPauseTooltip}
+                                icon={isLoading ? <DiamondLoader /> : playPauseIcon}
+                                tooltip={isLoading ? "Model loading..." : playPauseTooltip}
                                 shortcut={["P"]}
-                                onClick={handlePlayPause}
+                                onClick={isLoading ? undefined : handlePlayPause}
                             />
 
                             <ActionPanelButton
