@@ -94,6 +94,9 @@ export function Autoplay({ gameId = DEFAULT_GAME_ID, modelName, isPrivate = fals
         onTogglePlayPause={handlePlayToggle}
         soundEnabled={soundEnabled}
         onToggleSound={toggleSound}
+        isRecording={rec.isRecording}
+        isRecordingPaused={rec.isRecordingPaused}
+        onToggleRecord={rec.toggleRecord}
         isLoading={isLoading}
       />
     </div>

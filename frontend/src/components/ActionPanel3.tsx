@@ -10,6 +10,8 @@ import { NoSound } from "./icons/NoSound";
 import { Camera } from "./icons/Camera";
 import { Home } from "./icons/Home";
 import { DiamondLoader } from "./DiamondLoader";
+import { FlipDigit } from "./FlipDigit";
+import { useActionPanelTimer } from "../hooks/useActionPanelTimer";
 import { navigateTo } from "../utils/navigation";
 import type { GameStatus } from "../games/types";
 
@@ -18,6 +20,9 @@ interface ActionPanel3Props {
     onTogglePlayPause?: () => void;
     soundEnabled?: boolean;
     onToggleSound?: () => void;
+    isRecording?: boolean;
+    isRecordingPaused?: boolean;
+    onToggleRecord?: () => void;
     isLoading?: boolean;
 }
 
@@ -26,11 +31,15 @@ export default function ActionPanel3({
     onTogglePlayPause,
     soundEnabled = true,
     onToggleSound,
+    isRecording = false,
+    isRecordingPaused = false,
+    onToggleRecord,
     isLoading = false,
 }: ActionPanel3Props) {
     const [hide, setHide] = useState(false);
     const [expand, setExpand] = useState(false);
     const [hasStarted, setHasStarted] = useState(false);
+    const timer = useActionPanelTimer(isRecording, isRecordingPaused);
 
     useEffect(() => {
         if (gameStatus === "playing") {
@@ -62,22 +71,22 @@ export default function ActionPanel3({
                         <div className="flex items-center">
                             <div className="bg-black text-white px-6 h-16 rounded-l-[36px] rounded-r-[6px] [corner-shape:round_bevel_bevel_round] flex items-center gap-7.5">
                                 <ActionPanelButton
-                                    icon={true ? <Play /> : <Pause />}
-                                    tooltip={true ? "Resume recording" : "Pause recording"}
+                                    icon={isRecordingPaused ? <Play /> : <Pause />}
+                                    tooltip={isRecordingPaused ? "Resume recording" : "Pause recording"}
                                     shortcut={["R"]}
-                                    onClick={() => {}}
+                                    onClick={onToggleRecord}
                                 />
 
                                 <div
                                     className="font-pixel text-[21px] flex items-center tabular-nums"
                                     style={{ fontFamily: "'Press Start 2P', monospace" }}
                                 >
-                                    {/* <FlipDigit char={timer.mins[0] || "0"} />
+                                    <FlipDigit char={timer.mins[0] || "0"} />
                                     <FlipDigit char={timer.mins[1] || "0"} />
                                     <span>:</span>
                                     <FlipDigit char={timer.secs[0] || "0"} />
                                     <FlipDigit char={timer.secs[1] || "0"} />
-                                    <span>:{timer.ms}</span> */}
+                                    <span>:{timer.ms}</span>
                                 </div>
                             </div>
                         </div>
@@ -92,7 +101,7 @@ export default function ActionPanel3({
                                     shortcut={["R"]}
                                     onClick={() => {
                                         setExpand(true);
-                                        //if (!isRecording) onToggleRecord?.();
+                                        if (!isRecording) onToggleRecord?.();
                                     }}
                                 />
                             }
