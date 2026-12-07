@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback, RefObject } from "react";
 import { getGameDefinition } from "../constants/games";
 import { getModelDefinition } from "../constants/models";
 import type { GameStatus } from "../games/types";
-import type { GameRLEnvironment, RLAgentInstance, RLConfig, RLInspectData } from "../types/rl";
+import type { GameRLEnvironment, RLAgentInstance, RLBackgroundRunner, RLConfig, RLInspectData } from "../types/rl";
 
 export interface ReinforcementSession {
   tries: number;
@@ -19,6 +19,7 @@ export interface ReinforcementSession {
 const EMPTY_CONFIG: RLConfig<any> = {
   alpha: 0.1,
   gamma: 0.95,
+  background: false,
   rewards: {},
   enabledRewards: {},
   actions: [],
@@ -29,7 +30,9 @@ export function useReinforcementSession(
   modelId: string,
   engineRef: RefObject<any>,
   gameStatus: GameStatus,
-  restart: () => void
+  restart: () => void,
+  isBackgroundPlaying = false,
+  onBackgroundStop?: () => void
 ): ReinforcementSession | null {
   const gameDef = getGameDefinition(gameId);
   const modelDef = getModelDefinition(modelId);
@@ -60,10 +63,10 @@ export function useReinforcementSession(
 
   const useRecorder = modelDef?.inputSource === "recorder";
 
-  const extractObservation = useCallback((currState: any) => {
+  const extractObservation = useCallback((currState: any, overrideInst?: any) => {
     if (!useRecorder) return currState;
     const adapter = gameDef?.adapter;
-    const inst = engineRef.current ?? adapter?.getRunnerInstance?.();
+    const inst = overrideInst ?? engineRef.current ?? adapter?.getRunnerInstance?.();
     const snap = adapter?.snapshot?.(inst, "none");
     if (!snap || typeof snap !== "object") return currState;
     const { action: _action, ...features } = snap as Record<string, any>;
@@ -81,6 +84,21 @@ export function useReinforcementSession(
   gameStatusRef.current = gameStatus;
   const configRef = useRef<RLConfig<any>>(config);
   configRef.current = config;
+  const repeatRef = useRef<boolean>(repeat);
+  repeatRef.current = repeat;
+  const bgRunnerRef = useRef<RLBackgroundRunner | null>(null);
+  const pendingBgResetRef = useRef(false);
+  const onBackgroundStopRef = useRef(onBackgroundStop);
+  onBackgroundStopRef.current = onBackgroundStop;
+
+  const resetEpisodeTracking = useCallback((env: GameRLEnvironment) => {
+    prevStateRef.current = null;
+    prevObsRef.current = null;
+    prevActionRef.current = null;
+    crashedHandledRef.current = false;
+    episodeCtxRef.current = {};
+    env.onEpisodeStart?.(episodeCtxRef.current);
+  }, []);
 
   // Create or swap RL agent whenever active model plugin or game environment changes
   useEffect(() => {
@@ -101,12 +119,8 @@ export function useReinforcementSession(
       featureOrder: env.featureOrder,
       normalization: env.normalization,
     });
-    prevStateRef.current = null;
-    prevObsRef.current = null;
-    prevActionRef.current = null;
-    episodeCtxRef.current = {};
-    env.onEpisodeStart?.(episodeCtxRef.current);
-  }, [modelDef?.id, gameDef?.id, useRecorder]);
+    resetEpisodeTracking(env);
+  }, [modelDef?.id, gameDef?.id, useRecorder, resetEpisodeTracking]);
 
   const updateConfig = useCallback((cfg: RLConfig<any>) => {
     setConfig(cfg);
@@ -137,7 +151,11 @@ export function useReinforcementSession(
     });
   }, [modelDef, gameDef?.id, gameDef?.features, gameId, modelId, tries, useRecorder]);
 
+  const backgroundEnabled = Boolean(config.background && envRef.current?.createBackgroundRunner);
+
+  // Foreground real-time RL loop
   useEffect(() => {
+    if (backgroundEnabled) return;
     const env = envRef.current;
     if (!env) return;
 
@@ -172,10 +190,8 @@ export function useReinforcementSession(
         if ((isGameOver || isLevelComplete || maxStepsReached) && repeat && !restartTimerRef.current) {
           restartTimerRef.current = setTimeout(() => {
             restartTimerRef.current = null;
-            crashedHandledRef.current = false;
             setTries((t) => t + 1);
-            episodeCtxRef.current = {};
-            env.onEpisodeStart?.(episodeCtxRef.current);
+            resetEpisodeTracking(env);
             restart();
           }, env.restartDelayMs ?? 300);
         }
@@ -226,7 +242,172 @@ export function useReinforcementSession(
         restartTimerRef.current = null;
       }
     };
-  }, [repeat, restart, gameDef?.id, modelDef?.id, extractObservation]);
+  }, [backgroundEnabled, repeat, restart, gameDef?.id, modelDef?.id, extractObservation, resetEpisodeTracking]);
+
+  // Manage isolated background runner lifecycle when background mode is active
+  useEffect(() => {
+    const env = envRef.current;
+    if (!backgroundEnabled || !env?.createBackgroundRunner) {
+      if (bgRunnerRef.current) {
+        bgRunnerRef.current.destroy();
+        bgRunnerRef.current = null;
+      }
+      pendingBgResetRef.current = false;
+      return;
+    }
+
+    const bg = env.createBackgroundRunner();
+    bgRunnerRef.current = bg;
+    pendingBgResetRef.current = false;
+    resetEpisodeTracking(env);
+
+    return () => {
+      bg.destroy();
+      if (bgRunnerRef.current === bg) {
+        bgRunnerRef.current = null;
+      }
+      pendingBgResetRef.current = false;
+    };
+  }, [backgroundEnabled, gameDef?.id, modelDef?.id, resetEpisodeTracking]);
+
+  // Fast batched background RL loop driven by deterministic virtual time
+  useEffect(() => {
+    const env = envRef.current;
+    const bg = bgRunnerRef.current;
+    if (!backgroundEnabled || !isBackgroundPlaying || !env || !bg) return;
+
+    let cancelled = false;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    let lockedSteps = 0;
+    const tickMs = env.tickMs ?? 50;
+
+    if (pendingBgResetRef.current) {
+      pendingBgResetRef.current = false;
+      setTries((t) => t + 1);
+      resetEpisodeTracking(env);
+      bg.reset();
+    }
+
+    const finishEpisode = (
+      agent: RLAgentInstance,
+      isLevelComplete: boolean,
+      isDead: boolean,
+      isGameOver: boolean,
+      maxStepsReached: boolean
+    ): boolean => {
+      episodeCtxRef.current.levelCompleted = isLevelComplete;
+      episodeCtxRef.current.maxStepsReached = maxStepsReached && !isDead && !isGameOver && !isLevelComplete;
+      const prevScore = Number(episodeCtxRef.current.lastTrackedScore ?? 0);
+      const rawScore = bg.getScore();
+      const finalScore = isGameOver && rawScore === 0 ? prevScore : rawScore;
+      const terminalReward = env.calcTerminalReward
+        ? env.calcTerminalReward(episodeCtxRef.current, configRef.current)
+        : env.calcTerminalPenalty(configRef.current);
+
+      agent.endEpisode(terminalReward, { won: isLevelComplete, score: finalScore });
+
+      if (!repeatRef.current) {
+        pendingBgResetRef.current = true;
+        onBackgroundStopRef.current?.();
+        return false;
+      }
+
+      setTries((t) => t + 1);
+      resetEpisodeTracking(env);
+      bg.reset();
+      lockedSteps = 0;
+      return true;
+    };
+
+    const runBatch = () => {
+      if (cancelled) return;
+      const agent = agentRef.current;
+      if (!agent) {
+        timerId = setTimeout(runBatch, 16);
+        return;
+      }
+
+      const batchStart = performance.now();
+      let batchSteps = 0;
+
+      while (!cancelled && batchSteps < 40 && performance.now() - batchStart < 12) {
+        const isDead = bg.isDead();
+        const isGameOver = bg.isGameOver();
+        const isLevelComplete = bg.isLevelComplete ? bg.isLevelComplete() : false;
+        const steps = Number(episodeCtxRef.current.steps ?? 0);
+        const maxStepsReached = Boolean(env.maxEpisodeSteps && steps >= env.maxEpisodeSteps);
+
+        if (isDead || isGameOver || isLevelComplete || maxStepsReached) {
+          const shouldContinue = finishEpisode(agent, isLevelComplete, isDead, isGameOver, maxStepsReached);
+          if (!shouldContinue) return;
+          batchSteps++;
+          continue;
+        }
+
+        if (!bg.isPlaying()) {
+          lockedSteps++;
+          if (lockedSteps > 200) {
+            resetEpisodeTracking(env);
+            bg.reset();
+            lockedSteps = 0;
+          } else {
+            bg.step(tickMs);
+          }
+          batchSteps++;
+          continue;
+        }
+
+        lockedSteps = 0;
+        episodeCtxRef.current.steps = steps + 1;
+        const scoreNow = bg.getScore();
+        episodeCtxRef.current.lastTrackedScore = scoreNow;
+        agent.setScore?.(scoreNow);
+
+        const currState = bg.extractState();
+        const currObs = extractObservation(currState, bg.getContext());
+        const validNow = (bg.getValidActions ?? env.getValidActions)(currState, configRef.current.actions);
+
+        if (prevStateRef.current !== null && prevObsRef.current !== null && prevActionRef.current !== null) {
+          const rewardFn = bg.calcStepReward ?? env.calcStepReward;
+          const reward = rewardFn(
+            prevStateRef.current,
+            prevActionRef.current,
+            currState,
+            episodeCtxRef.current,
+            configRef.current
+          );
+          agent.recordStep({
+            state: prevObsRef.current,
+            action: prevActionRef.current,
+            reward,
+            nextState: currObs,
+            nextValidActions: validNow,
+            done: false,
+          });
+        }
+
+        const action = agent.selectAction(currObs, validNow);
+        bg.dispatchAction(action);
+        prevStateRef.current = currState;
+        prevObsRef.current = currObs;
+        prevActionRef.current = action;
+
+        bg.step(tickMs);
+        batchSteps++;
+      }
+
+      if (!cancelled) {
+        timerId = setTimeout(runBatch, 0);
+      }
+    };
+
+    timerId = setTimeout(runBatch, 0);
+
+    return () => {
+      cancelled = true;
+      if (timerId !== null) clearTimeout(timerId);
+    };
+  }, [backgroundEnabled, isBackgroundPlaying, gameDef?.id, modelDef?.id, extractObservation, resetEpisodeTracking]);
 
   if (!envRef.current) return null;
 

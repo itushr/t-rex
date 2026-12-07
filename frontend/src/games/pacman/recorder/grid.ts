@@ -123,10 +123,10 @@ export function stepTileWithTunnel(
 // Pre-computed static wall matrix (1 = wall, 0 = walkable path)
 let cachedStaticMaze: number[][] | null = null;
 
-export function getStaticMazeGrid(): number[][] {
+export function getStaticMazeGrid(customWin?: any): number[][] {
   if (cachedStaticMaze) return cachedStaticMaze.map((row) => [...row]);
 
-  const win = typeof window !== "undefined" ? (window as any) : null;
+  const win = customWin || (typeof window !== "undefined" ? (window as any) : null);
   const rawPaths: string[] = Array.isArray(win?.PATHS) ? win.PATHS : [];
 
   const parsedPaths: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];

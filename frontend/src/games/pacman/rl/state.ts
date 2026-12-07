@@ -52,7 +52,7 @@ export function extractPacmanRLState(customWin?: any): PacmanRLState {
   const py = typeof win.PACMAN_POSITION_Y === "number" ? win.PACMAN_POSITION_Y : 416;
   const pacTile = pixelToTile(px, py);
 
-  const staticGrid = getStaticMazeGrid();
+  const staticGrid = getStaticMazeGrid(win);
   const bubblesArray = Array.isArray(win.BUBBLES_ARRAY) ? win.BUBBLES_ARRAY : [];
   const scan = scanMazeTargets(staticGrid, pacTile.col, pacTile.row, bubblesArray);
   const recorder = extractCurrentPacmanFeatures(win);

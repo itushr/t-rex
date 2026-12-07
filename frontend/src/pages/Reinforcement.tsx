@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, Suspense, useMemo } from "react";
+import { useState, useRef, useCallback, useEffect, Suspense, useMemo } from "react";
 import { DEFAULT_GAME_ID, getGameDefinition } from "../constants/games";
 import { DEFAULT_RL_MODEL_ID, getModelDefinition, getModelVisualizerType } from "../constants/models";
 import { ActionPanel } from "../components/ActionPanel";
@@ -17,31 +17,67 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
   const [isInspectOpen, setIsInspectOpen] = useState(false);
   const [selectedModel, setSelectedModel] = useState(DEFAULT_RL_MODEL_ID);
   const [isSaving, setIsSaving] = useState(false);
+  const [isBgPlaying, setIsBgPlaying] = useState(false);
+  const isBgEnabledRef = useRef(false);
   const ctrlRef = useRef<any>(null), engRef = useRef<any>(null);
 
   const toggleSound = useCallback(() => { setSoundEnabled((p) => !p); }, []);
   const handleStatusChange = useCallback((s: GameStatus) => {
-    if ((isGameLoading || isSaving) && s === "playing") { ctrlRef.current?.pause?.(); return; }
+    if ((isGameLoading || isSaving || isBgEnabledRef.current) && s === "playing") {
+      ctrlRef.current?.pause?.();
+      return;
+    }
     setGameStatus(s);
   }, [isGameLoading, isSaving]);
-
-  const handlePlayToggle = useCallback(() => {
-    if (isGameLoading || isSaving) return;
-    if (gameStatus === "crashed") ctrlRef.current?.restart?.();
-    else if (gameStatus === "playing") ctrlRef.current?.pause?.();
-    else {
-      ctrlRef.current?.play?.();
-    }
-  }, [gameStatus, isGameLoading, isSaving]);
 
   const handleRestart = useCallback(() => {
     if (!isGameLoading && !isSaving) ctrlRef.current?.restart?.();
   }, [isGameLoading, isSaving]);
 
-  const rl = useReinforcementSession(def?.id || gameId, selectedModel, engRef, gameStatus, handleRestart);
+  const stopBgPlaying = useCallback(() => setIsBgPlaying(false), []);
+  const rl = useReinforcementSession(
+    def?.id || gameId,
+    selectedModel,
+    engRef,
+    gameStatus,
+    handleRestart,
+    isBgPlaying,
+    stopBgPlaying
+  );
+  const isBackground = Boolean(rl?.config?.background);
+  isBgEnabledRef.current = isBackground;
+
+  // Keep visible game paused when background training is turned on
+  const prevBgRef = useRef(false);
+  useEffect(() => {
+    if (isBackground && !prevBgRef.current) {
+      if (gameStatus === "playing") {
+        ctrlRef.current?.pause?.();
+        setIsBgPlaying(true);
+      }
+    } else if (!isBackground && prevBgRef.current) {
+      setIsBgPlaying(false);
+    }
+    prevBgRef.current = isBackground;
+  }, [isBackground, gameStatus]);
+
+  const handlePlayToggle = useCallback(() => {
+    if (isGameLoading || isSaving) return;
+    if (isBackground) {
+      ctrlRef.current?.pause?.();
+      setIsBgPlaying((p) => !p);
+      return;
+    }
+    if (gameStatus === "crashed") ctrlRef.current?.restart?.();
+    else if (gameStatus === "playing") ctrlRef.current?.pause?.();
+    else {
+      ctrlRef.current?.play?.();
+    }
+  }, [gameStatus, isGameLoading, isSaving, isBackground]);
 
   const handleSaveModel = useCallback(async () => {
     if (!rl || isSaving) return;
+    setIsBgPlaying(false);
     ctrlRef.current?.pause?.();
     setIsSaving(true);
     try {
@@ -82,7 +118,7 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
         selectedModel={selectedModel} onSelectModel={setSelectedModel} onForward={handleSaveModel}
         isForwardLoading={isSaving} isLoading={isGameLoading} /> */}
       <ActionPanel2
-        gameStatus={gameStatus}
+        gameStatus={isBackground ? (isBgPlaying ? "playing" : "paused") : gameStatus}
         onTogglePlayPause={handlePlayToggle}
         tries={rl?.tries ?? 1}
         repeat={rl?.repeat ?? true}

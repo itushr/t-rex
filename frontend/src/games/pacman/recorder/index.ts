@@ -137,7 +137,7 @@ export function extractCurrentPacmanFeatures(customWin?: any): PacmanFeatureSamp
   const pdir = typeof win.PACMAN_DIRECTION === "number" ? win.PACMAN_DIRECTION : 3;
   const pacTile = pixelToTile(px, py);
 
-  const staticGrid = getStaticMazeGrid();
+  const staticGrid = getStaticMazeGrid(win);
   const bubblesArray = Array.isArray(win.BUBBLES_ARRAY) ? win.BUBBLES_ARRAY : [];
   const scan = scanMazeTargets(staticGrid, pacTile.col, pacTile.row, bubblesArray);
 

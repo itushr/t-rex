@@ -5,6 +5,7 @@ export type RewardConfig = Record<string, number | undefined>;
 export interface RLConfig<A extends string = string> {
   alpha: number;
   gamma: number;
+  background?: boolean;
   rewards: Record<string, number>;
   enabledRewards: Record<string, boolean>;
   actions: A[];
@@ -78,6 +79,30 @@ export interface RLModelSavePayload {
   tries: number;
 }
 
+export interface RLBackgroundRunner<S = any, A extends string = string> {
+  step: (dtMs: number) => void;
+  reset: () => void;
+  destroy: () => void;
+  getContext: () => any;
+  dispatchAction: (action: A) => void;
+  isDead: () => boolean;
+  isGameOver: () => boolean;
+  isLevelComplete?: () => boolean;
+  isPlaying: () => boolean;
+  getScore: () => number;
+  extractState: () => S;
+  getValidActions?: (state: S, allowedActions: A[]) => A[];
+  calcStepReward?: (
+    prevState: S,
+    action: A,
+    nextState: S,
+    episodeCtx: Record<string, any>,
+    cfg: RLConfig<A>
+  ) => number;
+  calcTerminalReward?: (episodeCtx: Record<string, any>, cfg: RLConfig<A>) => number;
+  calcTerminalPenalty?: (cfg: RLConfig<A>) => number;
+}
+
 export interface GameRLEnvironment<S = any, A extends string = string> {
   defaultConfig: RLConfig<A>;
   stateHeader: string;
@@ -89,6 +114,7 @@ export interface GameRLEnvironment<S = any, A extends string = string> {
   featureOrder?: string[];
   normalization?: Record<string, any>;
   useEnvFeaturesForRecorder?: boolean;
+  createBackgroundRunner?: () => RLBackgroundRunner<S, A>;
   extractState: () => S;
   serializeState: (state: S) => string;
   toFeatureVector?: (state: S) => number[];

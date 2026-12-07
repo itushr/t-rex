@@ -48,7 +48,16 @@ export const pacmanAdapter: GameAdapter<PacmanSample> = {
     if (e.code === "ArrowRight" || e.code === "KeyD") return "right";
     return null;
   },
-  snapshot: (_runner, action) => {
+  snapshot: (runner, action) => {
+    const isCustomWin =
+      runner && typeof runner === "object" && ("PACMAN_POSITION_X" in runner || "BUBBLES_ARRAY" in runner);
+    if (isCustomWin) {
+      if ((runner as any).GAMEOVER) return null;
+      return {
+        ...extractCurrentPacmanFeatures(runner),
+        action: (action as PacmanAction) || "none",
+      };
+    }
     const state = getPacmanState();
     if (!state || state.isGameOver) return null;
     const features = extractCurrentPacmanFeatures();

@@ -127,6 +127,24 @@ export function RLConfigModal({
           <ModelSelector selectedModel={modelId} onSelectModel={onSelectModel} />
         </div>
       )}
+      {activeTab === "parameters" && (
+        <div className="px-5 pt-4 -mb-2">
+          <label className="flex items-center justify-between p-2 rounded-lg bg-neutral-900/60 border border-neutral-800 cursor-pointer hover:bg-neutral-800/50 text-xs">
+            <div className="flex flex-col gap-0.5 pr-3">
+              <span className="font-mono text-white">Background Training</span>
+              <span className="text-[10px] text-neutral-400">
+                Keep display paused and train fast without rendering
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={Boolean(draft.background)}
+              onChange={() => setDraft({ ...draft, background: !draft.background })}
+              className="rounded accent-white size-3.5 shrink-0"
+            />
+          </label>
+        </div>
+      )}
       <Suspense fallback={<div className="p-5 text-xs text-neutral-400">Loading configuration...</div>}>
         <ConfigContent draft={draft} onChangeDraft={setDraft} config={config} activeTab={activeTab} />
       </Suspense>
