@@ -92,6 +92,8 @@ export function Autoplay({ gameId = DEFAULT_GAME_ID, modelName, isPrivate = fals
       <ActionPanel3
         gameStatus={gameStatus}
         onTogglePlayPause={handlePlayToggle}
+        soundEnabled={soundEnabled}
+        onToggleSound={toggleSound}
         isLoading={isLoading}
       />
     </div>
