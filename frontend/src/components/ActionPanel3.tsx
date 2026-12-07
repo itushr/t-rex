@@ -4,15 +4,50 @@ import { useEffect, useState } from "react";
 import { Next } from "./icons/Next";
 import { Play } from "./icons/Play";
 import { Pause } from "./icons/Pause";
+import { Reload } from "./icons/Reload";
 import { Sound } from "./icons/Sound";
 import { NoSound } from "./icons/NoSound";
 import { Camera } from "./icons/Camera";
 import { Home } from "./icons/Home";
 import { navigateTo } from "../utils/navigation";
+import type { GameStatus } from "../games/types";
 
-export default function ActionPanel3() {
+interface ActionPanel3Props {
+    gameStatus?: GameStatus;
+    onTogglePlayPause?: () => void;
+    isLoading?: boolean;
+}
+
+export default function ActionPanel3({
+    gameStatus = "paused",
+    onTogglePlayPause,
+    isLoading = false,
+}: ActionPanel3Props) {
     const [hide, setHide] = useState(false);
     const [expand, setExpand] = useState(false);
+    const [hasStarted, setHasStarted] = useState(false);
+
+    useEffect(() => {
+        if (gameStatus === "playing") {
+            setHasStarted(true);
+        }
+    }, [gameStatus]);
+
+    const isPlaying = gameStatus === "playing";
+    const isCrashed = gameStatus === "crashed";
+    const playPauseIcon = isCrashed ? <Reload /> : isPlaying ? <Pause /> : <Play />;
+    const playPauseTooltip = isCrashed
+        ? "Restart gameplay"
+        : !hasStarted && !isPlaying
+            ? "Start gameplay"
+            : isPlaying
+                ? "Pause gameplay"
+                : "Resume gameplay";
+
+    const handlePlayPause = () => {
+        if (isLoading) return;
+        onTogglePlayPause?.();
+    };
 
     return (
         <>
@@ -58,10 +93,10 @@ export default function ActionPanel3() {
                             }
 
                             <ActionPanelButton
-                                icon={""}
-                                tooltip={"Start gameplay"}
+                                icon={playPauseIcon}
+                                tooltip={playPauseTooltip}
                                 shortcut={["P"]}
-                                onClick={() => {}}
+                                onClick={handlePlayPause}
                             />
 
                             <ActionPanelButton

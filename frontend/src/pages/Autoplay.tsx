@@ -89,7 +89,11 @@ export function Autoplay({ gameId = DEFAULT_GAME_ID, modelName, isPrivate = fals
         isLoading={isLoading}
       /> */}
 
-      <ActionPanel3 />
+      <ActionPanel3
+        gameStatus={gameStatus}
+        onTogglePlayPause={handlePlayToggle}
+        isLoading={isLoading}
+      />
     </div>
   );
 }
