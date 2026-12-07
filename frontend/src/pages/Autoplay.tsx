@@ -4,6 +4,7 @@ import { ActionPanel } from "../components/ActionPanel";
 import { GameNotFound } from "../components/GameNotFound";
 import { useAutoplayPlaybackRecorder } from "../game/useAutoplayPlaybackRecorder";
 import type { GameStatus } from "../games/types";
+import ActionPanel3 from "@/components/ActionPanel3";
 
 export function Autoplay({ gameId = DEFAULT_GAME_ID, modelName, isPrivate = false }: {
   gameId?: string; modelName: string; isPrivate?: boolean;
@@ -80,13 +81,15 @@ export function Autoplay({ gameId = DEFAULT_GAME_ID, modelName, isPrivate = fals
           />
         )}
       </Suspense>
-      <ActionPanel
+      {/* <ActionPanel
         mode="autoplay" soundEnabled={soundEnabled} onToggleSound={toggleSound}
         gameStatus={gameStatus} onTogglePlayPause={handlePlayToggle} onRestart={handleRestart}
         soundDisabled={!def.hasSound} isRecording={rec.isRecording} isRecordingPaused={rec.isRecordingPaused}
         onToggleRecord={rec.toggleRecord} showVisualize={true} onVisualize={rec.visualizePlayback}
         isLoading={isLoading}
-      />
+      /> */}
+
+      <ActionPanel3 />
     </div>
   );
 }
