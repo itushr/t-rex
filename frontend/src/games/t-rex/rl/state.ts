@@ -1,4 +1,7 @@
-export type DinoMotion = "ground" | "ducking" | "jump_up" | "jump_down";
+export type DinoTTIBucket = "none" | "0-8" | "9-14" | "15-20" | "21-28" | "29+";
+export type DinoObstacleZone = "none" | "ground_low" | "ground_tall" | "air_mid" | "air_high";
+export type DinoObstacleWidth = "none" | "narrow" | "wide";
+export type DinoNextGap = "tight" | "clear";
 
 export interface DinoThreatInfo {
   x: number;
@@ -11,9 +14,10 @@ export interface DinoThreatInfo {
 }
 
 export interface DinoRLState {
-  dino_motion: DinoMotion;
-  tti_bucket: string;
-  obst_type: string;
+  tti_bucket: DinoTTIBucket;
+  obstacle_zone: DinoObstacleZone;
+  obstacle_width: DinoObstacleWidth;
+  next_gap: DinoNextGap;
   dinoX: number;
   speed: number;
   jumping: boolean;
@@ -22,11 +26,30 @@ export interface DinoRLState {
   threat: DinoThreatInfo | null;
 }
 
+const TIGHT_GAP_FRAMES = 35;
+
 function inferObstacleWidth(type: string, size: number): number {
   if (type === "CACTUS_SMALL") return 17 * size;
   if (type === "CACTUS_LARGE") return 25 * size;
   if (type === "PTERODACTYL") return 46;
   return 20 * size;
+}
+
+function classifyTTI(tti: number): DinoTTIBucket {
+  if (tti < 9) return "0-8";
+  if (tti < 15) return "9-14";
+  if (tti < 21) return "15-20";
+  if (tti < 29) return "21-28";
+  return "29+";
+}
+
+function classifyZone(type: string, y: number): DinoObstacleZone {
+  if (type.includes("PTERODACTYL") || type.includes("BIRD")) {
+    if (y <= 55) return "air_high";
+    if (y <= 85) return "air_mid";
+    return "ground_low";
+  }
+  return type === "CACTUS_LARGE" ? "ground_tall" : "ground_low";
 }
 
 export function extractDinoRLState(runner: any): DinoRLState {
@@ -36,9 +59,10 @@ export function extractDinoRLState(runner: any): DinoRLState {
 
   if (!runner?.tRex) {
     return {
-      dino_motion: "ground",
       tti_bucket: "none",
-      obst_type: "none",
+      obstacle_zone: "none",
+      obstacle_width: "none",
+      next_gap: "clear",
       dinoX,
       speed,
       jumping: false,
@@ -48,16 +72,8 @@ export function extractDinoRLState(runner: any): DinoRLState {
     };
   }
 
-  const rex = runner.tRex;
-  const jumping = Boolean(rex.jumping);
-  const ducking = Boolean(rex.ducking);
-
-  let dino_motion: DinoMotion = "ground";
-  if (jumping) {
-    dino_motion = (rex.jumpVelocity ?? 0) < 0 ? "jump_up" : "jump_down";
-  } else if (ducking) {
-    dino_motion = "ducking";
-  }
+  const jumping = Boolean(runner.tRex.jumping);
+  const ducking = Boolean(runner.tRex.ducking);
 
   const rawObs: any[] = Array.isArray(runner?.horizon?.obstacles) ? runner.horizon.obstacles : [];
   const approaching = rawObs
@@ -72,42 +88,37 @@ export function extractDinoRLState(runner: any): DinoRLState {
     .filter((o) => Number.isFinite(o.x) && o.x + o.width > dinoX)
     .sort((a, b) => a.x - b.x);
 
-  const nextObs = approaching[0] ?? null;
+  const obs1 = approaching[0] ?? null;
+  const obs2 = approaching[1] ?? null;
+
+  let tti_bucket: DinoTTIBucket = "none";
+  let obstacle_zone: DinoObstacleZone = "none";
+  let obstacle_width: DinoObstacleWidth = "none";
+  let next_gap: DinoNextGap = "clear";
   let threat: DinoThreatInfo | null = null;
-  let tti_bucket = "none";
-  let obst_type = "none";
 
-  if (nextObs) {
-    const distFromDino = nextObs.x - dinoX;
-    const tti = speed > 0 ? distFromDino / speed : -1;
-    threat = {
-      ...nextObs,
-      distFromDino,
-      tti,
-    };
+  if (obs1) {
+    const distFromDino = Math.max(0, obs1.x - dinoX);
+    const tti = speed > 0 ? distFromDino / speed : 999;
+    threat = { ...obs1, distFromDino, tti };
 
-    if (distFromDino <= 500 && tti > 0) {
-      if (tti > 24) tti_bucket = "far";
-      else if (tti > 16) tti_bucket = "mid";
-      else if (tti > 9) tti_bucket = "close";
-      else tti_bucket = "imminent";
-    } else if (distFromDino <= 0) {
-      tti_bucket = "imminent";
-    }
+    tti_bucket = classifyTTI(tti);
+    obstacle_zone = classifyZone(obs1.type, obs1.y);
+    obstacle_width = obs1.size >= 2 ? "wide" : "narrow";
 
-    if (distFromDino <= 500 && tti <= 35) {
-      if (nextObs.type.includes("PTERODACTYL") || nextObs.type.includes("BIRD")) {
-        obst_type = nextObs.y <= 55 ? "bird_high" : nextObs.y <= 85 ? "bird_mid" : "bird_low";
-      } else {
-        obst_type = "cactus";
+    if (obs2 && speed > 0) {
+      const gapFrames = (obs2.x - (obs1.x + obs1.width)) / speed;
+      if (gapFrames <= TIGHT_GAP_FRAMES) {
+        next_gap = "tight";
       }
     }
   }
 
   return {
-    dino_motion,
     tti_bucket,
-    obst_type,
+    obstacle_zone,
+    obstacle_width,
+    next_gap,
     dinoX,
     speed,
     jumping,
@@ -118,5 +129,5 @@ export function extractDinoRLState(runner: any): DinoRLState {
 }
 
 export function serializeDinoState(s: DinoRLState): string {
-  return `${s.dino_motion}|${s.tti_bucket}|${s.obst_type}`;
+  return `${s.tti_bucket}|${s.obstacle_zone}|${s.obstacle_width}|${s.next_gap}`;
 }

@@ -47,6 +47,10 @@ export interface RLAgentInitOptions<S = any, A extends string = string> {
   alpha: number;
   gamma: number;
   nStep?: number;
+  epsilon?: number;
+  minEpsilon?: number;
+  epsilonDecay?: number;
+  dropDeadFrame?: boolean;
   serializeState?: (state: S) => string;
   toFeatureVector?: (state: S, featureOrder?: string[]) => number[];
   stateSize?: number;
@@ -111,6 +115,11 @@ export interface GameRLEnvironment<S = any, A extends string = string> {
   nStep?: number;
   restartDelayMs?: number;
   maxEpisodeSteps?: number;
+  epsilon?: number;
+  minEpsilon?: number;
+  epsilonDecay?: number;
+  dropDeadFrame?: boolean;
+  groundedOnly?: boolean;
   stateSize?: number;
   featureOrder?: string[];
   normalization?: Record<string, any>;

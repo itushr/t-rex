@@ -37,9 +37,14 @@ export function createQLearningAgent<S = any, A extends string = string>(
     actions: opts.actions,
     alpha: opts.alpha,
     gamma: opts.gamma,
+    epsilon: opts.epsilon,
+    minEpsilon: opts.minEpsilon,
+    epsilonDecay: opts.epsilonDecay,
     serializeState: opts.serializeState,
   });
   const buffer = new NStepBuffer<S, A>(opts.nStep ?? 8, opts.gamma);
+  const dropDeadFrame = opts.dropDeadFrame ?? true;
+  let lastPending: { state: S; action: A } | null = null;
 
   return {
     updateConfig: (cfg: RLConfig<A>) => {
@@ -48,16 +53,37 @@ export function createQLearningAgent<S = any, A extends string = string>(
       agent.gamma = cfg.gamma;
       buffer.gamma = cfg.gamma;
     },
-    selectAction: (state: S, validActions: A[]) => agent.selectAction(state, validActions),
+    selectAction: (state: S, validActions: A[]) => {
+      const action = agent.selectAction(state, validActions);
+      lastPending = { state, action };
+      return action;
+    },
     recordStep: (t: RLTransition<S, A>) => {
+      lastPending = null;
       const popped = buffer.add(t);
       if (popped) {
-        const maxNext = agent.getMaxQ(t.nextState, t.nextValidActions);
+        const maxNext = t.done ? 0 : agent.getMaxQ(t.nextState, t.nextValidActions);
         agent.updateQ(popped.state, popped.action, buffer.computeReturn(popped, maxNext));
       }
     },
     endEpisode: (terminalPenalty: number) => {
-      const updates = buffer.flushTerminal(terminalPenalty, true);
+      if (!dropDeadFrame && lastPending) {
+        const pending = lastPending;
+        lastPending = null;
+        const popped = buffer.add({
+          state: pending.state,
+          action: pending.action,
+          reward: terminalPenalty,
+          nextState: pending.state,
+          nextValidActions: [],
+          done: true,
+        });
+        if (popped) {
+          agent.updateQ(popped.state, popped.action, buffer.computeReturn(popped, 0));
+        }
+      }
+      lastPending = null;
+      const updates = buffer.flushTerminal(terminalPenalty, dropDeadFrame);
       for (const u of updates) {
         agent.updateQ(u.state, u.action, u.target);
       }
@@ -69,6 +95,7 @@ export function createQLearningAgent<S = any, A extends string = string>(
     }),
     serializePolicy: () => agent.getRawTable(),
     reset: () => {
+      lastPending = null;
       buffer.clear();
       agent.reset();
     },

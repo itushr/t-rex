@@ -8,40 +8,35 @@ export interface StateDef {
 }
 
 export const FIXED_DINO_STATES: StateDef[] = [
-  { key: "dino_motion", label: "dino_motion", desc: "ground / ducking / jump_up (vy<0) / jump_down (vy>=0)", type: "categorical" },
-  { key: "tti_bucket", label: "tti_bucket", desc: "none / far / mid / close / imminent (speed-scaled TTI)", type: "categorical" },
-  { key: "obst_type", label: "obst_type", desc: "cactus / bird_low / bird_mid / bird_high / none", type: "categorical" },
+  { key: "tti_bucket", label: "tti_bucket", desc: "none / 0-8 / 9-14 / 15-20 / 21-28 / 29+ (dx / speed frames)", type: "categorical" },
+  { key: "obstacle_zone", label: "obstacle_zone", desc: "ground_low / ground_tall / air_mid / air_high", type: "categorical" },
+  { key: "obstacle_width", label: "obstacle_width", desc: "narrow (single) / wide (cluster)", type: "categorical" },
+  { key: "next_gap", label: "next_gap", desc: "tight / clear", type: "categorical" },
 ];
 
 export const AVAILABLE_ACTIONS: { key: DinoAction; label: string }[] = [
+  { key: "none", label: "NOOP (Run)" },
   { key: "jump", label: "Jump" },
   { key: "duck", label: "Duck" },
-  { key: "none", label: "None (Run)" },
 ];
 
 export const DEFAULT_RL_CONFIG: RLConfig = {
-  alpha: 0.15,
+  alpha: 0.1,
   gamma: 0.95,
   background: false,
   rewards: {
-    crash_penalty: -1.0,
-    clear_obstacle: 0.35,
-    survive: 0.015,
-    wasted_jump: -0.05,
-    wrong_duck: -0.03,
-    redundant_air_jump: -0.02,
-    air_speed_drop: 0.0,
+    crash_penalty: -10.0,
+    clear_obstacle: 1.0,
+    survive: 0.0,
+    action_cost: -0.02,
   },
   enabledRewards: {
     crash_penalty: true,
     clear_obstacle: true,
     survive: true,
-    wasted_jump: true,
-    wrong_duck: true,
-    redundant_air_jump: true,
-    air_speed_drop: true,
+    action_cost: true,
   },
-  actions: ["jump", "duck", "none"],
+  actions: ["none", "jump", "duck"],
   stateDefs: FIXED_DINO_STATES,
   availableActions: AVAILABLE_ACTIONS,
 };

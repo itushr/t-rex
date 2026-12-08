@@ -11,12 +11,14 @@ export interface QTableEntry<A extends string> {
 export class QLearningAgent<S = any, A extends string = string> {
   public actions: A[]; public alpha: number; public gamma: number;
   public epsilon: number; public minEpsilon: number; public epsilonDecay: number;
+  private initialEpsilon: number;
   public serializeState: (state: S) => string;
   private qTable = new Map<string, Record<A, number>>();
 
   constructor(opts: QAgentOptions<S, A>) {
     this.actions = opts.actions; this.alpha = opts.alpha ?? 0.15; this.gamma = opts.gamma ?? 0.95;
-    this.epsilon = opts.epsilon ?? 1.0; this.minEpsilon = opts.minEpsilon ?? 0.05;
+    this.initialEpsilon = opts.epsilon ?? 1.0;
+    this.epsilon = this.initialEpsilon; this.minEpsilon = opts.minEpsilon ?? 0.05;
     this.epsilonDecay = opts.epsilonDecay ?? 0.995;
     this.serializeState = opts.serializeState ?? ((s: S) => JSON.stringify(s));
   }
@@ -95,6 +97,6 @@ export class QLearningAgent<S = any, A extends string = string> {
   }
 
   reset(): void {
-    this.qTable.clear(); this.epsilon = 1.0;
+    this.qTable.clear(); this.epsilon = this.initialEpsilon;
   }
 }

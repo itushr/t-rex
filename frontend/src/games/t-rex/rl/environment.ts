@@ -118,10 +118,15 @@ export function createDinoRLEnvironment(): GameRLEnvironment<DinoRLState, DinoAc
 
   return {
     defaultConfig: DEFAULT_RL_CONFIG as any,
-    stateHeader: "State (motion | tti | obstacle)",
-    tickMs: 50,
-    nStep: 10,
+    stateHeader: "State (tti | zone | width | gap)",
+    tickMs: 33,
+    nStep: 1,
     restartDelayMs: 300,
+    epsilon: 1.0,
+    minEpsilon: 0.01,
+    epsilonDecay: 0.9885,
+    dropDeadFrame: false,
+    groundedOnly: true,
     createBackgroundRunner: createDinoBackgroundRunner,
     extractState: () => extractDinoRLState(getRunner()),
     serializeState: serializeDinoState,

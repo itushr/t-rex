@@ -4,10 +4,7 @@ export interface RewardConfig {
   crash_penalty: number;
   clear_obstacle: number;
   survive: number;
-  wasted_jump: number;
-  wrong_duck: number;
-  redundant_air_jump: number;
-  air_speed_drop: number;
+  action_cost: number;
 }
 
 export interface RLConfig {

@@ -29,7 +29,7 @@ export class NStepBuffer<S = any, A extends string = string> {
       G += disc * t.reward;
       disc *= this.gamma;
     }
-    if (!this.buffer[this.buffer.length - 1]?.done) {
+    if (!base.done && !this.buffer[this.buffer.length - 1]?.done) {
       G += disc * bootstrapMaxQ;
     }
     return Number(G.toFixed(4));
