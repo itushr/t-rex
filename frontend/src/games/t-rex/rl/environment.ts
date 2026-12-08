@@ -13,17 +13,29 @@ function filterAllowedDinoActions(runner: any, allowedActions: DinoAction[]): Di
   return allowed.length > 0 ? allowed : valid;
 }
 
-function scoreDinoStep(runner: any, prevState: DinoRLState, action: DinoAction, cfg: any): number {
+function countClearedObstacles(runner: any): number {
   const dinoX = Number(runner?.tRex?.xPos) || 50;
-  let cleared = false;
+  let clearedCount = 0;
   for (const obs of runner?.horizon?.obstacles || []) {
-    const trailing = Number(obs.xPos) + (Number(obs.width) || 20);
+    const width = Number(obs.width) || 20;
+    const trailing = Number(obs.xPos) + width;
     if (trailing < dinoX && !(obs as any)._cleared) {
       (obs as any)._cleared = true;
-      cleared = true;
+      clearedCount += 1;
     }
   }
-  return calcStepReward(prevState.dino_motion, action, cleared, cfg);
+  return clearedCount;
+}
+
+function scoreDinoStep(
+  runner: any,
+  prevState: DinoRLState,
+  action: DinoAction,
+  nextState: DinoRLState,
+  cfg: any
+): number {
+  const clearedCount = countClearedObstacles(runner);
+  return calcStepReward(prevState, action, nextState, clearedCount, cfg);
 }
 
 function getDinoScore(runner: any): number {
@@ -96,8 +108,8 @@ function createDinoBackgroundRunner(): RLBackgroundRunner<DinoRLState, DinoActio
     getScore: () => getDinoScore(runner),
     extractState: () => extractDinoRLState(runner),
     getValidActions: (_state, allowedActions) => filterAllowedDinoActions(runner, allowedActions),
-    calcStepReward: (prevState, action, _nextState, _ctx, cfg) =>
-      scoreDinoStep(runner, prevState, action, cfg),
+    calcStepReward: (prevState, action, nextState, _ctx, cfg) =>
+      scoreDinoStep(runner, prevState, action, nextState, cfg),
   };
 }
 
@@ -115,9 +127,10 @@ export function createDinoRLEnvironment(): GameRLEnvironment<DinoRLState, DinoAc
     serializeState: serializeDinoState,
     getValidActions: (_state, allowedActions) => filterAllowedDinoActions(getRunner(), allowedActions),
     dispatchAction: (action) => dispatchDinoAction(getRunner(), action),
-    calcStepReward: (prevState, action, _nextState, _ctx, cfg) =>
-      scoreDinoStep(getRunner(), prevState, action, cfg),
+    calcStepReward: (prevState, action, nextState, _ctx, cfg) =>
+      scoreDinoStep(getRunner(), prevState, action, nextState, cfg),
     calcTerminalPenalty: (cfg) => calcCrashPenalty(cfg as any),
+    getScore: () => getDinoScore(getRunner()),
     isDead: () => Boolean(getRunner()?.crashed),
     isGameOver: () => Boolean(getRunner()?.crashed),
     isPlaying: () => {

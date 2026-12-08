@@ -27,8 +27,6 @@ export function dispatchDinoAction(runner: any, action: DinoAction): void {
   }
 }
 
-export function getValidActions(runner: any): DinoAction[] {
-  if (!runner?.tRex) return ["none", "jump", "duck"];
-  if (runner.tRex.jumping) return ["none", "duck"];
+export function getValidActions(_runner: any): DinoAction[] {
   return ["none", "jump", "duck"];
 }
