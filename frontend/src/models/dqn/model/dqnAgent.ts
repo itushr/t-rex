@@ -28,7 +28,7 @@ export interface DQNAgentOptions<S = any, A extends string = string> {
   epsilonDecay?: number;
   stateSize?: number;
   serializeState?: (state: S) => string;
-  toFeatureVector?: (state: S) => number[];
+  toFeatureVector?: (state: S, featureOrder?: string[]) => number[];
   featureOrder?: string[];
   normalization?: Record<string, any>;
 }
@@ -88,7 +88,7 @@ export class DQNAgent<S = any, A extends string = string> {
   public inputDim: number;
 
   private serializeStateFn?: (state: S) => string;
-  private toFeatureVectorFn?: (state: S) => number[];
+  private toFeatureVectorFn?: (state: S, featureOrder?: string[]) => number[];
   private featureOrder?: string[];
   private normalization?: Record<string, any>;
   private replay: ReplayBuffer;
@@ -190,7 +190,10 @@ export class DQNAgent<S = any, A extends string = string> {
 
   private encode(state: S): { stateKey: string; stateVec: number[] } {
     const stateKey = formatStateKey(state, this.serializeStateFn);
-    const stateVec = encodeStateVector(state, this.toFeatureVectorFn, this.inputDim);
+    const vecFn = this.toFeatureVectorFn
+      ? (s: S) => this.toFeatureVectorFn!(s, this.featureOrder)
+      : undefined;
+    const stateVec = encodeStateVector(state, vecFn, this.inputDim);
     const existing = this.trackedStates.get(stateKey);
     if (existing) {
       existing.visits += 1;
@@ -423,11 +426,18 @@ export class DQNAgent<S = any, A extends string = string> {
     targetSyncSteps?: number;
     epsilonDecay?: number;
     replayCapacity?: number;
+    featureOrder?: string[];
   }): void {
     const actionsChanged =
       opts.actions &&
       (opts.actions.length !== this.actions.length ||
         opts.actions.some((a, i) => a !== this.actions[i]));
+    const featuresChanged =
+      Array.isArray(opts.featureOrder) &&
+      opts.featureOrder.length > 0 &&
+      (!this.featureOrder ||
+        opts.featureOrder.length !== this.featureOrder.length ||
+        opts.featureOrder.some((f, i) => f !== this.featureOrder![i]));
     const hiddenChanged = opts.hiddenUnits !== undefined && opts.hiddenUnits !== this.hiddenUnits;
     const lrChanged = opts.learningRate !== undefined && opts.learningRate !== this.learningRate;
 
@@ -438,10 +448,21 @@ export class DQNAgent<S = any, A extends string = string> {
     if (opts.epsilonDecay !== undefined) this.epsilonDecay = Math.min(0.999, Math.max(0.5, opts.epsilonDecay));
     if (opts.replayCapacity !== undefined) this.replay.resize(opts.replayCapacity);
 
-    if (actionsChanged || hiddenChanged) {
+    if (featuresChanged && opts.featureOrder) {
+      this.featureOrder = [...opts.featureOrder];
+      if (this.normalization?.mode === "ordered_numeric") {
+        this.inputDim = Math.max(1, opts.featureOrder.length);
+        this.normalization = { ...this.normalization, featureOrder: [...opts.featureOrder] };
+      }
+    }
+
+    if (actionsChanged || hiddenChanged || featuresChanged) {
       if (opts.hiddenUnits !== undefined) this.hiddenUnits = Math.max(16, opts.hiddenUnits);
       if (opts.learningRate !== undefined) this.learningRate = Math.max(0.0001, opts.learningRate);
       this.replay.clear();
+      this.trackedStates.clear();
+      this.lastStateVec = null;
+      this.lastActionIdx = null;
       this.buildNetworks();
       return;
     }

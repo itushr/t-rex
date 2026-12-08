@@ -6,6 +6,7 @@ export interface RLConfig<A extends string = string> {
   alpha: number;
   gamma: number;
   background?: boolean;
+  selectedFeatures?: string[];
   rewards: Record<string, number>;
   enabledRewards: Record<string, boolean>;
   actions: A[];
@@ -47,7 +48,7 @@ export interface RLAgentInitOptions<S = any, A extends string = string> {
   gamma: number;
   nStep?: number;
   serializeState?: (state: S) => string;
-  toFeatureVector?: (state: S) => number[];
+  toFeatureVector?: (state: S, featureOrder?: string[]) => number[];
   stateSize?: number;
   featureOrder?: string[];
   normalization?: Record<string, any>;

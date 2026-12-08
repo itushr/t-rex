@@ -44,11 +44,17 @@ export function useReinforcementSession(
     envGameIdRef.current = gameDef.id;
   }
 
+  const getDefaultSelectedFeatures = useCallback(
+    () => envRef.current?.featureOrder ?? gameDef?.features?.map((f) => f.id) ?? [],
+    [gameDef?.features]
+  );
+
   const [tries, setTries] = useState(1);
   const [repeat, setRepeat] = useState(true);
   const [config, setConfig] = useState<RLConfig<any>>(() => ({
     ...(envRef.current?.defaultConfig ?? EMPTY_CONFIG),
     featureDefs: gameDef?.features,
+    selectedFeatures: envRef.current?.featureOrder ?? gameDef?.features?.map((f) => f.id) ?? [],
   }));
 
   // Sync config if game changes
@@ -57,9 +63,10 @@ export function useReinforcementSession(
       setConfig({
         ...envRef.current.defaultConfig,
         featureDefs: gameDef?.features,
+        selectedFeatures: getDefaultSelectedFeatures(),
       });
     }
-  }, [gameDef?.id]);
+  }, [gameDef?.id, getDefaultSelectedFeatures]);
 
   const useRecorder = modelDef?.inputSource === "recorder";
 
@@ -70,6 +77,14 @@ export function useReinforcementSession(
     const snap = adapter?.snapshot?.(inst, "none");
     if (!snap || typeof snap !== "object") return currState;
     const { action: _action, ...features } = snap as Record<string, any>;
+    const selected = configRef.current.selectedFeatures;
+    if (Array.isArray(selected) && selected.length > 0) {
+      const filtered: Record<string, any> = {};
+      for (const k of selected) {
+        if (k in features) filtered[k] = features[k];
+      }
+      return filtered;
+    }
     return features;
   }, [useRecorder, gameDef, engineRef]);
 
@@ -108,6 +123,10 @@ export function useReinforcementSession(
       return;
     }
     const passEnvVectors = !useRecorder || Boolean(env.useEnvFeaturesForRecorder);
+    const activeFeatures =
+      configRef.current.selectedFeatures && configRef.current.selectedFeatures.length > 0
+        ? configRef.current.selectedFeatures
+        : env.featureOrder;
     agentRef.current = modelDef.createRLAgent({
       actions: configRef.current.actions,
       alpha: configRef.current.alpha,
@@ -115,9 +134,12 @@ export function useReinforcementSession(
       nStep: env.nStep,
       serializeState: useRecorder ? undefined : env.serializeState,
       toFeatureVector: passEnvVectors ? env.toFeatureVector : undefined,
-      stateSize: passEnvVectors ? env.stateSize : undefined,
-      featureOrder: env.featureOrder,
-      normalization: env.normalization,
+      stateSize: passEnvVectors ? (activeFeatures?.length || env.stateSize) : undefined,
+      featureOrder: activeFeatures,
+      normalization:
+        env.normalization && activeFeatures
+          ? { ...env.normalization, featureOrder: activeFeatures }
+          : env.normalization,
     });
     resetEpisodeTracking(env);
   }, [modelDef?.id, gameDef?.id, useRecorder, resetEpisodeTracking]);
@@ -137,7 +159,9 @@ export function useReinforcementSession(
       throw new Error(`Saving is not supported for model: ${modelDef?.name || modelId}`);
     }
     const featureNames = useRecorder
-      ? envRef.current?.featureOrder ?? gameDef?.features?.map((f) => f.id) ?? []
+      ? (configRef.current.selectedFeatures?.length
+          ? configRef.current.selectedFeatures
+          : envRef.current?.featureOrder ?? gameDef?.features?.map((f) => f.id) ?? [])
       : envRef.current?.defaultConfig?.stateDefs?.map((s) => s.key) ??
         gameDef?.features?.map((f) => f.id) ??
         [];

@@ -184,11 +184,18 @@ export function extractPacmanRLState(customWin?: any): PacmanRLState {
   };
 }
 
-export function pacmanStateToFeatureVector(stateOrObs: any): number[] {
-  if (stateOrObs && typeof stateOrObs === "object" && "recorder" in stateOrObs) {
-    return pacmanObservationToVector((stateOrObs as PacmanRLState).recorder);
+export function pacmanStateToFeatureVector(stateOrObs: any, featureOrder?: string[]): number[] {
+  const obs =
+    stateOrObs && typeof stateOrObs === "object" && "recorder" in stateOrObs
+      ? (stateOrObs as PacmanRLState).recorder
+      : stateOrObs || {};
+  if (Array.isArray(featureOrder) && featureOrder.length > 0) {
+    return featureOrder.map((k) => {
+      const v = Number((obs as Record<string, any>)[k] ?? 0);
+      return Number.isFinite(v) ? v : 0;
+    });
   }
-  return pacmanObservationToVector(stateOrObs || {});
+  return pacmanObservationToVector(obs);
 }
 
 export function serializePacmanState(state: PacmanRLState): string {

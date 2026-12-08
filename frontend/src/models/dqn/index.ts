@@ -70,7 +70,14 @@ export async function createDQNPredictor(opts: CreatePredictorOptions): Promise<
       }
       tensorVec = ordered;
     } else {
-      tensorVec = new Float32Array(encodeStateVector(obs ?? {}, undefined, inputDim));
+      let filteredObs = obs ?? {};
+      if (features.length > 0 && obs) {
+        filteredObs = {};
+        for (const featKey of features) {
+          if (featKey in obs) filteredObs[featKey] = obs[featKey];
+        }
+      }
+      tensorVec = new Float32Array(encodeStateVector(filteredObs, undefined, inputDim));
     }
 
     const inputTensor = new ort.Tensor("float32", tensorVec, [1, inputDim]);

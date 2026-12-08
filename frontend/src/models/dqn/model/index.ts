@@ -36,6 +36,7 @@ export function createDQNAgent<S = any, A extends string = string>(
         targetSyncSteps: typeof cfg.targetSyncSteps === "number" ? cfg.targetSyncSteps : undefined,
         epsilonDecay: typeof cfg.epsilonDecay === "number" ? cfg.epsilonDecay : undefined,
         replayCapacity: typeof cfg.replayCapacity === "number" ? cfg.replayCapacity : undefined,
+        featureOrder: Array.isArray(cfg.selectedFeatures) && cfg.selectedFeatures.length > 0 ? cfg.selectedFeatures : undefined,
       });
     },
     selectAction: (state: S, validActions: A[]) => agent.selectAction(state, validActions),

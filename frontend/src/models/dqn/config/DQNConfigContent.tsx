@@ -19,6 +19,28 @@ export function DQNConfigContent({
   const targetSyncSteps = typeof draft.targetSyncSteps === "number" ? draft.targetSyncSteps : 40;
   const epsilonDecay = typeof draft.epsilonDecay === "number" ? draft.epsilonDecay : 0.93;
 
+  const allFeatureIds = features.map((f) => f.id);
+  const selectedFeatures =
+    Array.isArray(draft.selectedFeatures) && draft.selectedFeatures.length > 0
+      ? draft.selectedFeatures
+      : allFeatureIds;
+
+  const toggleFeature = (id: string) => {
+    const isSelected = selectedFeatures.includes(id);
+    if (isSelected && selectedFeatures.length <= 1) return;
+    const nextSet = new Set(selectedFeatures);
+    if (isSelected) nextSet.delete(id);
+    else nextSet.add(id);
+    onChangeDraft({
+      ...draft,
+      selectedFeatures: allFeatureIds.filter((fid) => nextSet.has(fid)),
+    });
+  };
+
+  const selectAllFeatures = () => {
+    onChangeDraft({ ...draft, selectedFeatures: allFeatureIds });
+  };
+
   const toggleAction = (act: any) => {
     if (draft.actions.includes(act) && draft.actions.length <= 1) return;
     const next = draft.actions.includes(act)
@@ -212,35 +234,66 @@ export function DQNConfigContent({
         ))}
 
       {(activeTab === "inputs" || activeTab === "states") &&
-        (features.length > 0
-          ? features.map((f) => (
-              <div
-                key={f.id}
-                className="flex items-center justify-between p-2.5 rounded-lg bg-neutral-900/40 border border-neutral-800/80"
-              >
-                <div className="flex flex-col gap-0.5 pr-2">
-                  <span className="font-mono font-semibold text-white">{f.id}</span>
-                  <span className="text-[10px] text-neutral-400">{f.desc}</span>
-                </div>
-                <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono bg-neutral-800 text-neutral-300 border border-neutral-700 shrink-0">
-                  <Lock className="size-2.5 text-neutral-400" /> Recorder
-                </span>
+        (features.length > 0 ? (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between px-1 pb-1 text-[11px] font-mono text-neutral-400">
+              <span>
+                {selectedFeatures.length} / {features.length} inputs active
+              </span>
+              {selectedFeatures.length < features.length && (
+                <button
+                  type="button"
+                  onClick={selectAllFeatures}
+                  className="text-white hover:underline cursor-pointer"
+                >
+                  Select all
+                </button>
+              )}
+            </div>
+            {features.map((f) => {
+              const checked = selectedFeatures.includes(f.id);
+              return (
+                <label
+                  key={f.id}
+                  className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-neutral-900/60 border border-neutral-800 cursor-pointer hover:bg-neutral-800/50"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleFeature(f.id)}
+                      className="rounded accent-white size-3.5 shrink-0"
+                    />
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <span className="font-mono font-semibold text-white truncate">{f.id}</span>
+                      <span className="text-[10px] text-neutral-400">{f.desc}</span>
+                    </div>
+                  </div>
+                  {f.category && (
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-neutral-800 text-neutral-300 border border-neutral-700 shrink-0">
+                      {f.category}
+                    </span>
+                  )}
+                </label>
+              );
+            })}
+          </div>
+        ) : (
+          states.map((s) => (
+            <div
+              key={s.key}
+              className="flex items-center justify-between p-2.5 rounded-lg bg-neutral-900/40 border border-neutral-800/80"
+            >
+              <div className="flex flex-col gap-0.5">
+                <span className="font-mono font-semibold text-white">{s.label}</span>
+                <span className="text-[10px] text-neutral-400">{s.desc}</span>
               </div>
-            ))
-          : states.map((s) => (
-              <div
-                key={s.key}
-                className="flex items-center justify-between p-2.5 rounded-lg bg-neutral-900/40 border border-neutral-800/80"
-              >
-                <div className="flex flex-col gap-0.5">
-                  <span className="font-mono font-semibold text-white">{s.label}</span>
-                  <span className="text-[10px] text-neutral-400">{s.desc}</span>
-                </div>
-                <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono bg-neutral-800 text-neutral-300 border border-neutral-700">
-                  <Lock className="size-2.5 text-neutral-400" /> Encoded Vector
-                </span>
-              </div>
-            )))}
+              <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono bg-neutral-800 text-neutral-300 border border-neutral-700">
+                <Lock className="size-2.5 text-neutral-400" /> Encoded Vector
+              </span>
+            </div>
+          ))
+        ))}
     </div>
   );
 }
