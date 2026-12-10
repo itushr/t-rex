@@ -190,6 +190,10 @@ export function extractPacmanRLState(customWin?: any): PacmanRLState {
 
   for (let i = 0; i < GHOST_NAMES.length; i++) {
     const name = GHOST_NAMES[i];
+    if (win.PACMAN_GAME_CONFIG?.ghosts?.[name] === false) {
+      ghost_states[i] = -1;
+      continue;
+    }
     const upper = name.toUpperCase();
     const state = Number(win[`GHOST_${upper}_STATE`] || 0);
     ghost_states[i] = state;

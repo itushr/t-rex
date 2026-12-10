@@ -201,7 +201,8 @@ export function extractCurrentPacmanFeatures(customWin?: any): PacmanFeatureSamp
 
   const evaluatedGhosts = rawGhosts.map((g) => {
     const gTile = pixelToTile(Number(g.x), Number(g.y));
-    const eaten = isGhostEaten(win, g.name, g.state);
+    const disabled = win.PACMAN_GAME_CONFIG?.ghosts?.[g.name] === false;
+    const eaten = disabled || isGhostEaten(win, g.name, g.state);
     const scared = g.state === 1 && !eaten ? 1 : 0;
 
     const sp = queryMazeShortestPath(table, pacTile.col, pacTile.row, gTile.col, gTile.row);

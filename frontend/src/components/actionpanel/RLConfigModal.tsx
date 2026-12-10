@@ -1,7 +1,8 @@
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useMemo, Suspense } from "react";
 import { Check, RotateCcw, X } from "lucide-react";
 import { ActionPanelModal } from "./ActionPanelModal";
 import { ModelSelector } from "./ModelSelector";
+import { getGameDefinition } from "@/constants/games";
 import { getModelDefinition } from "@/constants/models";
 import { useModalStore } from "@/stores/modalStore";
 import type { RLConfig, RLConfigContentProps } from "@/types/rl";
@@ -11,6 +12,7 @@ export interface RLConfigModalProps {
   onClose: () => void;
   config: RLConfig<any>;
   onSave: (config: RLConfig<any>) => void;
+  gameId?: string;
   modelId?: string;
   onSelectModel?: (modelId: string) => void;
   className?: string;
@@ -70,11 +72,17 @@ function DefaultRLConfigContent({ draft, onChangeDraft, config, activeTab = "par
 }
 
 export function RLConfigModal({
-  isOpen, onClose, config, onSave, modelId, onSelectModel, className,
+  isOpen, onClose, config, onSave, gameId, modelId, onSelectModel, className,
 }: RLConfigModalProps) {
   const [draft, setDraft] = useState<RLConfig<any>>(config);
+  const gameDef = gameId ? getGameDefinition(gameId) : undefined;
   const modelDef = modelId ? getModelDefinition(modelId) : undefined;
-  const tabs = modelDef?.configTabs ?? DEFAULT_CONFIG_TABS;
+  const tabs = useMemo(() => {
+    const baseTabs = modelDef?.configTabs ?? DEFAULT_CONFIG_TABS;
+    return gameDef?.gameConfigComponent
+      ? [...baseTabs, { id: "game_config", label: "Game Config" }]
+      : baseTabs;
+  }, [modelDef?.configTabs, gameDef?.gameConfigComponent]);
   const [activeTab, setActiveTab] = useState(tabs[0]?.id || "parameters");
   const activeModal = useModalStore((s) => s.activeModal);
   const setActiveModal = useModalStore((s) => s.setActiveModal);
@@ -92,6 +100,7 @@ export function RLConfigModal({
   const handleClose = () => { onSave(draft); onClose(); };
 
   const ConfigContent = modelDef?.configComponent ?? DefaultRLConfigContent;
+  const GameConfigContent = gameDef?.gameConfigComponent;
 
   return (
     <ActionPanelModal
@@ -146,7 +155,14 @@ export function RLConfigModal({
         </div>
       )}
       <Suspense fallback={<div className="p-5 text-xs text-neutral-400">Loading configuration...</div>}>
-        <ConfigContent draft={draft} onChangeDraft={setDraft} config={config} activeTab={activeTab} />
+        {activeTab === "game_config" && GameConfigContent ? (
+          <GameConfigContent
+            gameConfig={draft.gameConfig ?? gameDef?.defaultGameConfig ?? {}}
+            onChange={(nextGameConfig) => setDraft({ ...draft, gameConfig: nextGameConfig })}
+          />
+        ) : (
+          <ConfigContent draft={draft} onChangeDraft={setDraft} config={config} activeTab={activeTab} />
+        )}
       </Suspense>
     </ActionPanelModal>
   );

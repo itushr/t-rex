@@ -83,7 +83,7 @@ export function parseBubbleEntry(entry: unknown): ParsedBubble | null {
     row,
     col,
     isSuper: parts[3] === "s",
-    eaten: parts[4] === "1",
+    eaten: parts[4] !== "0",
   };
 }
 

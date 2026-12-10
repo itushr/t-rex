@@ -1,7 +1,7 @@
 import { ComponentType, lazy, LazyExoticComponent, RefObject } from "react";
 import { GameAdapter } from "../games/types";
 import { FeatureOption } from "../types/train";
-import type { GameRLEnvironment } from "../types/rl";
+import type { GameConfigContentProps, GameRLEnvironment } from "../types/rl";
 import {
   DEFAULT_SUPERVISED_MODEL_ID,
   getReinforcementModelIds,
@@ -10,6 +10,10 @@ import {
 import { trexAdapter, TREX_FEATURES, createDinoRLEnvironment, OnnxDinoAutoplay } from "../games/t-rex";
 import { flappyAdapter, FLAPPY_FEATURES, createFlappyRLEnvironment, OnnxFlappyAutoplay } from "../games/flappy-bird";
 import { pacmanAdapter, PACMAN_FEATURES, PACMAN_DEFAULT_FEATURES, OnnxPacmanAutoplay, createPacmanRLEnvironment } from "../games/pacman";
+import {
+  DEFAULT_PACMAN_GAME_CONFIG,
+  applyPacmanGameConfig,
+} from "../games/pacman/config/PacmanGameConfigContent";
 
 export interface GameDefinition {
   id: string; name: string; thumbnail: string; description: string; icon?: string;
@@ -19,6 +23,11 @@ export interface GameDefinition {
   gameComponent?: LazyExoticComponent<ComponentType<any>> | ComponentType<any>;
   adapter: GameAdapter<any>; features: FeatureOption[];
   createRLEnvironment?: (engineRef: RefObject<any>, modelId?: string) => GameRLEnvironment<any, any>;
+  defaultGameConfig?: Record<string, any>;
+  gameConfigComponent?:
+    | LazyExoticComponent<ComponentType<GameConfigContentProps<any>>>
+    | ComponentType<GameConfigContentProps<any>>;
+  applyGameConfig?: (gameConfig: Record<string, any>, instance?: any) => void;
   createAutoplay: () => any;
 }
 
@@ -69,6 +78,9 @@ export const SUPPORTED_GAMES: GameDefinition[] = [
     gameComponent: lazy(() => import("../games/pacman/game")),
     adapter: pacmanAdapter,
     features: PACMAN_FEATURES,
+    defaultGameConfig: DEFAULT_PACMAN_GAME_CONFIG,
+    gameConfigComponent: lazy(() => import("../games/pacman/config/PacmanGameConfigContent")),
+    applyGameConfig: (cfg, _instance) => applyPacmanGameConfig(cfg),
     createRLEnvironment: (ref, modelId) => createPacmanRLEnvironment(ref, modelId),
     createAutoplay: () => new OnnxPacmanAutoplay(),
   },

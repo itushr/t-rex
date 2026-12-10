@@ -21,7 +21,7 @@ export interface ActionPanelProps {
   soundDisabled?: boolean; trainDisabled?: boolean; recordDisabled?: boolean;
   tries?: number; repeat?: boolean; onToggleRepeat?: () => void;
   rlConfig?: RLConfig; onSaveRLConfig?: (cfg: RLConfig) => void;
-  selectedModel?: string; onSelectModel?: (model: string) => void;
+  gameId?: string; selectedModel?: string; onSelectModel?: (model: string) => void;
   isLoading?: boolean; isForwardLoading?: boolean;
 }
 
@@ -31,7 +31,7 @@ export function ActionPanel({
   onToggleRecord, onForward, showVisualize = false, onVisualize,
   soundDisabled = false, trainDisabled = false, recordDisabled = false,
   tries = 1, repeat = true, onToggleRepeat, rlConfig, onSaveRLConfig,
-  selectedModel, onSelectModel, isLoading = false, isForwardLoading = false,
+  gameId, selectedModel, onSelectModel, isLoading = false, isForwardLoading = false,
 }: ActionPanelProps) {
   const [hidden, setHidden] = useState(false), [isConfigOpen, setIsConfigOpen] = useState(false);
   const timer = useActionPanelTimer(isRecording, isRecordingPaused);
@@ -84,7 +84,7 @@ export function ActionPanel({
           <TooltipContent side="right">Close Panel <Kbd>C</Kbd></TooltipContent>
         </Tooltip>
       </div>
-      {rlConfig && onSaveRLConfig && <RLConfigModal isOpen={isConfigOpen} onClose={() => setIsConfigOpen(false)} config={rlConfig} onSave={onSaveRLConfig} modelId={selectedModel} onSelectModel={onSelectModel} />}
+      {rlConfig && onSaveRLConfig && <RLConfigModal isOpen={isConfigOpen} onClose={() => setIsConfigOpen(false)} config={rlConfig} onSave={onSaveRLConfig} gameId={gameId} modelId={selectedModel} onSelectModel={onSelectModel} />}
     </TooltipProvider>
   );
 }

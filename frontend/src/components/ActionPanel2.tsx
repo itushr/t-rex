@@ -28,6 +28,7 @@ interface ActionPanel2Props {
     onToggleSound?: () => void;
     rlConfig?: RLConfig;
     onSaveRLConfig?: (cfg: RLConfig) => void;
+    gameId?: string;
     selectedModel?: string;
     onSelectModel?: (model: string) => void;
     onVisualize?: () => void;
@@ -46,6 +47,7 @@ export default function ActionPanel2({
     onToggleSound,
     rlConfig,
     onSaveRLConfig,
+    gameId,
     selectedModel,
     onSelectModel,
     onVisualize,
@@ -170,6 +172,7 @@ export default function ActionPanel2({
                     onClose={() => setIsConfigOpen(false)}
                     config={rlConfig}
                     onSave={onSaveRLConfig}
+                    gameId={gameId}
                     modelId={selectedModel}
                     onSelectModel={onSelectModel}
                 />

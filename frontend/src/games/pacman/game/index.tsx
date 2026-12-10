@@ -110,6 +110,8 @@ export function PacmanGame({
       stopPacmanGame();
       (window as any).onPacmanStatusChange = null;
       (window as any).PACMAN_AUTO_START = true;
+      (window as any).PACMAN_GAME_CONFIG = undefined;
+      (window as any).applyPacmanGameConfig = undefined;
     };
   }, []);
 

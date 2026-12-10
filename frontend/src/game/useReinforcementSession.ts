@@ -60,22 +60,29 @@ export function useReinforcementSession(
   const [tries, setTries] = useState(1);
   const [repeat, setRepeat] = useState(true);
   const [, setScoreHistoryVersion] = useState(0);
+  const lastConfigGameIdRef = useRef<string>(gameDef?.id || "");
   const [config, setConfig] = useState<RLConfig<any>>(() => ({
     ...(envRef.current?.defaultConfig ?? EMPTY_CONFIG),
     featureDefs: gameDef?.features,
     selectedFeatures: envRef.current?.featureOrder ?? gameDef?.features?.map((f) => f.id) ?? [],
+    gameConfig: envRef.current?.defaultGameConfig ?? gameDef?.defaultGameConfig,
   }));
 
   // Sync config if game or active RL model changes
   useEffect(() => {
+    const gameChanged = lastConfigGameIdRef.current !== (gameDef?.id || "");
+    lastConfigGameIdRef.current = gameDef?.id || "";
     if (envRef.current?.defaultConfig) {
-      setConfig({
-        ...envRef.current.defaultConfig,
+      setConfig((prev) => ({
+        ...envRef.current!.defaultConfig,
         featureDefs: gameDef?.features,
         selectedFeatures: getDefaultSelectedFeatures(),
-      });
+        gameConfig: gameChanged
+          ? (envRef.current?.defaultGameConfig ?? gameDef?.defaultGameConfig)
+          : (prev.gameConfig ?? envRef.current?.defaultGameConfig ?? gameDef?.defaultGameConfig),
+      }));
     }
-  }, [gameDef?.id, modelDef?.id, getDefaultSelectedFeatures]);
+  }, [gameDef?.id, modelDef?.id, getDefaultSelectedFeatures, gameDef?.defaultGameConfig]);
 
   const useRecorder = modelDef?.inputSource === "recorder";
 
@@ -178,7 +185,11 @@ export function useReinforcementSession(
     setConfig(cfg);
     configRef.current = cfg;
     agentRef.current?.updateConfig(cfg);
-  }, []);
+    if (cfg.gameConfig) {
+      (envRef.current?.applyGameConfig ?? gameDef?.applyGameConfig)?.(cfg.gameConfig, engineRef.current);
+      bgRunnerRef.current?.applyGameConfig?.(cfg.gameConfig);
+    }
+  }, [gameDef, engineRef]);
 
   const getInspectData = useCallback((): RLInspectData => {
     const base = agentRef.current?.getInspectData() ?? { entries: [] };
@@ -326,8 +337,11 @@ export function useReinforcementSession(
       return;
     }
 
-    const bg = env.createBackgroundRunner();
+    const bg = env.createBackgroundRunner(configRef.current.gameConfig);
     bgRunnerRef.current = bg;
+    if (configRef.current.gameConfig) {
+      bg.applyGameConfig?.(configRef.current.gameConfig);
+    }
     pendingBgResetRef.current = false;
     resetEpisodeTracking(env);
 

@@ -6,6 +6,11 @@ import { PACMAN_FEATURE_NORMALIZATION, PACMAN_FEATURES } from "../recorder";
 import { createPacmanController, PacmanController } from "../controller";
 import { DEFAULT_PACMAN_DQN_CONFIG, DEFAULT_PACMAN_RL_CONFIG } from "./constants";
 import {
+  DEFAULT_PACMAN_GAME_CONFIG,
+  applyPacmanGameConfig,
+  normalizePacmanGameConfig,
+} from "../config/PacmanGameConfigContent";
+import {
   extractPacmanRLState,
   pacmanStateToFeatureVector,
   serializePacmanState,
@@ -99,7 +104,10 @@ function shouldPacmanStep(
   return false;
 }
 
-function createPacmanBackgroundRunner(isDqn: boolean): RLBackgroundRunner<PacmanRLState, PacmanRLAction> {
+function createPacmanBackgroundRunner(
+  isDqn: boolean,
+  initialGameConfig?: Record<string, any>
+): RLBackgroundRunner<PacmanRLState, PacmanRLAction> {
   const sandbox = createVirtualClockSandbox(`
     <div id="home" style="display:none"></div>
     <div id="help" style="display:none"></div>
@@ -125,8 +133,10 @@ function createPacmanBackgroundRunner(isDqn: boolean): RLBackgroundRunner<Pacman
   `);
 
   const win = sandbox.window;
+  let activeGameConfig = normalizePacmanGameConfig(initialGameConfig as any);
   win.PACMAN_AUTO_START = false;
   win.pacmanSoundManager = undefined;
+  win.PACMAN_GAME_CONFIG = activeGameConfig;
   sandbox.evalScript(PACMAN_SOURCE_CODE);
   win.initGame?.(true);
   win.go?.();
@@ -136,11 +146,16 @@ function createPacmanBackgroundRunner(isDqn: boolean): RLBackgroundRunner<Pacman
   return {
     step: (dtMs) => sandbox.advance(dtMs),
     reset: () => {
+      win.PACMAN_GAME_CONFIG = activeGameConfig;
       win.initGame?.(true);
       win.go?.();
     },
     destroy: () => sandbox.destroy(),
     getContext: () => win,
+    applyGameConfig: (nextCfg) => {
+      activeGameConfig = normalizePacmanGameConfig(nextCfg as any);
+      applyPacmanGameConfig(activeGameConfig, win);
+    },
     dispatchAction: (action) => {
       if (win.PAUSE || win.GAMEOVER || win.PACMAN_DEAD || win.LOCK) return;
       const act = String(action).toLowerCase().trim();
@@ -171,6 +186,8 @@ export function createPacmanRLEnvironment(
 
   return {
     defaultConfig: (isDqn ? DEFAULT_PACMAN_DQN_CONFIG : DEFAULT_PACMAN_RL_CONFIG) as any,
+    defaultGameConfig: DEFAULT_PACMAN_GAME_CONFIG,
+    applyGameConfig: (cfg, _instance) => applyPacmanGameConfig(cfg),
     stateHeader: "State (wall | food | ghost | dist | scared)",
     tickMs: 15,
     nStep: 1,
@@ -185,7 +202,8 @@ export function createPacmanRLEnvironment(
     featureOrder: ORDERED_PACMAN_FEATURES,
     normalization: PACMAN_FEATURE_NORMALIZATION,
     useEnvFeaturesForRecorder: true,
-    createBackgroundRunner: () => createPacmanBackgroundRunner(isDqn),
+    createBackgroundRunner: (initialGameConfig) =>
+      createPacmanBackgroundRunner(isDqn, initialGameConfig),
     extractState: () => extractPacmanRLState(),
     serializeState: serializePacmanState,
     toFeatureVector: pacmanStateToFeatureVector,

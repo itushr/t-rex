@@ -7,6 +7,7 @@ export interface RLConfig<A extends string = string> {
   gamma: number;
   background?: boolean;
   selectedFeatures?: string[];
+  gameConfig?: Record<string, any>;
   rewards: Record<string, number>;
   enabledRewards: Record<string, boolean>;
   actions: A[];
@@ -72,6 +73,11 @@ export interface RLConfigContentProps {
   activeTab?: string;
 }
 
+export interface GameConfigContentProps<T = Record<string, any>> {
+  gameConfig: T;
+  onChange: (next: T) => void;
+}
+
 export interface RLInspectModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -96,6 +102,7 @@ export interface RLBackgroundRunner<S = any, A extends string = string> {
   reset: () => void;
   destroy: () => void;
   getContext: () => any;
+  applyGameConfig?: (gameConfig: Record<string, any>) => void;
   dispatchAction: (action: A) => void;
   isDead: () => boolean;
   isGameOver: () => boolean;
@@ -117,6 +124,8 @@ export interface RLBackgroundRunner<S = any, A extends string = string> {
 
 export interface GameRLEnvironment<S = any, A extends string = string> {
   defaultConfig: RLConfig<A>;
+  defaultGameConfig?: Record<string, any>;
+  applyGameConfig?: (gameConfig: Record<string, any>, instance?: any) => void;
   stateHeader: string;
   tickMs?: number;
   nStep?: number;
@@ -136,7 +145,7 @@ export interface GameRLEnvironment<S = any, A extends string = string> {
   featureOrder?: string[];
   normalization?: Record<string, any>;
   useEnvFeaturesForRecorder?: boolean;
-  createBackgroundRunner?: () => RLBackgroundRunner<S, A>;
+  createBackgroundRunner?: (initialGameConfig?: Record<string, any>) => RLBackgroundRunner<S, A>;
   extractState: () => S;
   serializeState: (state: S) => string;
   toFeatureVector?: (state: S) => number[];

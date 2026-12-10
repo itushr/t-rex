@@ -106,7 +106,14 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
       <Suspense fallback={<div className="text-muted-foreground text-xs">Loading game...</div>}>
         {GameComponent && (
           <GameComponent interactive={false} soundEnabled={soundEnabled}
-            onReady={(c: any) => { ctrlRef.current = c; setIsGameLoading(false); }} onEngineInstance={(e: any) => { engRef.current = e; }}
+            onReady={(c: any) => {
+              ctrlRef.current = c;
+              setIsGameLoading(false);
+              if (rl?.config?.gameConfig) {
+                def.applyGameConfig?.(rl.config.gameConfig, c);
+              }
+            }}
+            onEngineInstance={(e: any) => { engRef.current = e; }}
             onRunnerInstance={(r: any) => { engRef.current = r; }} onStatusChange={handleStatusChange} />
         )}
       </Suspense>
@@ -127,6 +134,7 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
         onToggleSound={toggleSound}
         rlConfig={rl?.config}
         onSaveRLConfig={rl?.updateConfig}
+        gameId={def.id}
         selectedModel={selectedModel}
         onSelectModel={setSelectedModel}
         onVisualize={handleVisualize}
