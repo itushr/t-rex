@@ -45,10 +45,11 @@ export function useReinforcementSession(
   const modelDef = getModelDefinition(modelId);
 
   const envRef = useRef<GameRLEnvironment | null>(null);
-  const envGameIdRef = useRef<string>("");
-  if (gameDef?.createRLEnvironment && envGameIdRef.current !== gameDef.id) {
-    envRef.current = gameDef.createRLEnvironment(engineRef);
-    envGameIdRef.current = gameDef.id;
+  const envKeyRef = useRef<string>("");
+  const targetEnvKey = `${gameDef?.id || ""}:${modelDef?.id || ""}`;
+  if (gameDef?.createRLEnvironment && envKeyRef.current !== targetEnvKey) {
+    envRef.current = gameDef.createRLEnvironment(engineRef, modelDef?.id);
+    envKeyRef.current = targetEnvKey;
   }
 
   const getDefaultSelectedFeatures = useCallback(
@@ -65,7 +66,7 @@ export function useReinforcementSession(
     selectedFeatures: envRef.current?.featureOrder ?? gameDef?.features?.map((f) => f.id) ?? [],
   }));
 
-  // Sync config if game changes
+  // Sync config if game or active RL model changes
   useEffect(() => {
     if (envRef.current?.defaultConfig) {
       setConfig({
@@ -74,7 +75,7 @@ export function useReinforcementSession(
         selectedFeatures: getDefaultSelectedFeatures(),
       });
     }
-  }, [gameDef?.id, getDefaultSelectedFeatures]);
+  }, [gameDef?.id, modelDef?.id, getDefaultSelectedFeatures]);
 
   const useRecorder = modelDef?.inputSource === "recorder";
 

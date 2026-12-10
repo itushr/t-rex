@@ -1,4 +1,4 @@
-import type { PacmanRLAction, PacmanRLConfig } from "./types";
+import type { PacmanDqnRLConfig, PacmanRLAction, PacmanRLConfig } from "./types";
 
 export const FIXED_PACMAN_STATES = [
   { key: "wall_mask", label: "wall_mask", desc: "4-bit mask (U/D/L/R blocked, ~11-14 valid combos)", type: "categorical" },
@@ -40,5 +40,50 @@ export const DEFAULT_PACMAN_RL_CONFIG: PacmanRLConfig = {
   },
   actions: ["up", "down", "left", "right"],
   stateDefs: FIXED_PACMAN_STATES,
+  availableActions: AVAILABLE_PACMAN_ACTIONS,
+};
+
+export const PACMAN_DQN_DANGER_TILES = 6;
+export const PACMAN_DQN_CHASE_TILES = 10;
+
+export const DEFAULT_PACMAN_DQN_CONFIG: PacmanDqnRLConfig = {
+  alpha: 0.002,
+  gamma: 0.95,
+  dqnLr: 0.002,
+  batchSize: 32,
+  hiddenUnits: 64,
+  targetSyncSteps: 40,
+  epsilonDecay: 0.985,
+  rewards: {
+    complete_level: 10.0,
+    death_penalty: -10.0,
+    eat_ghost: 2.0,
+    collect_power_pellet: 0.8,
+    collect_pellet: 0.5,
+    egg_closer: 0.02,
+    egg_farther: -0.02,
+    normal_ghost_closer: -0.04,
+    normal_ghost_farther: 0.02,
+    scared_ghost_closer: 0.03,
+    living_step: -0.01,
+    wall_collision: -0.05,
+    reverse_penalty: -0.03,
+  },
+  enabledRewards: {
+    complete_level: true,
+    death_penalty: true,
+    eat_ghost: true,
+    collect_power_pellet: true,
+    collect_pellet: true,
+    egg_closer: true,
+    egg_farther: true,
+    normal_ghost_closer: true,
+    normal_ghost_farther: true,
+    scared_ghost_closer: true,
+    living_step: true,
+    wall_collision: true,
+    reverse_penalty: true,
+  },
+  actions: ["up", "down", "left", "right"],
   availableActions: AVAILABLE_PACMAN_ACTIONS,
 };

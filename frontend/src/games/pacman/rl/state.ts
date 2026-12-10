@@ -36,6 +36,8 @@ export interface PacmanRLState {
   at_tile_center: boolean;
   at_junction: boolean;
   nearest_lethal_ghost_bfs: number;
+  nearest_scared_ghost_bfs: number;
+  closest_egg_bfs: number;
 
   // Delta reward tracking
   active_normal_keys: Set<string>;
@@ -99,6 +101,8 @@ export function extractPacmanRLState(customWin?: any): PacmanRLState {
       at_tile_center: false,
       at_junction: false,
       nearest_lethal_ghost_bfs: 999,
+      nearest_scared_ghost_bfs: 999,
+      closest_egg_bfs: 999,
       active_normal_keys: new Set(),
       active_power_keys: new Set(),
       ghost_states: [0, 0, 0, 0],
@@ -157,9 +161,11 @@ export function extractPacmanRLState(customWin?: any): PacmanRLState {
     }
 
     const sp = queryMazeShortestPath(table, col, row, parsed.col, parsed.row);
-    if (sp.firstDir !== "NONE" && sp.dist < bestFoodDist) {
+    if (sp.dist >= 0 && sp.dist < bestFoodDist) {
       bestFoodDist = sp.dist;
-      nearest_food_dir = sp.firstDir;
+      if (sp.firstDir !== "NONE") {
+        nearest_food_dir = sp.firstDir;
+      }
     }
   }
 
@@ -180,6 +186,7 @@ export function extractPacmanRLState(customWin?: any): PacmanRLState {
   let nearestGhostDir: BfsDirOrNone = "NONE";
   let nearestGhostScared: 0 | 1 = 0;
   let nearest_lethal_ghost_bfs = 999;
+  let nearest_scared_ghost_bfs = 999;
 
   for (let i = 0; i < GHOST_NAMES.length; i++) {
     const name = GHOST_NAMES[i];
@@ -193,9 +200,13 @@ export function extractPacmanRLState(customWin?: any): PacmanRLState {
     const gy = Number(win[`GHOST_${upper}_POSITION_Y`] || 0);
     const gt = pixelToTile(gx, gy);
     const sp = queryMazeShortestPath(table, col, row, gt.col, gt.row);
+    if (sp.dist < 0) continue;
 
     if (state === 0 && sp.dist < nearest_lethal_ghost_bfs) {
       nearest_lethal_ghost_bfs = sp.dist;
+    }
+    if (state === 1 && sp.dist < nearest_scared_ghost_bfs) {
+      nearest_scared_ghost_bfs = sp.dist;
     }
 
     if (sp.dist < nearestGhostBfs) {
@@ -234,6 +245,8 @@ export function extractPacmanRLState(customWin?: any): PacmanRLState {
     at_tile_center,
     at_junction,
     nearest_lethal_ghost_bfs,
+    nearest_scared_ghost_bfs,
+    closest_egg_bfs: Number.isFinite(bestFoodDist) ? bestFoodDist : 999,
     active_normal_keys,
     active_power_keys,
     ghost_states,

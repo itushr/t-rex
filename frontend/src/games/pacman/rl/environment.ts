@@ -4,7 +4,7 @@ import { createVirtualClockSandbox } from "../../../game/backgroundSandbox";
 import { PACMAN_SOURCE_CODE } from "../game/pacmanCore";
 import { PACMAN_FEATURE_NORMALIZATION, PACMAN_FEATURES } from "../recorder";
 import { createPacmanController, PacmanController } from "../controller";
-import { DEFAULT_PACMAN_RL_CONFIG } from "./constants";
+import { DEFAULT_PACMAN_DQN_CONFIG, DEFAULT_PACMAN_RL_CONFIG } from "./constants";
 import {
   extractPacmanRLState,
   pacmanStateToFeatureVector,
@@ -13,7 +13,10 @@ import {
 } from "./state";
 import {
   calcPacmanDeathPenalty,
+  calcPacmanDqnDeathPenalty,
+  calcPacmanDqnTerminalReward,
   calcPacmanTerminalReward,
+  scorePacmanDqnStep,
   scorePacmanStep,
 } from "./rewardHelper";
 import type { PacmanRLAction } from "./types";
@@ -96,7 +99,7 @@ function shouldPacmanStep(
   return false;
 }
 
-function createPacmanBackgroundRunner(): RLBackgroundRunner<PacmanRLState, PacmanRLAction> {
+function createPacmanBackgroundRunner(isDqn: boolean): RLBackgroundRunner<PacmanRLState, PacmanRLAction> {
   const sandbox = createVirtualClockSandbox(`
     <div id="home" style="display:none"></div>
     <div id="help" style="display:none"></div>
@@ -128,6 +131,8 @@ function createPacmanBackgroundRunner(): RLBackgroundRunner<PacmanRLState, Pacma
   win.initGame?.(true);
   win.go?.();
 
+  const stepRewardFn = isDqn ? scorePacmanDqnStep : scorePacmanStep;
+
   return {
     step: (dtMs) => sandbox.advance(dtMs),
     reset: () => {
@@ -150,41 +155,46 @@ function createPacmanBackgroundRunner(): RLBackgroundRunner<PacmanRLState, Pacma
     extractState: () => extractPacmanRLState(win),
     getValidActions: getValidPacmanActions,
     calcStepReward: (prevState, action, nextState, ctx, cfg) =>
-      scorePacmanStep(Number(win.SCORE || 0), prevState, action, nextState, ctx, cfg),
+      stepRewardFn(Number(win.SCORE || 0), prevState, action, nextState, ctx, cfg),
   };
 }
 
 export function createPacmanRLEnvironment(
-  controllerRef?: RefObject<PacmanController | null>
+  controllerRef?: RefObject<PacmanController | null>,
+  modelId?: string
 ): GameRLEnvironment<PacmanRLState, PacmanRLAction> {
   const getController = () => controllerRef?.current ?? createPacmanController();
+  const isDqn = modelId === "dqn";
+  const stepRewardFn = isDqn ? scorePacmanDqnStep : scorePacmanStep;
+  const deathPenaltyFn = isDqn ? calcPacmanDqnDeathPenalty : calcPacmanDeathPenalty;
+  const terminalRewardFn = isDqn ? calcPacmanDqnTerminalReward : calcPacmanTerminalReward;
 
   return {
-    defaultConfig: DEFAULT_PACMAN_RL_CONFIG as any,
+    defaultConfig: (isDqn ? DEFAULT_PACMAN_DQN_CONFIG : DEFAULT_PACMAN_RL_CONFIG) as any,
     stateHeader: "State (wall | food | ghost | dist | scared)",
     tickMs: 15,
     nStep: 1,
     restartDelayMs: 300,
     maxEpisodeSteps: 12000,
     epsilon: 1.0,
-    minEpsilon: 0.01,
-    epsilonDecay: 0.988,
+    minEpsilon: isDqn ? 0.05 : 0.01,
+    epsilonDecay: isDqn ? 0.985 : 0.988,
     dropDeadFrame: false,
     shouldStep: shouldPacmanStep,
     stateSize: ORDERED_PACMAN_FEATURES.length,
     featureOrder: ORDERED_PACMAN_FEATURES,
     normalization: PACMAN_FEATURE_NORMALIZATION,
     useEnvFeaturesForRecorder: true,
-    createBackgroundRunner: createPacmanBackgroundRunner,
+    createBackgroundRunner: () => createPacmanBackgroundRunner(isDqn),
     extractState: () => extractPacmanRLState(),
     serializeState: serializePacmanState,
     toFeatureVector: pacmanStateToFeatureVector,
     getValidActions: getValidPacmanActions,
     dispatchAction: (action) => getController().dispatchAction(action),
     calcStepReward: (prevState, action, nextState, ctx, cfg) =>
-      scorePacmanStep(getController().getScore(), prevState, action, nextState, ctx, cfg),
-    calcTerminalPenalty: (cfg) => calcPacmanDeathPenalty(cfg as any),
-    calcTerminalReward: (episodeCtx, cfg) => calcPacmanTerminalReward(episodeCtx, cfg as any),
+      stepRewardFn(getController().getScore(), prevState, action, nextState, ctx, cfg),
+    calcTerminalPenalty: (cfg) => deathPenaltyFn(cfg as any),
+    calcTerminalReward: (episodeCtx, cfg) => terminalRewardFn(episodeCtx, cfg as any),
     isDead: () => getController().isDead(),
     isGameOver: () => getController().isGameOver(),
     isLevelComplete: () => extractPacmanRLState().is_level_complete,

@@ -18,7 +18,7 @@ export interface GameDefinition {
   default_model: string; default_features: string[];
   gameComponent?: LazyExoticComponent<ComponentType<any>> | ComponentType<any>;
   adapter: GameAdapter<any>; features: FeatureOption[];
-  createRLEnvironment?: (engineRef: RefObject<any>) => GameRLEnvironment<any, any>;
+  createRLEnvironment?: (engineRef: RefObject<any>, modelId?: string) => GameRLEnvironment<any, any>;
   createAutoplay: () => any;
 }
 
@@ -69,7 +69,7 @@ export const SUPPORTED_GAMES: GameDefinition[] = [
     gameComponent: lazy(() => import("../games/pacman/game")),
     adapter: pacmanAdapter,
     features: PACMAN_FEATURES,
-    createRLEnvironment: (ref) => createPacmanRLEnvironment(ref),
+    createRLEnvironment: (ref, modelId) => createPacmanRLEnvironment(ref, modelId),
     createAutoplay: () => new OnnxPacmanAutoplay(),
   },
 ];
