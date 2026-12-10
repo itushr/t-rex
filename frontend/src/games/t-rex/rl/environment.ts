@@ -136,6 +136,7 @@ export function createDinoRLEnvironment(): GameRLEnvironment<DinoRLState, DinoAc
       scoreDinoStep(getRunner(), prevState, action, nextState, cfg),
     calcTerminalPenalty: (cfg) => calcCrashPenalty(cfg as any),
     getScore: () => getDinoScore(getRunner()),
+    scoreLabel: "Distance",
     isDead: () => Boolean(getRunner()?.crashed),
     isGameOver: () => Boolean(getRunner()?.crashed),
     isPlaying: () => {

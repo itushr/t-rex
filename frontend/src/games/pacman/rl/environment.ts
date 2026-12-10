@@ -140,6 +140,7 @@ export function createPacmanRLEnvironment(
     isGameOver: () => getController().isGameOver(),
     isLevelComplete: () => extractPacmanRLState().is_level_complete,
     getScore: () => getController().getScore(),
+    scoreLabel: "Points",
     isPlaying: (gameStatus) => gameStatus === "playing" && getController().isPlaying(),
     onEpisodeStart: (ctx) => {
       ctx.lastScore = 0;

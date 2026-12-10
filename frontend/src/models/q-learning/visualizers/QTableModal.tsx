@@ -1,9 +1,15 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { VisualizerModal } from "@/components/actionpanel/VisualizerModal";
+import { EpisodeScoreChart } from "@/components/actionpanel/EpisodeScoreChart";
 import { QTableContent } from "./QTableContent";
 import { useModalStore } from "@/stores/modalStore";
 import type { QTableEntry } from "../model/qlearning";
 import type { RLInspectModalProps } from "@/types/rl";
+
+const Q_INSPECT_TABS = [
+  { id: "score-graph", label: "Score vs Episode" },
+  { id: "q-table", label: "Q-Table" },
+];
 
 export interface QTableModalProps extends Partial<RLInspectModalProps> {
   isOpen: boolean;
@@ -18,6 +24,7 @@ export interface QTableModalProps extends Partial<RLInspectModalProps> {
 export function QTableModal({
   isOpen, onClose, inspectData, entries, actions, stateHeader, className,
 }: QTableModalProps) {
+  const [activeTab, setActiveTab] = useState("score-graph");
   const activeModal = useModalStore((s) => s.activeModal);
   const setActiveModal = useModalStore((s) => s.setActiveModal);
 
@@ -27,11 +34,19 @@ export function QTableModal({
 
   return (
     <VisualizerModal
-      isOpen={isOpen} onClose={onClose} className={className}
+      isOpen={isOpen} onClose={onClose} tabs={Q_INSPECT_TABS} activeTab={activeTab}
+      onTabChange={setActiveTab} className={className}
       zIndex={activeModal === "visualizer" ? 42 : 40}
       onFocusModal={() => setActiveModal("visualizer")}
     >
-      <QTableContent entries={resolvedEntries} actions={actions} stateHeader={stateHeader} />
+      {activeTab === "score-graph" ? (
+        <EpisodeScoreChart
+          scoreHistory={inspectData?.scoreHistory}
+          scoreLabel={inspectData?.scoreLabel}
+        />
+      ) : (
+        <QTableContent entries={resolvedEntries} actions={actions} stateHeader={stateHeader} />
+      )}
     </VisualizerModal>
   );
 }

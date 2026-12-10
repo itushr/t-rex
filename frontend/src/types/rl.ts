@@ -25,9 +25,16 @@ export interface RLTransition<S = any, A extends string = string> {
   done: boolean;
 }
 
+export interface RLScorePoint {
+  episode: number;
+  score: number;
+}
+
 export interface RLInspectData {
   entries: any[];
   epsilon?: number;
+  scoreHistory?: RLScorePoint[];
+  scoreLabel?: string;
   [key: string]: any;
 }
 
@@ -140,6 +147,7 @@ export interface GameRLEnvironment<S = any, A extends string = string> {
   calcTerminalPenalty: (cfg: RLConfig<A>) => number;
   calcTerminalReward?: (episodeCtx: Record<string, any>, cfg: RLConfig<A>) => number;
   getScore?: () => number;
+  scoreLabel?: string;
   isPlaying: (gameStatus: GameStatus) => boolean;
   isDead: () => boolean;
   isGameOver: () => boolean;

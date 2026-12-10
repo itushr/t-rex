@@ -80,6 +80,8 @@ export function createFlappyRLEnvironment(
     calcStepReward: (prevState, action, _nextState, ctx, cfg) =>
       scoreFlappyStep(engineRef.current, prevState, action, ctx, cfg),
     calcTerminalPenalty: (cfg) => calcFlappyCrashPenalty(cfg as any),
+    getScore: () => Math.floor(engineRef.current?.state?.score ?? 0),
+    scoreLabel: "Pipes",
     isDead: () => Boolean(engineRef.current?.state?.over),
     isGameOver: () => Boolean(engineRef.current?.state?.over),
     isPlaying: (gameStatus) => {

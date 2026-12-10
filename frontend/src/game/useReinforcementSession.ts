@@ -2,7 +2,14 @@ import { useEffect, useRef, useState, useCallback, RefObject } from "react";
 import { getGameDefinition } from "../constants/games";
 import { getModelDefinition } from "../constants/models";
 import type { GameStatus } from "../games/types";
-import type { GameRLEnvironment, RLAgentInstance, RLBackgroundRunner, RLConfig, RLInspectData } from "../types/rl";
+import type {
+  GameRLEnvironment,
+  RLAgentInstance,
+  RLBackgroundRunner,
+  RLConfig,
+  RLInspectData,
+  RLScorePoint,
+} from "../types/rl";
 
 export interface ReinforcementSession {
   tries: number;
@@ -51,6 +58,7 @@ export function useReinforcementSession(
 
   const [tries, setTries] = useState(1);
   const [repeat, setRepeat] = useState(true);
+  const [, setScoreHistoryVersion] = useState(0);
   const [config, setConfig] = useState<RLConfig<any>>(() => ({
     ...(envRef.current?.defaultConfig ?? EMPTY_CONFIG),
     featureDefs: gameDef?.features,
@@ -104,8 +112,20 @@ export function useReinforcementSession(
   repeatRef.current = repeat;
   const bgRunnerRef = useRef<RLBackgroundRunner | null>(null);
   const pendingBgResetRef = useRef(false);
+  const scoreHistoryRef = useRef<RLScorePoint[]>([]);
   const onBackgroundStopRef = useRef(onBackgroundStop);
   onBackgroundStopRef.current = onBackgroundStop;
+
+  const appendEpisodeScore = useCallback((rawScore: number, isGameOver: boolean): number => {
+    const prevScore = Number(episodeCtxRef.current.lastTrackedScore ?? 0);
+    const finalScore = isGameOver && rawScore === 0 ? prevScore : rawScore;
+    scoreHistoryRef.current = [
+      ...scoreHistoryRef.current,
+      { episode: scoreHistoryRef.current.length + 1, score: finalScore },
+    ];
+    setScoreHistoryVersion((v) => v + 1);
+    return finalScore;
+  }, []);
 
   const resetEpisodeTracking = useCallback((env: GameRLEnvironment) => {
     prevStateRef.current = null;
@@ -150,6 +170,8 @@ export function useReinforcementSession(
           ? { ...env.normalization, featureOrder: activeFeatures }
           : env.normalization,
     });
+    scoreHistoryRef.current = [];
+    setScoreHistoryVersion((v) => v + 1);
     resetEpisodeTracking(env);
   }, [modelDef?.id, gameDef?.id, useRecorder, resetEpisodeTracking]);
 
@@ -160,7 +182,12 @@ export function useReinforcementSession(
   }, []);
 
   const getInspectData = useCallback((): RLInspectData => {
-    return agentRef.current?.getInspectData() ?? { entries: [] };
+    const base = agentRef.current?.getInspectData() ?? { entries: [] };
+    return {
+      ...base,
+      scoreHistory: scoreHistoryRef.current,
+      scoreLabel: envRef.current?.scoreLabel,
+    };
   }, []);
 
   const saveModel = useCallback(async () => {
@@ -211,9 +238,11 @@ export function useReinforcementSession(
           const terminalReward = env.calcTerminalReward
             ? env.calcTerminalReward(episodeCtxRef.current, configRef.current)
             : env.calcTerminalPenalty(configRef.current);
+          const rawScore = env.getScore ? env.getScore() : 0;
+          const finalScore = appendEpisodeScore(rawScore, isGameOver);
           agent.endEpisode(terminalReward, {
             won: isLevelComplete,
-            score: env.getScore ? env.getScore() : undefined,
+            score: finalScore,
           });
           prevStateRef.current = null;
           prevObsRef.current = null;
@@ -235,8 +264,10 @@ export function useReinforcementSession(
       if (!env.isPlaying(gameStatusRef.current)) return;
 
       episodeCtxRef.current.steps = steps + 1;
-      if (agent.setScore && env.getScore) {
-        agent.setScore(env.getScore());
+      if (env.getScore) {
+        const scoreNow = env.getScore();
+        episodeCtxRef.current.lastTrackedScore = scoreNow;
+        agent.setScore?.(scoreNow);
       }
 
       const currState = env.extractState();
@@ -343,9 +374,7 @@ export function useReinforcementSession(
     ): boolean => {
       episodeCtxRef.current.levelCompleted = isLevelComplete;
       episodeCtxRef.current.maxStepsReached = maxStepsReached && !isDead && !isGameOver && !isLevelComplete;
-      const prevScore = Number(episodeCtxRef.current.lastTrackedScore ?? 0);
-      const rawScore = bg.getScore();
-      const finalScore = isGameOver && rawScore === 0 ? prevScore : rawScore;
+      const finalScore = appendEpisodeScore(bg.getScore(), isGameOver);
       const terminalReward = env.calcTerminalReward
         ? env.calcTerminalReward(episodeCtxRef.current, configRef.current)
         : env.calcTerminalPenalty(configRef.current);
