@@ -82,6 +82,7 @@ export interface RLInspectModalProps {
   isOpen: boolean;
   onClose: () => void;
   inspectData: RLInspectData;
+  gameId?: string;
   actions?: string[];
   stateHeader?: string;
   className?: string;

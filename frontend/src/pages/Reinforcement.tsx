@@ -148,6 +148,7 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
             isOpen={isInspectOpen}
             onClose={() => setIsInspectOpen(false)}
             inspectData={rl.getInspectData()}
+            gameId={def.id}
             actions={rl.actions}
             stateHeader={rl.stateHeader}
           />

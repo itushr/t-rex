@@ -3,6 +3,10 @@ import "./pacman.css";
 import { startPacmanGame, stopPacmanGame } from "./pacmanCore";
 import { pacmanSoundManager } from "../sounds";
 import { createPacmanController, PacmanController } from "../controller";
+import {
+  drawPacmanOverlayPaths,
+  usePacmanVisualizerStore,
+} from "../visualizer/pacmanPathVisualizer";
 import type { GameStatus } from "../../types";
 
 export interface PacmanGameProps {
@@ -21,6 +25,9 @@ export function PacmanGame({
   onEngineInstance,
 }: PacmanGameProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const pathCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const pathToggles = usePacmanVisualizerStore((s) => s.toggles);
+  const resetPathToggles = usePacmanVisualizerStore((s) => s.reset);
   const onReadyRef = useRef(onReady);
   const onEngineInstanceRef = useRef(onEngineInstance);
   const onStatusChangeRef = useRef(onStatusChange);
@@ -108,12 +115,36 @@ export function PacmanGame({
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       stopPacmanGame();
+      resetPathToggles();
       (window as any).onPacmanStatusChange = null;
       (window as any).PACMAN_AUTO_START = true;
       (window as any).PACMAN_GAME_CONFIG = undefined;
       (window as any).applyPacmanGameConfig = undefined;
     };
-  }, []);
+  }, [resetPathToggles]);
+
+  useEffect(() => {
+    const canvas = pathCanvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+
+    const anyEnabled = Object.values(pathToggles).some(Boolean);
+    if (!anyEnabled) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
+
+    let rafId = 0;
+    const renderLoop = () => {
+      drawPacmanOverlayPaths(ctx, pathToggles);
+      rafId = window.requestAnimationFrame(renderLoop);
+    };
+    renderLoop();
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [pathToggles]);
 
   return (
     <div
@@ -147,6 +178,14 @@ export function PacmanGame({
           <canvas id="canvas-ghost-pinky" width="550" height="550" />
           <canvas id="canvas-ghost-inky" width="550" height="550" />
           <canvas id="canvas-ghost-clyde" width="550" height="550" />
+          <canvas
+            id="canvas-rl-paths"
+            ref={pathCanvasRef}
+            width="550"
+            height="550"
+            className="pointer-events-none"
+            style={{ position: "absolute", top: 0, left: 0, width: 550, height: 550, zIndex: 20 }}
+          />
         </div>
         <canvas id="canvas-lifes" width="120" height="30" />
         <canvas id="canvas-level-fruits" width="265" height="30" />

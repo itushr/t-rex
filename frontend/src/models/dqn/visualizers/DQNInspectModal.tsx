@@ -15,6 +15,7 @@ export function DQNInspectModal({
   isOpen,
   onClose,
   inspectData,
+  gameId,
   actions,
   stateHeader,
   className,
@@ -34,6 +35,7 @@ export function DQNInspectModal({
       tabs={DQN_INSPECT_TABS}
       activeTab={activeTab}
       onTabChange={setActiveTab}
+      gameId={gameId}
       className={className}
       zIndex={activeModal === "visualizer" ? 42 : 40}
       onFocusModal={() => setActiveModal("visualizer")}

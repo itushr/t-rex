@@ -318,6 +318,68 @@ export function queryMazeShortestPath(
   return { dist: d + extra, firstDir: BFS_DIR_NAMES[dirCode] ?? "NONE" };
 }
 
+const DIR_NAME_TO_DELTA: Record<BfsDir, { dx: number; dy: number }> = {
+  UP: { dx: 0, dy: -1 },
+  DOWN: { dx: 0, dy: 1 },
+  LEFT: { dx: -1, dy: 0 },
+  RIGHT: { dx: 1, dy: 0 },
+};
+
+/**
+ * Reconstructs the exact sequence of walkable maze tiles along the BFS shortest path
+ * from (fromCol, fromRow) to (toCol, toRow).
+ */
+export function reconstructMazeBfsPath(
+  table: MazeShortestPathTable,
+  fromCol: number,
+  fromRow: number,
+  toCol: number,
+  toRow: number
+): Array<{ col: number; row: number }> {
+  const start = queryMazeShortestPath(table, fromCol, fromRow, toCol, toRow);
+  if (start.dist < 0) return [];
+
+  let curCol = isWalkableMazeTile(table.grid, fromCol, fromRow)
+    ? fromCol
+    : isGhostHouseInterior(fromCol, fromRow)
+      ? 14
+      : -1;
+  let curRow = isWalkableMazeTile(table.grid, fromCol, fromRow)
+    ? fromRow
+    : isGhostHouseInterior(fromCol, fromRow)
+      ? 11
+      : -1;
+  const goalCol = isWalkableMazeTile(table.grid, toCol, toRow)
+    ? toCol
+    : isGhostHouseInterior(toCol, toRow)
+      ? 14
+      : -1;
+  const goalRow = isWalkableMazeTile(table.grid, toCol, toRow)
+    ? toRow
+    : isGhostHouseInterior(toCol, toRow)
+      ? 11
+      : -1;
+
+  if (curCol < 0 || curRow < 0 || goalCol < 0 || goalRow < 0) return [];
+
+  const path: Array<{ col: number; row: number }> = [{ col: curCol, row: curRow }];
+  const maxSteps = start.dist + 2;
+
+  for (let step = 0; step < maxSteps; step++) {
+    if (curCol === goalCol && curRow === goalRow) break;
+    const nextQ = queryMazeShortestPath(table, curCol, curRow, goalCol, goalRow);
+    if (nextQ.dist <= 0 || nextQ.firstDir === "NONE") break;
+    const delta = DIR_NAME_TO_DELTA[nextQ.firstDir];
+    const nxt = stepTileWithTunnel(curCol, curRow, delta.dx, delta.dy);
+    if (!nxt || !isWalkableMazeTile(table.grid, nxt.col, nxt.row)) break;
+    path.push(nxt);
+    curCol = nxt.col;
+    curRow = nxt.row;
+  }
+
+  return path;
+}
+
 /**
  * Computes BFS shortest-path reachability from Pac-Man's current tile to all
  * active normal pellets and power pellets, handling wrap tunnels and unreachable cells.

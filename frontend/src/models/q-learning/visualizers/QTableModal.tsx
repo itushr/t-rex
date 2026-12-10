@@ -22,7 +22,7 @@ export interface QTableModalProps extends Partial<RLInspectModalProps> {
 }
 
 export function QTableModal({
-  isOpen, onClose, inspectData, entries, actions, stateHeader, className,
+  isOpen, onClose, inspectData, gameId, entries, actions, stateHeader, className,
 }: QTableModalProps) {
   const [activeTab, setActiveTab] = useState("score-graph");
   const activeModal = useModalStore((s) => s.activeModal);
@@ -35,7 +35,7 @@ export function QTableModal({
   return (
     <VisualizerModal
       isOpen={isOpen} onClose={onClose} tabs={Q_INSPECT_TABS} activeTab={activeTab}
-      onTabChange={setActiveTab} className={className}
+      onTabChange={setActiveTab} gameId={gameId} className={className}
       zIndex={activeModal === "visualizer" ? 42 : 40}
       onFocusModal={() => setActiveModal("visualizer")}
     >

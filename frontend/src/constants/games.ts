@@ -28,6 +28,7 @@ export interface GameDefinition {
     | LazyExoticComponent<ComponentType<GameConfigContentProps<any>>>
     | ComponentType<GameConfigContentProps<any>>;
   applyGameConfig?: (gameConfig: Record<string, any>, instance?: any) => void;
+  gameVisualizerComponent?: LazyExoticComponent<ComponentType<any>> | ComponentType<any>;
   createAutoplay: () => any;
 }
 
@@ -80,6 +81,7 @@ export const SUPPORTED_GAMES: GameDefinition[] = [
     features: PACMAN_FEATURES,
     defaultGameConfig: DEFAULT_PACMAN_GAME_CONFIG,
     gameConfigComponent: lazy(() => import("../games/pacman/config/PacmanGameConfigContent")),
+    gameVisualizerComponent: lazy(() => import("../games/pacman/visualizer/PacmanGameVisualizerContent")),
     applyGameConfig: (cfg, _instance) => applyPacmanGameConfig(cfg),
     createRLEnvironment: (ref, modelId) => createPacmanRLEnvironment(ref, modelId),
     createAutoplay: () => new OnnxPacmanAutoplay(),
