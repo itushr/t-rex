@@ -126,7 +126,11 @@ export function createDinoRLEnvironment(): GameRLEnvironment<DinoRLState, DinoAc
     minEpsilon: 0.01,
     epsilonDecay: 0.9885,
     dropDeadFrame: false,
-    groundedOnly: true,
+    shouldStep: (_prevState, prevAction, currState) => {
+      if (prevAction === null && currState.jumping) return false;
+      if (prevAction === "jump" && currState.jumping) return false;
+      return true;
+    },
     createBackgroundRunner: createDinoBackgroundRunner,
     extractState: () => extractDinoRLState(getRunner()),
     serializeState: serializeDinoState,

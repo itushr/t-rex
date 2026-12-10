@@ -1,186 +1,163 @@
-import type { PacmanRLAction, PacmanRLConfig } from "./types";
+import type { PacmanRLAction, PacmanRLConfig, PacmanRewardConfig } from "./types";
 import type { PacmanRLState } from "./state";
 
-const DANGER_RADIUS = 3.0;
+const OPPOSITE_ACTION: Record<PacmanRLAction, PacmanRLAction> = {
+  up: "down",
+  down: "up",
+  left: "right",
+  right: "left",
+};
 
-export function calcPacmanStepReward(
+function resolveRewardCfg(cfg: PacmanRLConfig | PacmanRewardConfig | any): {
+  rewards: PacmanRewardConfig;
+  isEnabled: (key: keyof PacmanRewardConfig) => boolean;
+} {
+  const rewards: PacmanRewardConfig = cfg?.rewards ?? cfg;
+  const enabled: Partial<Record<keyof PacmanRewardConfig, boolean>> = cfg?.enabledRewards ?? {};
+  return {
+    rewards,
+    isEnabled: (key) => enabled[key] !== false,
+  };
+}
+
+function countNewlyCollected(
+  prevKeys: Set<string> | undefined,
+  nextKeys: Set<string> | undefined,
+  rewardedSet: Set<string>
+): number {
+  if (!prevKeys || !nextKeys) return 0;
+  let count = 0;
+  prevKeys.forEach((key) => {
+    if (!nextKeys.has(key) && !rewardedSet.has(key)) {
+      rewardedSet.add(key);
+      count++;
+    }
+  });
+  return count;
+}
+
+function isActionBlocked(state: PacmanRLState, action: PacmanRLAction): boolean {
+  if (action === "up") return !state.legal_up;
+  if (action === "down") return !state.legal_down;
+  if (action === "left") return !state.legal_left;
+  return !state.legal_right;
+}
+
+export function scorePacmanStep(
+  _score: number,
   prevState: PacmanRLState,
   action: PacmanRLAction,
   nextState: PacmanRLState,
-  scoreDelta: number,
-  cfg: PacmanRLConfig,
-  episodeCtx: Record<string, any> = {}
+  episodeCtx: Record<string, any>,
+  cfg: PacmanRLConfig | PacmanRewardConfig | any
 ): number {
-  const { rewards, enabledRewards } = cfg;
+  const { rewards, isEnabled } = resolveRewardCfg(cfg);
 
-  // Rule 8: Terminal events (death / life loss / level completion) take strict precedence.
-  const lostLife = nextState.lives_raw < prevState.lives_raw;
-  if (nextState.is_dead || lostLife) {
-    return enabledRewards.death_penalty ? rewards.death_penalty : -100;
-  }
-  if (nextState.is_level_complete || nextState.level_raw > prevState.level_raw) {
-    return enabledRewards.complete_level ? rewards.complete_level : 200;
+  const wonLevel =
+    nextState.is_level_complete ||
+    nextState.level_raw > prevState.level_raw ||
+    (prevState.active_normal_keys.size + prevState.active_power_keys.size > 0 &&
+      nextState.active_normal_keys.size === 0 &&
+      nextState.active_power_keys.size === 0 &&
+      !nextState.is_dead);
+
+  if (nextState.is_dead || nextState.lives_raw < prevState.lives_raw) {
+    return isEnabled("death_penalty") ? Number(rewards.death_penalty ?? -20.0) : 0;
   }
 
   let reward = 0;
+  let ateSomething = false;
 
-  // Rule 2: Track collected pellet coordinates so no pellet is rewarded twice.
-  const rewardedNormal: Set<string> =
-    episodeCtx.rewardedNormalKeys instanceof Set
-      ? episodeCtx.rewardedNormalKeys
-      : (episodeCtx.rewardedNormalKeys = new Set<string>());
-  const rewardedPower: Set<string> =
-    episodeCtx.rewardedPowerKeys instanceof Set
-      ? episodeCtx.rewardedPowerKeys
-      : (episodeCtx.rewardedPowerKeys = new Set<string>());
-
-  const nextNormalSet = new Set(nextState.active_normal_keys);
-  const nextPowerSet = new Set(nextState.active_power_keys);
-
-  let collectedNormal = 0;
-  for (const key of prevState.active_normal_keys) {
-    if (!nextNormalSet.has(key) && !rewardedNormal.has(key)) {
-      rewardedNormal.add(key);
-      collectedNormal += 1;
+  if (wonLevel) {
+    episodeCtx.levelCompleted = true;
+    if (isEnabled("complete_level")) {
+      reward += Number(rewards.complete_level ?? 20.0);
     }
+    ateSomething = true;
   }
 
-  let collectedPower = 0;
-  for (const key of prevState.active_power_keys) {
-    if (!nextPowerSet.has(key) && !rewardedPower.has(key)) {
-      rewardedPower.add(key);
-      collectedPower += 1;
+  const rewardedNormal: Set<string> = episodeCtx.rewardedNormalKeys || new Set<string>();
+  const rewardedPower: Set<string> = episodeCtx.rewardedPowerKeys || new Set<string>();
+  episodeCtx.rewardedNormalKeys = rewardedNormal;
+  episodeCtx.rewardedPowerKeys = rewardedPower;
+
+  const pelletsEaten = countNewlyCollected(
+    prevState.active_normal_keys,
+    nextState.active_normal_keys,
+    rewardedNormal
+  );
+  if (pelletsEaten > 0) {
+    if (isEnabled("collect_pellet")) {
+      reward += pelletsEaten * Number(rewards.collect_pellet ?? 1.0);
     }
+    ateSomething = true;
   }
 
-  if (collectedNormal > 0 && enabledRewards.collect_pellet) {
-    reward += collectedNormal * rewards.collect_pellet;
-  }
-  if (collectedPower > 0 && enabledRewards.collect_power_pellet) {
-    reward += collectedPower * rewards.collect_power_pellet;
+  const powerEaten = countNewlyCollected(
+    prevState.active_power_keys,
+    nextState.active_power_keys,
+    rewardedPower
+  );
+  if (powerEaten > 0) {
+    if (isEnabled("collect_power_pellet")) {
+      reward += powerEaten * Number(rewards.collect_power_pellet ?? 2.0);
+    }
+    ateSomething = true;
   }
 
-  // Eat vulnerable ghost: verify state transition from frightened (1) -> eaten (-1)
-  // or combo score event while a ghost was frightened.
   let ghostsEaten = 0;
   for (let i = 0; i < nextState.ghost_states.length; i++) {
-    if (prevState.ghost_states[i] === 1 && nextState.ghost_states[i] === -1) {
-      ghostsEaten += 1;
+    if (prevState.ghost_states[i] !== -1 && nextState.ghost_states[i] === -1) {
+      ghostsEaten++;
     }
   }
-  if (ghostsEaten === 0 && scoreDelta >= 200 && prevState.ghost_states.some((s) => s === 1)) {
-    ghostsEaten = 1;
-  }
-  if (ghostsEaten > 0 && enabledRewards.eat_ghost) {
-    reward += ghostsEaten * rewards.eat_ghost;
-  }
-
-  // Rule 3: Wall collision penalty (penalize invalid move into wall, avoid repeated same-wall spam)
-  const bumpedWall =
-    (action === "up" && !prevState.legal_up) ||
-    (action === "down" && !prevState.legal_down) ||
-    (action === "left" && !prevState.legal_left) ||
-    (action === "right" && !prevState.legal_right);
-
-  const wallBumpKey = `${prevState.col},${prevState.row},${action}`;
-  if (bumpedWall) {
-    if (enabledRewards.wall_collision && episodeCtx.lastWallBumpKey !== wallBumpKey) {
-      reward += rewards.wall_collision;
+  if (ghostsEaten > 0) {
+    if (isEnabled("eat_ghost")) {
+      reward += ghostsEaten * Number(rewards.eat_ghost ?? 5.0);
     }
-    episodeCtx.lastWallBumpKey = wallBumpKey;
-  } else if (prevState.col !== nextState.col || prevState.row !== nextState.row) {
-    episodeCtx.lastWallBumpKey = null;
+    ateSomething = true;
   }
 
-  // Unnecessary stationary penalty (check actual pixel displacement so smooth intra-tile travel is not penalized)
-  const pixelMoved = Math.hypot(nextState.px - prevState.px, nextState.py - prevState.py);
-  const tileChanged = nextState.col !== prevState.col || nextState.row !== prevState.row;
-  const collectedAnything = collectedNormal > 0 || collectedPower > 0 || ghostsEaten > 0;
-  if (!bumpedWall && !tileChanged && !collectedAnything && pixelMoved < 0.5 && enabledRewards.stationary) {
-    reward += rewards.stationary;
+  if (!ateSomething && isEnabled("empty_step")) {
+    reward += Number(rewards.empty_step ?? -0.05);
   }
 
-  // Rule 6: Detect immediate back-and-forth tile oscillation without collecting anything
-  const currentTileKey = `${nextState.col},${nextState.row}`;
-  const prevTileKey = `${prevState.col},${prevState.row}`;
-  if (collectedAnything) {
-    episodeCtx.lastDistinctTileKey = currentTileKey;
-    episodeCtx.prevDistinctTileKey = null;
-  }
-
-  let isOscillating = false;
-  if (tileChanged && !collectedAnything) {
-    if (
-      episodeCtx.prevDistinctTileKey &&
-      currentTileKey === episodeCtx.prevDistinctTileKey
-    ) {
-      isOscillating = true;
-    }
-    episodeCtx.prevDistinctTileKey = prevTileKey;
-    episodeCtx.lastDistinctTileKey = currentTileKey;
-  }
-
-  // Rule 3C & 3D: Ghost interaction (only penalize non-vulnerable ghosts; encourage chasing vulnerable ghosts)
-  const prevDanger = prevState.nearest_danger_ghost_dist;
-  const nextDanger = nextState.nearest_danger_ghost_dist;
-  if (Number.isFinite(prevDanger) && prevDanger <= DANGER_RADIUS) {
-    if (Number.isFinite(nextDanger) && nextDanger > prevDanger && !isOscillating) {
-      if (enabledRewards.escape_ghost) reward += rewards.escape_ghost;
-    } else if (enabledRewards.danger_proximity) {
-      reward += rewards.danger_proximity;
-    }
-  } else if (Number.isFinite(nextDanger) && nextDanger <= DANGER_RADIUS && enabledRewards.danger_proximity) {
-    reward += rewards.danger_proximity;
-  }
-
-  const prevVuln = prevState.nearest_vuln_ghost_dist;
-  const nextVuln = nextState.nearest_vuln_ghost_dist;
+  // Anti-oscillation: penalize immediate 180-degree reversals when no lethal ghost is within 2 tiles
+  const prevDecisionAction = episodeCtx.lastDecisionAction as PacmanRLAction | undefined;
+  const closestLethalDist = Math.min(
+    prevState.nearest_lethal_ghost_bfs ?? 999,
+    nextState.nearest_lethal_ghost_bfs ?? 999
+  );
   if (
-    Number.isFinite(prevVuln) &&
-    Number.isFinite(nextVuln) &&
-    prevDanger > DANGER_RADIUS &&
-    nextDanger > DANGER_RADIUS &&
-    nextVuln < prevVuln &&
-    !isOscillating &&
-    ghostsEaten === 0 &&
-    enabledRewards.approach_vulnerable_ghost
+    prevDecisionAction &&
+    OPPOSITE_ACTION[prevDecisionAction] === action &&
+    closestLethalDist > 2 &&
+    isEnabled("reverse_penalty")
   ) {
-    reward += rewards.approach_vulnerable_ghost;
+    reward += Number(rewards.reverse_penalty ?? -0.1);
   }
 
-  // Rules 4, 5, 6, 7: Nearest reachable pellet BFS distance shaping (prioritize actual collection)
-  if (!collectedAnything && tileChanged) {
-    const prevBfs = prevState.nearest_pellet_bfs_dist;
-    const nextBfs = nextState.nearest_pellet_bfs_dist;
-    const sameTarget =
-      prevState.nearest_pellet_key &&
-      prevState.nearest_pellet_key === nextState.nearest_pellet_key;
-
-    if (prevBfs >= 0 && nextBfs >= 0 && sameTarget) {
-      if (nextBfs < prevBfs && !isOscillating && enabledRewards.move_closer_pellet) {
-        reward += rewards.move_closer_pellet;
-      } else if (nextBfs > prevBfs && enabledRewards.move_farther_pellet) {
-        reward += rewards.move_farther_pellet;
-      }
-    }
+  // Fallback penalty if an illegal/wall action is ever taken unmasked
+  const stayedStill = Math.hypot(nextState.px - prevState.px, nextState.py - prevState.py) < 0.5;
+  if (isActionBlocked(prevState, action) && stayedStill && isEnabled("wall_collision")) {
+    reward += Number(rewards.wall_collision ?? -0.5);
   }
 
-  return Number(reward.toFixed(4));
+  episodeCtx.lastDecisionAction = action;
+  return Number(reward.toFixed(5));
 }
 
-export function calcPacmanDeathPenalty(cfg: PacmanRLConfig): number {
-  return cfg.enabledRewards.death_penalty ? cfg.rewards.death_penalty : -100;
+export function calcPacmanDeathPenalty(cfg: PacmanRLConfig | PacmanRewardConfig | any): number {
+  const { rewards, isEnabled } = resolveRewardCfg(cfg);
+  return isEnabled("death_penalty") ? Number(rewards.death_penalty ?? -20.0) : 0;
 }
 
 export function calcPacmanTerminalReward(
   episodeCtx: Record<string, any>,
-  cfg: PacmanRLConfig
+  cfg: PacmanRLConfig | PacmanRewardConfig | any
 ): number {
   if (episodeCtx?.levelCompleted) {
-    return cfg.enabledRewards.complete_level ? cfg.rewards.complete_level : 200;
-  }
-  if (episodeCtx?.maxStepsReached) {
-    return 0;
+    return 0; // already credited in scorePacmanStep when wonLevel triggered
   }
   return calcPacmanDeathPenalty(cfg);
 }

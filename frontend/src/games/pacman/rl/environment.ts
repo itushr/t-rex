@@ -13,14 +13,17 @@ import {
 } from "./state";
 import {
   calcPacmanDeathPenalty,
-  calcPacmanStepReward,
   calcPacmanTerminalReward,
+  scorePacmanStep,
 } from "./rewardHelper";
 import type { PacmanRLAction } from "./types";
 
 const ORDERED_PACMAN_FEATURES = PACMAN_FEATURES.map((f) => f.id);
 
-function getValidPacmanActions(currState: PacmanRLState, allowedActions: PacmanRLAction[]): PacmanRLAction[] {
+function getValidPacmanActions(
+  currState: PacmanRLState,
+  allowedActions: PacmanRLAction[]
+): PacmanRLAction[] {
   const valid = allowedActions.filter((a) => {
     if (a === "up") return currState.legal_up;
     if (a === "down") return currState.legal_down;
@@ -31,19 +34,66 @@ function getValidPacmanActions(currState: PacmanRLState, allowedActions: PacmanR
   return valid.length > 0 ? valid : allowedActions;
 }
 
-function scorePacmanStep(
-  currScore: number,
-  prevState: PacmanRLState,
-  action: PacmanRLAction,
-  nextState: PacmanRLState,
-  ctx: Record<string, any>,
-  cfg: any
-): number {
-  const lastScore = Number(ctx.lastScore ?? 0);
-  const scoreDelta = currScore >= lastScore ? currScore - lastScore : 0;
-  ctx.lastScore = currScore;
-  ctx.lastLevelCompleted = Boolean(nextState.is_level_complete);
-  return calcPacmanStepReward(prevState, action, nextState, scoreDelta, cfg, ctx);
+function initPacmanEpisodeCtx(ctx: Record<string, any>) {
+  ctx.lastScore = 0;
+  ctx.rewardedNormalKeys = new Set<string>();
+  ctx.rewardedPowerKeys = new Set<string>();
+  ctx.lastDecisionAction = undefined;
+  ctx.lastDecisionTileKey = null;
+  ctx.lastObservedPx = null;
+  ctx.lastObservedPy = null;
+  ctx.stallTicks = 0;
+  ctx.lastCritDist = 999;
+  ctx.levelCompleted = false;
+  ctx.maxStepsReached = false;
+  ctx.steps = 0;
+}
+
+function shouldPacmanStep(
+  prevState: PacmanRLState | null,
+  prevAction: PacmanRLAction | null,
+  currState: PacmanRLState,
+  ctx: Record<string, any>
+): boolean {
+  const tileKey = `${currState.col},${currState.row}`;
+
+  if (prevState === null || prevAction === null || currState.is_dead || currState.is_level_complete) {
+    ctx.lastDecisionTileKey = tileKey;
+    ctx.lastObservedPx = currState.px;
+    ctx.lastObservedPy = currState.py;
+    ctx.stallTicks = 0;
+    ctx.lastCritDist = currState.nearest_lethal_ghost_bfs;
+    return true;
+  }
+
+  const movedPx = Math.hypot(
+    currState.px - (ctx.lastObservedPx ?? currState.px),
+    currState.py - (ctx.lastObservedPy ?? currState.py)
+  );
+  ctx.lastObservedPx = currState.px;
+  ctx.lastObservedPy = currState.py;
+  ctx.stallTicks = movedPx < 0.25 ? Number(ctx.stallTicks || 0) + 1 : 0;
+
+  const tileChanged = tileKey !== ctx.lastDecisionTileKey;
+  const critDist = currState.nearest_lethal_ghost_bfs;
+  const prevCritDist = Number(ctx.lastCritDist ?? 999);
+
+  // Critical ghost proximity overrides tile-center waiting
+  const urgentGhostTrigger = critDist <= 2 && (tileChanged || critDist < prevCritDist);
+  const centerOrJunctionTrigger = tileChanged && (currState.at_junction || currState.at_tile_center);
+  const stallTrigger = ctx.stallTicks >= 3;
+
+  if (urgentGhostTrigger || centerOrJunctionTrigger || stallTrigger) {
+    ctx.lastDecisionTileKey = tileKey;
+    ctx.stallTicks = 0;
+    ctx.lastCritDist = critDist;
+    return true;
+  }
+
+  if (critDist > 2) {
+    ctx.lastCritDist = critDist;
+  }
+  return false;
 }
 
 function createPacmanBackgroundRunner(): RLBackgroundRunner<PacmanRLState, PacmanRLAction> {
@@ -105,23 +155,22 @@ function createPacmanBackgroundRunner(): RLBackgroundRunner<PacmanRLState, Pacma
 }
 
 export function createPacmanRLEnvironment(
-  controllerRef: RefObject<PacmanController | null>
+  controllerRef?: RefObject<PacmanController | null>
 ): GameRLEnvironment<PacmanRLState, PacmanRLAction> {
-  let fallbackCtrl: PacmanController | null = null;
-  const getController = (): PacmanController => {
-    if (controllerRef.current && typeof controllerRef.current.dispatchAction === "function") {
-      return controllerRef.current;
-    }
-    return (fallbackCtrl ??= createPacmanController());
-  };
+  const getController = () => controllerRef?.current ?? createPacmanController();
 
   return {
     defaultConfig: DEFAULT_PACMAN_RL_CONFIG as any,
-    stateHeader: "State (Moves | Ghost Prox | Food)",
-    tickMs: 70,
-    nStep: 4,
+    stateHeader: "State (wall | food | ghost | dist | scared)",
+    tickMs: 15,
+    nStep: 1,
     restartDelayMs: 300,
-    maxEpisodeSteps: 2500,
+    maxEpisodeSteps: 12000,
+    epsilon: 1.0,
+    minEpsilon: 0.01,
+    epsilonDecay: 0.988,
+    dropDeadFrame: false,
+    shouldStep: shouldPacmanStep,
     stateSize: ORDERED_PACMAN_FEATURES.length,
     featureOrder: ORDERED_PACMAN_FEATURES,
     normalization: PACMAN_FEATURE_NORMALIZATION,
@@ -142,16 +191,6 @@ export function createPacmanRLEnvironment(
     getScore: () => getController().getScore(),
     scoreLabel: "Points",
     isPlaying: (gameStatus) => gameStatus === "playing" && getController().isPlaying(),
-    onEpisodeStart: (ctx) => {
-      ctx.lastScore = 0;
-      ctx.rewardedNormalKeys = new Set<string>();
-      ctx.rewardedPowerKeys = new Set<string>();
-      ctx.lastWallBumpKey = null;
-      ctx.prevDistinctTileKey = null;
-      ctx.lastDistinctTileKey = null;
-      ctx.levelCompleted = false;
-      ctx.maxStepsReached = false;
-      ctx.steps = 0;
-    },
+    onEpisodeStart: initPacmanEpisodeCtx,
   };
 }

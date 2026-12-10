@@ -173,6 +173,147 @@ function isGhostHouseInterior(col: number, row: number): boolean {
   return row >= 12 && row <= 15 && col >= 11 && col <= 16;
 }
 
+export type BfsDir = "UP" | "DOWN" | "LEFT" | "RIGHT";
+export type BfsDirOrNone = BfsDir | "NONE";
+
+export interface MazeShortestPathTable {
+  grid: number[][];
+  distTable: Int16Array;
+  firstDirTable: Uint8Array;
+  cols: number;
+  rows: number;
+}
+
+const BFS_DIR_DELTAS: ReadonlyArray<{ name: BfsDir; dx: number; dy: number }> = [
+  { name: "UP", dx: 0, dy: -1 },
+  { name: "DOWN", dx: 0, dy: 1 },
+  { name: "LEFT", dx: -1, dy: 0 },
+  { name: "RIGHT", dx: 1, dy: 0 },
+];
+
+const BFS_DIR_NAMES: readonly BfsDirOrNone[] = ["UP", "DOWN", "LEFT", "RIGHT", "NONE"];
+
+export function isWalkableMazeTile(grid: number[][], col: number, row: number): boolean {
+  if (row < 0 || row >= GRID_ROWS || col < 0 || col >= GRID_COLS) return false;
+  if (isGhostHouseInterior(col, row)) return false;
+  return grid[row]?.[col] === 0;
+}
+
+let cachedShortestPaths: MazeShortestPathTable | null = null;
+
+/**
+ * Precomputes all-pairs BFS shortest distances and first-step directions over
+ * the static maze graph (respecting walls, ghost house walls, and row-14 wrap tunnel).
+ */
+export function getMazeShortestPathTable(customWin?: any): MazeShortestPathTable {
+  if (cachedShortestPaths && cachedStaticMaze) {
+    return cachedShortestPaths;
+  }
+
+  const grid = getStaticMazeGrid(customWin);
+  const total = GRID_ROWS * GRID_COLS;
+  const distTable = new Int16Array(total * total).fill(-1);
+  const firstDirTable = new Uint8Array(total * total).fill(4);
+  const queue = new Int16Array(total);
+
+  for (let sr = 0; sr < GRID_ROWS; sr++) {
+    for (let sc = 0; sc < GRID_COLS; sc++) {
+      if (!isWalkableMazeTile(grid, sc, sr)) continue;
+      const sIdx = sr * GRID_COLS + sc;
+      const offset = sIdx * total;
+      distTable[offset + sIdx] = 0;
+
+      let head = 0;
+      let tail = 0;
+
+      for (let d = 0; d < 4; d++) {
+        const nxt = stepTileWithTunnel(sc, sr, BFS_DIR_DELTAS[d].dx, BFS_DIR_DELTAS[d].dy);
+        if (!nxt || !isWalkableMazeTile(grid, nxt.col, nxt.row)) continue;
+        const nIdx = nxt.row * GRID_COLS + nxt.col;
+        if (distTable[offset + nIdx] === -1) {
+          distTable[offset + nIdx] = 1;
+          firstDirTable[offset + nIdx] = d;
+          queue[tail++] = nIdx;
+        }
+      }
+
+      while (head < tail) {
+        const cur = queue[head++];
+        const cr = Math.floor(cur / GRID_COLS);
+        const cc = cur % GRID_COLS;
+        const cd = distTable[offset + cur];
+        const fdir = firstDirTable[offset + cur];
+
+        for (let d = 0; d < 4; d++) {
+          const nxt = stepTileWithTunnel(cc, cr, BFS_DIR_DELTAS[d].dx, BFS_DIR_DELTAS[d].dy);
+          if (!nxt || !isWalkableMazeTile(grid, nxt.col, nxt.row)) continue;
+          const nIdx = nxt.row * GRID_COLS + nxt.col;
+          if (distTable[offset + nIdx] === -1) {
+            distTable[offset + nIdx] = cd + 1;
+            firstDirTable[offset + nIdx] = fdir;
+            queue[tail++] = nIdx;
+          }
+        }
+      }
+    }
+  }
+
+  const table: MazeShortestPathTable = {
+    grid,
+    distTable,
+    firstDirTable,
+    cols: GRID_COLS,
+    rows: GRID_ROWS,
+  };
+
+  if (cachedStaticMaze) {
+    cachedShortestPaths = table;
+  }
+  return table;
+}
+
+export function queryMazeShortestPath(
+  table: MazeShortestPathTable,
+  fromCol: number,
+  fromRow: number,
+  toCol: number,
+  toRow: number
+): { dist: number; firstDir: BfsDirOrNone } {
+  const total = table.cols * table.rows;
+  let targetCol = toCol;
+  let targetRow = toRow;
+  let extra = 0;
+
+  if (!isWalkableMazeTile(table.grid, targetCol, targetRow)) {
+    if (isGhostHouseInterior(targetCol, targetRow)) {
+      extra = Math.abs(targetCol - 14) + Math.abs(targetRow - 11);
+      targetCol = 14;
+      targetRow = 11;
+    } else {
+      return { dist: -1, firstDir: "NONE" };
+    }
+  }
+
+  let srcCol = fromCol;
+  let srcRow = fromRow;
+  if (!isWalkableMazeTile(table.grid, srcCol, srcRow)) {
+    if (isGhostHouseInterior(srcCol, srcRow)) {
+      srcCol = 14;
+      srcRow = 11;
+    } else {
+      return { dist: -1, firstDir: "NONE" };
+    }
+  }
+
+  const sIdx = srcRow * table.cols + srcCol;
+  const tIdx = targetRow * table.cols + targetCol;
+  const d = table.distTable[sIdx * total + tIdx];
+  if (d < 0) return { dist: -1, firstDir: "NONE" };
+
+  const dirCode = table.firstDirTable[sIdx * total + tIdx];
+  return { dist: d + extra, firstDir: BFS_DIR_NAMES[dirCode] ?? "NONE" };
+}
+
 /**
  * Computes BFS shortest-path reachability from Pac-Man's current tile to all
  * active normal pellets and power pellets, handling wrap tunnels and unreachable cells.

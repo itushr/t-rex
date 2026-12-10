@@ -1,11 +1,11 @@
 import type { PacmanRLAction, PacmanRLConfig } from "./types";
 
 export const FIXED_PACMAN_STATES = [
-  { key: "legal_moves", label: "legal_moves", desc: "Available open corridor directions (U, D, L, R)", type: "categorical" },
-  { key: "ghost_dist", label: "ghost_dist", desc: "Proximity to closest dangerous ghost (safe / near / danger)", type: "categorical" },
-  { key: "ghost_dir", label: "ghost_dir", desc: "Relative direction to closest dangerous ghost (none / up / down / left / right)", type: "categorical" },
-  { key: "food_dir", label: "food_dir", desc: "Direction to closest reachable pellet (up / down / left / right)", type: "categorical" },
-  { key: "food_dist", label: "food_dist", desc: "Proximity to closest food (adjacent / near / far)", type: "categorical" },
+  { key: "wall_mask", label: "wall_mask", desc: "4-bit mask (U/D/L/R blocked, ~11-14 valid combos)", type: "categorical" },
+  { key: "nearest_food_dir", label: "nearest_food_dir", desc: "UP / DOWN / LEFT / RIGHT along BFS shortest maze path", type: "categorical" },
+  { key: "nearest_ghost_dir", label: "nearest_ghost_dir", desc: "NONE / UP / DOWN / LEFT / RIGHT within 6-tile threat radius", type: "categorical" },
+  { key: "nearest_ghost_dist", label: "nearest_ghost_dist", desc: "critical (1-2 tiles) / near (3-5 tiles) / safe (6+ tiles)", type: "categorical" },
+  { key: "ghost_scared", label: "ghost_scared", desc: "0 (lethal) / 1 (edible)", type: "categorical" },
 ];
 
 export const AVAILABLE_PACMAN_ACTIONS: { key: PacmanRLAction; label: string }[] = [
@@ -16,35 +16,27 @@ export const AVAILABLE_PACMAN_ACTIONS: { key: PacmanRLAction; label: string }[] 
 ];
 
 export const DEFAULT_PACMAN_RL_CONFIG: PacmanRLConfig = {
-  alpha: 0.15,
+  alpha: 0.1,
   gamma: 0.95,
   rewards: {
-    collect_pellet: 10,
-    collect_power_pellet: 25,
-    eat_ghost: 50,
-    complete_level: 200,
-    move_closer_pellet: 1,
-    move_farther_pellet: -1,
-    death_penalty: -100,
-    wall_collision: -5,
-    stationary: -0.5,
-    danger_proximity: -5,
-    escape_ghost: 3,
-    approach_vulnerable_ghost: 2,
+    death_penalty: -20.0,
+    complete_level: 20.0,
+    eat_ghost: 5.0,
+    collect_power_pellet: 2.0,
+    collect_pellet: 1.0,
+    empty_step: -0.05,
+    reverse_penalty: -0.1,
+    wall_collision: -0.5,
   },
   enabledRewards: {
-    collect_pellet: true,
-    collect_power_pellet: true,
-    eat_ghost: true,
-    complete_level: true,
-    move_closer_pellet: true,
-    move_farther_pellet: true,
     death_penalty: true,
+    complete_level: true,
+    eat_ghost: true,
+    collect_power_pellet: true,
+    collect_pellet: true,
+    empty_step: true,
+    reverse_penalty: true,
     wall_collision: true,
-    stationary: true,
-    danger_proximity: true,
-    escape_ghost: true,
-    approach_vulnerable_ghost: true,
   },
   actions: ["up", "down", "left", "right"],
   stateDefs: FIXED_PACMAN_STATES,

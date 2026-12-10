@@ -126,7 +126,12 @@ export interface GameRLEnvironment<S = any, A extends string = string> {
   minEpsilon?: number;
   epsilonDecay?: number;
   dropDeadFrame?: boolean;
-  groundedOnly?: boolean;
+  shouldStep?: (
+    prevState: S | null,
+    prevAction: A | null,
+    currState: S,
+    episodeCtx: Record<string, any>
+  ) => boolean;
   stateSize?: number;
   featureOrder?: string[];
   normalization?: Record<string, any>;

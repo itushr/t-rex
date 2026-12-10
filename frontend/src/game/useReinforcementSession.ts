@@ -100,7 +100,6 @@ export function useReinforcementSession(
   const prevStateRef = useRef<any>(null);
   const prevObsRef = useRef<any>(null);
   const prevActionRef = useRef<any>(null);
-  const airborneHoldRef = useRef(false);
   const episodeCtxRef = useRef<Record<string, any>>({});
   const restartTimerRef = useRef<any>(null);
   const crashedHandledRef = useRef(false);
@@ -131,7 +130,6 @@ export function useReinforcementSession(
     prevStateRef.current = null;
     prevObsRef.current = null;
     prevActionRef.current = null;
-    airborneHoldRef.current = false;
     crashedHandledRef.current = false;
     episodeCtxRef.current = {};
     env.onEpisodeStart?.(episodeCtxRef.current);
@@ -271,14 +269,11 @@ export function useReinforcementSession(
       }
 
       const currState = env.extractState();
-      if (env.groundedOnly) {
-        const isAirborne = Boolean((currState as any)?.jumping);
-        if (airborneHoldRef.current) {
-          if (isAirborne) return;
-          airborneHoldRef.current = false;
-        } else if (prevActionRef.current === null && isAirborne) {
-          return;
-        }
+      if (
+        env.shouldStep &&
+        !env.shouldStep(prevStateRef.current, prevActionRef.current, currState, episodeCtxRef.current)
+      ) {
+        return;
       }
 
       const currObs = extractObservation(currState);
@@ -304,9 +299,6 @@ export function useReinforcementSession(
 
       const action = agent.selectAction(currObs, validNow);
       env.dispatchAction(action);
-      if (env.groundedOnly && action === "jump" && Boolean((env.extractState() as any)?.jumping)) {
-        airborneHoldRef.current = true;
-      }
       prevStateRef.current = currState;
       prevObsRef.current = currObs;
       prevActionRef.current = action;
@@ -439,20 +431,13 @@ export function useReinforcementSession(
         agent.setScore?.(scoreNow);
 
         const currState = bg.extractState();
-        if (env.groundedOnly) {
-          const isAirborne = Boolean((currState as any)?.jumping);
-          if (airborneHoldRef.current) {
-            if (isAirborne) {
-              bg.step(tickMs);
-              batchSteps++;
-              continue;
-            }
-            airborneHoldRef.current = false;
-          } else if (prevActionRef.current === null && isAirborne) {
-            bg.step(tickMs);
-            batchSteps++;
-            continue;
-          }
+        if (
+          env.shouldStep &&
+          !env.shouldStep(prevStateRef.current, prevActionRef.current, currState, episodeCtxRef.current)
+        ) {
+          bg.step(tickMs);
+          batchSteps++;
+          continue;
         }
 
         const currObs = extractObservation(currState, bg.getContext());
@@ -479,9 +464,6 @@ export function useReinforcementSession(
 
         const action = agent.selectAction(currObs, validNow);
         bg.dispatchAction(action);
-        if (env.groundedOnly && action === "jump" && Boolean((bg.extractState() as any)?.jumping)) {
-          airborneHoldRef.current = true;
-        }
         prevStateRef.current = currState;
         prevObsRef.current = currObs;
         prevActionRef.current = action;
