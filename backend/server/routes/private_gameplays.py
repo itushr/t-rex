@@ -37,7 +37,12 @@ def _infer_game(samples: List[Dict[str, Any]], explicit: Optional[str]) -> str:
     first = samples[0] if samples else {}
     if "bird_y" in first:
         return "flappy-bird"
-    if "pacman_tile_x" in first or "pacman_x" in first:
+    if (
+        "pacman_tile_x" in first
+        or "pacman_x" in first
+        or "closest_egg_distance" in first
+        or "ghost1_shortest_distance" in first
+    ):
         return "pacman"
     return "t-rex"
 

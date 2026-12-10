@@ -182,6 +182,7 @@ export interface MazeShortestPathTable {
   firstDirTable: Uint8Array;
   cols: number;
   rows: number;
+  maxDist: number;
 }
 
 const BFS_DIR_DELTAS: ReadonlyArray<{ name: BfsDir; dx: number; dy: number }> = [
@@ -215,6 +216,7 @@ export function getMazeShortestPathTable(customWin?: any): MazeShortestPathTable
   const distTable = new Int16Array(total * total).fill(-1);
   const firstDirTable = new Uint8Array(total * total).fill(4);
   const queue = new Int16Array(total);
+  let maxDist = 1;
 
   for (let sr = 0; sr < GRID_ROWS; sr++) {
     for (let sc = 0; sc < GRID_COLS; sc++) {
@@ -250,6 +252,7 @@ export function getMazeShortestPathTable(customWin?: any): MazeShortestPathTable
           const nIdx = nxt.row * GRID_COLS + nxt.col;
           if (distTable[offset + nIdx] === -1) {
             distTable[offset + nIdx] = cd + 1;
+            if (cd + 1 > maxDist) maxDist = cd + 1;
             firstDirTable[offset + nIdx] = fdir;
             queue[tail++] = nIdx;
           }
@@ -264,6 +267,7 @@ export function getMazeShortestPathTable(customWin?: any): MazeShortestPathTable
     firstDirTable,
     cols: GRID_COLS,
     rows: GRID_ROWS,
+    maxDist,
   };
 
   if (cachedStaticMaze) {
