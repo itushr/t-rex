@@ -1,10 +1,8 @@
 import {
-  PACMAN_DQN_CHASE_TILES,
-  PACMAN_DQN_DANGER_TILES,
+  PACMAN_CHASE_TILES,
+  PACMAN_DANGER_TILES,
 } from "./constants";
 import type {
-  PacmanDqnRLConfig,
-  PacmanDqnRewardConfig,
   PacmanRLAction,
   PacmanRLConfig,
   PacmanRewardConfig,
@@ -107,6 +105,12 @@ function collectStepEvents(
   };
 }
 
+/**
+ * Common Pac-Man RL reward policy shared across all RL models (Q-Learning, DQN, etc.),
+ * combining terminal anchors, collection rewards, BFS distance-based egg shaping,
+ * danger-zone ghost evasion, scared ghost pursuit, living penalty, wall-bump penalty,
+ * and anti-jitter shaping.
+ */
 export function scorePacmanStep(
   _score: number,
   prevState: PacmanRLState,
@@ -116,93 +120,6 @@ export function scorePacmanStep(
   cfg: PacmanRLConfig | PacmanRewardConfig | any
 ): number {
   const { rewards, isEnabled } = resolveRewardCfg<PacmanRewardConfig>(cfg);
-
-  if (nextState.is_dead || nextState.lives_raw < prevState.lives_raw) {
-    return isEnabled("death_penalty") ? Number(rewards.death_penalty ?? -20.0) : 0;
-  }
-
-  const { wonLevel, pelletsEaten, powerEaten, ghostsEaten } = collectStepEvents(
-    prevState,
-    nextState,
-    episodeCtx
-  );
-
-  let reward = 0;
-  let ateSomething = false;
-
-  if (wonLevel) {
-    if (isEnabled("complete_level")) reward += Number(rewards.complete_level ?? 20.0);
-    ateSomething = true;
-  }
-  if (pelletsEaten > 0) {
-    if (isEnabled("collect_pellet")) reward += pelletsEaten * Number(rewards.collect_pellet ?? 1.0);
-    ateSomething = true;
-  }
-  if (powerEaten > 0) {
-    if (isEnabled("collect_power_pellet")) {
-      reward += powerEaten * Number(rewards.collect_power_pellet ?? 2.0);
-    }
-    ateSomething = true;
-  }
-  if (ghostsEaten > 0) {
-    if (isEnabled("eat_ghost")) reward += ghostsEaten * Number(rewards.eat_ghost ?? 5.0);
-    ateSomething = true;
-  }
-  if (!ateSomething && isEnabled("empty_step")) {
-    reward += Number(rewards.empty_step ?? -0.05);
-  }
-
-  const prevDecisionAction = episodeCtx.lastDecisionAction as PacmanRLAction | undefined;
-  const closestLethalDist = Math.min(
-    prevState.nearest_lethal_ghost_bfs ?? 999,
-    nextState.nearest_lethal_ghost_bfs ?? 999
-  );
-  if (
-    prevDecisionAction &&
-    OPPOSITE_ACTION[prevDecisionAction] === action &&
-    closestLethalDist > 2 &&
-    isEnabled("reverse_penalty")
-  ) {
-    reward += Number(rewards.reverse_penalty ?? -0.1);
-  }
-
-  const stayedStill = Math.hypot(nextState.px - prevState.px, nextState.py - prevState.py) < 0.5;
-  if (isActionBlocked(prevState, action) && stayedStill && isEnabled("wall_collision")) {
-    reward += Number(rewards.wall_collision ?? -0.5);
-  }
-
-  episodeCtx.lastDecisionAction = action;
-  return Number(reward.toFixed(5));
-}
-
-export function calcPacmanDeathPenalty(cfg: PacmanRLConfig | PacmanRewardConfig | any): number {
-  const { rewards, isEnabled } = resolveRewardCfg<PacmanRewardConfig>(cfg);
-  return isEnabled("death_penalty") ? Number(rewards.death_penalty ?? -20.0) : 0;
-}
-
-export function calcPacmanTerminalReward(
-  episodeCtx: Record<string, any>,
-  cfg: PacmanRLConfig | PacmanRewardConfig | any
-): number {
-  if (episodeCtx?.levelCompleted) {
-    return 0; // already credited in scorePacmanStep when wonLevel triggered
-  }
-  return calcPacmanDeathPenalty(cfg);
-}
-
-/**
- * DQN reward policy with distance-based egg shaping, danger-zone ghost evasion,
- * scared ghost pursuit, living penalty, wall-bump penalty, and anti-jitter shaping.
- */
-export function scorePacmanDqnStep(
-  _score: number,
-  prevState: PacmanRLState,
-  action: PacmanRLAction,
-  nextState: PacmanRLState,
-  episodeCtx: Record<string, any>,
-  cfg: PacmanDqnRLConfig | PacmanDqnRewardConfig | any
-): number {
-  const { rewards, isEnabled } = resolveRewardCfg<PacmanDqnRewardConfig>(cfg);
 
   if (nextState.is_dead || nextState.lives_raw < prevState.lives_raw) {
     return isEnabled("death_penalty") ? Number(rewards.death_penalty ?? -10.0) : 0;
@@ -231,16 +148,16 @@ export function scorePacmanDqnStep(
 
   const prevLethal = prevState.nearest_lethal_ghost_bfs ?? 999;
   const nextLethal = nextState.nearest_lethal_ghost_bfs ?? 999;
-  const inDanger = prevLethal <= PACMAN_DQN_DANGER_TILES || nextLethal <= PACMAN_DQN_DANGER_TILES;
-  const isSafe = prevLethal > PACMAN_DQN_DANGER_TILES && nextLethal > PACMAN_DQN_DANGER_TILES;
+  const inDanger = prevLethal <= PACMAN_DANGER_TILES || nextLethal <= PACMAN_DANGER_TILES;
+  const isSafe = prevLethal > PACMAN_DANGER_TILES && nextLethal > PACMAN_DANGER_TILES;
 
   // Normal ghost distance shaping inside D_danger (skip delta if power pellet just scared ghosts)
   if (inDanger && powerEaten === 0) {
-    if (nextLethal < prevLethal && nextLethal <= PACMAN_DQN_DANGER_TILES) {
+    if (nextLethal < prevLethal && nextLethal <= PACMAN_DANGER_TILES) {
       if (isEnabled("normal_ghost_closer")) {
         reward += Number(rewards.normal_ghost_closer ?? -0.04);
       }
-    } else if (nextLethal > prevLethal && prevLethal <= PACMAN_DQN_DANGER_TILES) {
+    } else if (nextLethal > prevLethal && prevLethal <= PACMAN_DANGER_TILES) {
       if (isEnabled("normal_ghost_farther")) {
         reward += Number(rewards.normal_ghost_farther ?? 0.02);
       }
@@ -265,7 +182,7 @@ export function scorePacmanDqnStep(
     ghostsEaten === 0 &&
     prevScared < 999 &&
     nextScared < 999 &&
-    nextScared <= PACMAN_DQN_CHASE_TILES &&
+    nextScared <= PACMAN_CHASE_TILES &&
     nextScared < prevScared &&
     isEnabled("scared_ghost_closer")
   ) {
@@ -300,19 +217,19 @@ export function scorePacmanDqnStep(
   return Number(reward.toFixed(5));
 }
 
-export function calcPacmanDqnDeathPenalty(
-  cfg: PacmanDqnRLConfig | PacmanDqnRewardConfig | any
+export function calcPacmanDeathPenalty(
+  cfg: PacmanRLConfig | PacmanRewardConfig | any
 ): number {
-  const { rewards, isEnabled } = resolveRewardCfg<PacmanDqnRewardConfig>(cfg);
+  const { rewards, isEnabled } = resolveRewardCfg<PacmanRewardConfig>(cfg);
   return isEnabled("death_penalty") ? Number(rewards.death_penalty ?? -10.0) : 0;
 }
 
-export function calcPacmanDqnTerminalReward(
+export function calcPacmanTerminalReward(
   episodeCtx: Record<string, any>,
-  cfg: PacmanDqnRLConfig | PacmanDqnRewardConfig | any
+  cfg: PacmanRLConfig | PacmanRewardConfig | any
 ): number {
   if (episodeCtx?.levelCompleted) {
-    return 0; // already credited +10.0 when wonLevel triggered
+    return 0; // already credited complete_level reward when wonLevel triggered
   }
-  return calcPacmanDqnDeathPenalty(cfg);
+  return calcPacmanDeathPenalty(cfg);
 }

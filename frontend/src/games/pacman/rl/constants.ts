@@ -1,4 +1,4 @@
-import type { PacmanDqnRLConfig, PacmanRLAction, PacmanRLConfig } from "./types";
+import type { PacmanRLAction, PacmanRLConfig } from "./types";
 
 export const FIXED_PACMAN_STATES = [
   { key: "wall_mask", label: "wall_mask", desc: "4-bit mask (U/D/L/R blocked, ~11-14 valid combos)", type: "categorical" },
@@ -15,39 +15,11 @@ export const AVAILABLE_PACMAN_ACTIONS: { key: PacmanRLAction; label: string }[] 
   { key: "right", label: "Right" },
 ];
 
+export const PACMAN_DANGER_TILES = 6;
+export const PACMAN_CHASE_TILES = 10;
+
 export const DEFAULT_PACMAN_RL_CONFIG: PacmanRLConfig = {
   alpha: 0.1,
-  gamma: 0.95,
-  rewards: {
-    death_penalty: -20.0,
-    complete_level: 20.0,
-    eat_ghost: 5.0,
-    collect_power_pellet: 2.0,
-    collect_pellet: 1.0,
-    empty_step: -0.05,
-    reverse_penalty: -0.1,
-    wall_collision: -0.5,
-  },
-  enabledRewards: {
-    death_penalty: true,
-    complete_level: true,
-    eat_ghost: true,
-    collect_power_pellet: true,
-    collect_pellet: true,
-    empty_step: true,
-    reverse_penalty: true,
-    wall_collision: true,
-  },
-  actions: ["up", "down", "left", "right"],
-  stateDefs: FIXED_PACMAN_STATES,
-  availableActions: AVAILABLE_PACMAN_ACTIONS,
-};
-
-export const PACMAN_DQN_DANGER_TILES = 6;
-export const PACMAN_DQN_CHASE_TILES = 10;
-
-export const DEFAULT_PACMAN_DQN_CONFIG: PacmanDqnRLConfig = {
-  alpha: 0.002,
   gamma: 0.95,
   dqnLr: 0.002,
   batchSize: 32,
@@ -85,5 +57,6 @@ export const DEFAULT_PACMAN_DQN_CONFIG: PacmanDqnRLConfig = {
     reverse_penalty: true,
   },
   actions: ["up", "down", "left", "right"],
+  stateDefs: FIXED_PACMAN_STATES,
   availableActions: AVAILABLE_PACMAN_ACTIONS,
 };
