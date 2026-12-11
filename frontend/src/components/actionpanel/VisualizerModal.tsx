@@ -14,6 +14,7 @@ export interface VisualizerModalProps {
   onTabChange?: (id: string) => void;
   gameId?: string;
   getRecorderSnapshot?: () => Record<string, any> | null;
+  getCurrentStateKey?: () => string | null;
   getLastPrediction?: () => RLStepPrediction | null;
   pausePerPrediction?: boolean;
   setPausePerPrediction?: (enabled: boolean) => void;
@@ -32,6 +33,7 @@ export function VisualizerModal({
   onTabChange,
   gameId,
   getRecorderSnapshot,
+  getCurrentStateKey,
   getLastPrediction,
   pausePerPrediction,
   setPausePerPrediction,
@@ -88,6 +90,7 @@ export function VisualizerModal({
           gameId={gameDef.id}
           isOpen={isOpen}
           getSnapshot={getRecorderSnapshot}
+          getCurrentStateKey={getCurrentStateKey}
           getLastPrediction={getLastPrediction}
           pausePerPrediction={pausePerPrediction}
           setPausePerPrediction={setPausePerPrediction}

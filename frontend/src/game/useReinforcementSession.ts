@@ -162,6 +162,18 @@ export function useReinforcementSession(
     return snap as Record<string, any>;
   }, [gameDef, engineRef]);
 
+  const readCurrentStateKey = useCallback((): string | null => {
+    const env = envRef.current;
+    if (!env?.serializeState) return null;
+    try {
+      const bg = bgRunnerRef.current;
+      const rawState = bg ? bg.extractState() : env.extractState();
+      return env.serializeState(rawState) ?? null;
+    } catch {
+      return null;
+    }
+  }, []);
+
   const appendEpisodeScore = useCallback((rawScore: number, isGameOver: boolean): number => {
     const prevScore = Number(episodeCtxRef.current.lastTrackedScore ?? 0);
     const finalScore = isGameOver && rawScore === 0 ? prevScore : rawScore;
@@ -240,11 +252,12 @@ export function useReinforcementSession(
       scoreHistory: scoreHistoryRef.current,
       scoreLabel: envRef.current?.scoreLabel,
       getRecorderSnapshot: () => readRecorderSnapshot(),
+      getCurrentStateKey: () => readCurrentStateKey(),
       getLastPrediction: () => lastPredictionRef.current,
       pausePerPrediction,
       setPausePerPrediction,
     };
-  }, [readRecorderSnapshot, pausePerPrediction, setPausePerPrediction]);
+  }, [readRecorderSnapshot, readCurrentStateKey, pausePerPrediction, setPausePerPrediction]);
 
   const saveModel = useCallback(async () => {
     if (!modelDef?.saveModel || !agentRef.current) {

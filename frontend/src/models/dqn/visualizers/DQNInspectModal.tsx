@@ -37,6 +37,7 @@ export function DQNInspectModal({
       onTabChange={setActiveTab}
       gameId={gameId}
       getRecorderSnapshot={inspectData?.getRecorderSnapshot}
+      getCurrentStateKey={inspectData?.getCurrentStateKey}
       getLastPrediction={inspectData?.getLastPrediction}
       pausePerPrediction={inspectData?.pausePerPrediction}
       setPausePerPrediction={inspectData?.setPausePerPrediction}

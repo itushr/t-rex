@@ -46,6 +46,7 @@ export interface RLInspectData {
   scoreHistory?: RLScorePoint[];
   scoreLabel?: string;
   getRecorderSnapshot?: () => Record<string, any> | null;
+  getCurrentStateKey?: () => string | null;
   getLastPrediction?: () => RLStepPrediction | null;
   pausePerPrediction?: boolean;
   setPausePerPrediction?: (enabled: boolean) => void;

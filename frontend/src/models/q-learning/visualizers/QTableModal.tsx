@@ -37,6 +37,7 @@ export function QTableModal({
       isOpen={isOpen} onClose={onClose} tabs={Q_INSPECT_TABS} activeTab={activeTab}
       onTabChange={setActiveTab} gameId={gameId}
       getRecorderSnapshot={inspectData?.getRecorderSnapshot}
+      getCurrentStateKey={inspectData?.getCurrentStateKey}
       getLastPrediction={inspectData?.getLastPrediction}
       pausePerPrediction={inspectData?.pausePerPrediction}
       setPausePerPrediction={inspectData?.setPausePerPrediction}
