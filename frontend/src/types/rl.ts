@@ -6,6 +6,7 @@ export interface RLConfig<A extends string = string> {
   alpha: number;
   gamma: number;
   background?: boolean;
+  epsilonEnabled?: boolean;
   selectedFeatures?: string[];
   gameConfig?: Record<string, any>;
   rewards: Record<string, number>;
@@ -59,6 +60,7 @@ export interface RLAgentInitOptions<S = any, A extends string = string> {
   epsilon?: number;
   minEpsilon?: number;
   epsilonDecay?: number;
+  epsilonEnabled?: boolean;
   dropDeadFrame?: boolean;
   serializeState?: (state: S) => string;
   toFeatureVector?: (state: S, featureOrder?: string[]) => number[];
@@ -136,6 +138,7 @@ export interface GameRLEnvironment<S = any, A extends string = string> {
   epsilon?: number;
   minEpsilon?: number;
   epsilonDecay?: number;
+  epsilonEnabled?: boolean;
   dropDeadFrame?: boolean;
   shouldStep?: (
     prevState: S | null,

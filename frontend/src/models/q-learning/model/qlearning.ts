@@ -1,6 +1,7 @@
 export interface QAgentOptions<S, A extends string> {
   actions: A[]; alpha?: number; gamma?: number;
   epsilon?: number; minEpsilon?: number; epsilonDecay?: number;
+  epsilonEnabled?: boolean;
   serializeState?: (state: S) => string;
 }
 
@@ -11,6 +12,7 @@ export interface QTableEntry<A extends string> {
 export class QLearningAgent<S = any, A extends string = string> {
   public actions: A[]; public alpha: number; public gamma: number;
   public epsilon: number; public minEpsilon: number; public epsilonDecay: number;
+  public epsilonEnabled: boolean;
   private initialEpsilon: number;
   public serializeState: (state: S) => string;
   private qTable = new Map<string, Record<A, number>>();
@@ -20,6 +22,7 @@ export class QLearningAgent<S = any, A extends string = string> {
     this.initialEpsilon = opts.epsilon ?? 1.0;
     this.epsilon = this.initialEpsilon; this.minEpsilon = opts.minEpsilon ?? 0.05;
     this.epsilonDecay = opts.epsilonDecay ?? 0.995;
+    this.epsilonEnabled = opts.epsilonEnabled !== false;
     this.serializeState = opts.serializeState ?? ((s: S) => JSON.stringify(s));
   }
 
@@ -46,7 +49,9 @@ export class QLearningAgent<S = any, A extends string = string> {
 
   selectAction(state: S, validActions?: A[]): A {
     const allowed = validActions && validActions.length > 0 ? validActions : this.actions;
-    if (Math.random() < this.epsilon) return allowed[Math.floor(Math.random() * allowed.length)];
+    if (this.epsilonEnabled && Math.random() < this.epsilon) {
+      return allowed[Math.floor(Math.random() * allowed.length)];
+    }
     return this.predict(state, allowed);
   }
 
@@ -75,6 +80,7 @@ export class QLearningAgent<S = any, A extends string = string> {
   }
 
   onEpisodeEnd(): void {
+    if (!this.epsilonEnabled) return;
     this.epsilon = Math.max(this.minEpsilon, this.epsilon * this.epsilonDecay);
   }
 

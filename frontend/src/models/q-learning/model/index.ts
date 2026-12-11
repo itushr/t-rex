@@ -40,6 +40,7 @@ export function createQLearningAgent<S = any, A extends string = string>(
     epsilon: opts.epsilon,
     minEpsilon: opts.minEpsilon,
     epsilonDecay: opts.epsilonDecay,
+    epsilonEnabled: opts.epsilonEnabled,
     serializeState: opts.serializeState,
   });
   const buffer = new NStepBuffer<S, A>(opts.nStep ?? 8, opts.gamma);
@@ -51,6 +52,7 @@ export function createQLearningAgent<S = any, A extends string = string>(
       agent.actions = cfg.actions;
       agent.alpha = cfg.alpha;
       agent.gamma = cfg.gamma;
+      agent.epsilonEnabled = cfg.epsilonEnabled !== false;
       buffer.gamma = cfg.gamma;
     },
     selectAction: (state: S, validActions: A[]) => {
@@ -91,7 +93,7 @@ export function createQLearningAgent<S = any, A extends string = string>(
     },
     getInspectData: () => ({
       entries: agent.getTableEntries(),
-      epsilon: agent.epsilon,
+      epsilon: agent.epsilonEnabled ? agent.epsilon : 0,
     }),
     serializePolicy: () => agent.getRawTable(),
     reset: () => {

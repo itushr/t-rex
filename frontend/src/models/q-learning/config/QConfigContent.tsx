@@ -33,6 +33,18 @@ export function QConfigContent({ draft, onChangeDraft, config, activeTab = "para
             <div className="flex flex-col gap-0.5"><span className="font-mono text-white">Discount Factor (γ)</span><span className="text-[10px] text-neutral-400">Future reward discount</span></div>
             <input type="number" step="0.01" min="0" max="0.99" value={draft.gamma} onChange={(e) => onChangeDraft({ ...draft, gamma: Math.min(0.99, Math.max(0, parseFloat(e.target.value) || 0)) })} className="w-20 px-2 py-1 rounded bg-neutral-800 border border-neutral-700 text-right font-mono text-xs text-white focus:outline-none focus:border-white" />
           </div>
+          <label className="flex items-center justify-between p-2 rounded-lg bg-neutral-900/60 border border-neutral-800 cursor-pointer hover:bg-neutral-800/50">
+            <div className="flex flex-col gap-0.5 pr-3">
+              <span className="font-mono text-white">Epsilon Exploration (ε)</span>
+              <span className="text-[10px] text-neutral-400">Disable to run greedy policy (ε = 0) without saving</span>
+            </div>
+            <input
+              type="checkbox"
+              checked={draft.epsilonEnabled !== false}
+              onChange={() => onChangeDraft({ ...draft, epsilonEnabled: draft.epsilonEnabled === false })}
+              className="rounded accent-white size-3.5 shrink-0"
+            />
+          </label>
         </div>
       )}
       {activeTab === "rewards" && Object.keys(draft.rewards).map((k) => (

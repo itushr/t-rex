@@ -63,6 +63,7 @@ export function useReinforcementSession(
   const lastConfigGameIdRef = useRef<string>(gameDef?.id || "");
   const [config, setConfig] = useState<RLConfig<any>>(() => ({
     ...(envRef.current?.defaultConfig ?? EMPTY_CONFIG),
+    epsilonEnabled: envRef.current?.defaultConfig?.epsilonEnabled ?? true,
     featureDefs: gameDef?.features,
     selectedFeatures: envRef.current?.featureOrder ?? gameDef?.features?.map((f) => f.id) ?? [],
     gameConfig: envRef.current?.defaultGameConfig ?? gameDef?.defaultGameConfig,
@@ -75,6 +76,9 @@ export function useReinforcementSession(
     if (envRef.current?.defaultConfig) {
       setConfig((prev) => ({
         ...envRef.current!.defaultConfig,
+        epsilonEnabled: gameChanged
+          ? (envRef.current?.defaultConfig?.epsilonEnabled ?? true)
+          : (prev.epsilonEnabled ?? envRef.current?.defaultConfig?.epsilonEnabled ?? true),
         featureDefs: gameDef?.features,
         selectedFeatures: getDefaultSelectedFeatures(),
         gameConfig: gameChanged
@@ -166,6 +170,7 @@ export function useReinforcementSession(
         typeof configRef.current.epsilonDecay === "number"
           ? configRef.current.epsilonDecay
           : env.epsilonDecay,
+      epsilonEnabled: configRef.current.epsilonEnabled !== false,
       dropDeadFrame: env.dropDeadFrame,
       serializeState: useRecorder ? undefined : env.serializeState,
       toFeatureVector: passEnvVectors ? env.toFeatureVector : undefined,
