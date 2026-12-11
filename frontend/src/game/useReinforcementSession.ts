@@ -197,8 +197,19 @@ export function useReinforcementSession(
       ...base,
       scoreHistory: scoreHistoryRef.current,
       scoreLabel: envRef.current?.scoreLabel,
+      getRecorderSnapshot: () => {
+        const adapter = gameDef?.adapter;
+        if (!adapter?.snapshot) return null;
+        const inst =
+          bgRunnerRef.current?.getContext() ??
+          engineRef.current ??
+          adapter.getRunnerInstance?.();
+        const snap = adapter.snapshot(inst, "none");
+        if (!snap || typeof snap !== "object") return null;
+        return snap as Record<string, any>;
+      },
     };
-  }, []);
+  }, [gameDef, engineRef]);
 
   const saveModel = useCallback(async () => {
     if (!modelDef?.saveModel || !agentRef.current) {

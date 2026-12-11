@@ -1,6 +1,7 @@
 import { ReactNode, Suspense, useEffect, useMemo } from "react";
 import { X } from "lucide-react";
 import { ActionPanelModal } from "./ActionPanelModal";
+import { GameStateContent } from "./GameStateContent";
 import type { TabItem } from "./TabsDropdown";
 import { getGameDefinition } from "@/constants/games";
 
@@ -11,6 +12,7 @@ export interface VisualizerModalProps {
   activeTab?: string;
   onTabChange?: (id: string) => void;
   gameId?: string;
+  getRecorderSnapshot?: () => Record<string, any> | null;
   maxWidth?: string;
   className?: string;
   children: ReactNode;
@@ -25,6 +27,7 @@ export function VisualizerModal({
   activeTab = "q-table",
   onTabChange,
   gameId,
+  getRecorderSnapshot,
   maxWidth = "max-w-2xl",
   className,
   children,
@@ -35,10 +38,15 @@ export function VisualizerModal({
   const GameVisualizerContent = gameDef?.gameVisualizerComponent;
 
   const resolvedTabs = useMemo(() => {
-    return GameVisualizerContent
-      ? [...tabs, { id: "in-game", label: "Game Visualizer" }]
-      : tabs;
-  }, [tabs, GameVisualizerContent]);
+    const list = [...tabs];
+    if (gameDef) {
+      list.push({ id: "game-state", label: "Game State" });
+    }
+    if (GameVisualizerContent) {
+      list.push({ id: "in-game", label: "Game Visualizer" });
+    }
+    return list;
+  }, [tabs, gameDef, GameVisualizerContent]);
 
   useEffect(() => {
     if (!resolvedTabs.some((t) => t.id === activeTab)) {
@@ -68,7 +76,13 @@ export function VisualizerModal({
         </button>
       }
     >
-      {activeTab === "in-game" && GameVisualizerContent ? (
+      {activeTab === "game-state" && gameDef ? (
+        <GameStateContent
+          gameId={gameDef.id}
+          isOpen={isOpen}
+          getSnapshot={getRecorderSnapshot}
+        />
+      ) : activeTab === "in-game" && GameVisualizerContent ? (
         <Suspense fallback={<div className="p-5 text-xs text-neutral-400">Loading visualizer...</div>}>
           <GameVisualizerContent />
         </Suspense>

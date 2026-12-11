@@ -36,6 +36,7 @@ export function DQNInspectModal({
       activeTab={activeTab}
       onTabChange={setActiveTab}
       gameId={gameId}
+      getRecorderSnapshot={inspectData?.getRecorderSnapshot}
       className={className}
       zIndex={activeModal === "visualizer" ? 42 : 40}
       onFocusModal={() => setActiveModal("visualizer")}

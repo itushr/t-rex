@@ -35,7 +35,9 @@ export function QTableModal({
   return (
     <VisualizerModal
       isOpen={isOpen} onClose={onClose} tabs={Q_INSPECT_TABS} activeTab={activeTab}
-      onTabChange={setActiveTab} gameId={gameId} className={className}
+      onTabChange={setActiveTab} gameId={gameId}
+      getRecorderSnapshot={inspectData?.getRecorderSnapshot}
+      className={className}
       zIndex={activeModal === "visualizer" ? 42 : 40}
       onFocusModal={() => setActiveModal("visualizer")}
     >

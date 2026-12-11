@@ -36,6 +36,7 @@ export interface RLInspectData {
   epsilon?: number;
   scoreHistory?: RLScorePoint[];
   scoreLabel?: string;
+  getRecorderSnapshot?: () => Record<string, any> | null;
   [key: string]: any;
 }
 
