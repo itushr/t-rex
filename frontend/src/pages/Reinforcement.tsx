@@ -35,6 +35,14 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
   }, [isGameLoading, isSaving]);
 
   const stopBgPlaying = useCallback(() => setIsBgPlaying(false), []);
+  const handlePauseForPrediction = useCallback(() => {
+    if (isBgEnabledRef.current) {
+      setIsBgPlaying(false);
+    } else {
+      ctrlRef.current?.pause?.();
+      setGameStatus("paused");
+    }
+  }, []);
   const rl = useReinforcementSession(
     def?.id || gameId,
     selectedModel,
@@ -42,7 +50,8 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
     gameStatus,
     handleRestart,
     isBgPlaying,
-    stopBgPlaying
+    stopBgPlaying,
+    handlePauseForPrediction
   );
   const isBackground = Boolean(rl?.config?.background);
   isBgEnabledRef.current = isBackground;

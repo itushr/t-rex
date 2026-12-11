@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getGameDefinition, type GameDefinition } from "@/constants/games";
+import type { RLStepPrediction } from "@/types/rl";
 
 export interface GameStateInputRow {
   id: string;
@@ -14,6 +15,9 @@ export interface GameStateContentProps {
   gameId: string;
   isOpen?: boolean;
   getSnapshot?: () => Record<string, any> | null;
+  getLastPrediction?: () => RLStepPrediction | null;
+  pausePerPrediction?: boolean;
+  setPausePerPrediction?: (enabled: boolean) => void;
 }
 
 export function formatRecorderValue(val: unknown): string {
@@ -89,13 +93,21 @@ export function GameStateContent({
   gameId,
   isOpen = true,
   getSnapshot,
+  getLastPrediction,
+  pausePerPrediction = false,
+  setPausePerPrediction,
 }: GameStateContentProps) {
   const gameDef = useMemo(() => getGameDefinition(gameId), [gameId]);
   const getSnapshotRef = useRef(getSnapshot);
   getSnapshotRef.current = getSnapshot;
+  const getLastPredictionRef = useRef(getLastPrediction);
+  getLastPredictionRef.current = getLastPrediction;
 
   const [snapshot, setSnapshot] = useState<Record<string, any> | null>(() =>
     readSnapshotForGame(gameDef, getSnapshot)
+  );
+  const [prediction, setPrediction] = useState<RLStepPrediction | null>(() =>
+    getLastPrediction?.() ?? null
   );
   const lastGameIdRef = useRef<string>(gameId);
 
@@ -103,6 +115,7 @@ export function GameStateContent({
     if (lastGameIdRef.current !== gameId) {
       lastGameIdRef.current = gameId;
       setSnapshot(readSnapshotForGame(gameDef, getSnapshotRef.current));
+      setPrediction(getLastPredictionRef.current?.() ?? null);
     }
   }, [gameId, gameDef]);
 
@@ -110,9 +123,12 @@ export function GameStateContent({
     if (!isOpen || !gameDef) return;
 
     const poll = () => {
-      const next = readSnapshotForGame(gameDef, getSnapshotRef.current);
-      if (next !== null) {
-        setSnapshot(next);
+      const nextSnap = readSnapshotForGame(gameDef, getSnapshotRef.current);
+      if (nextSnap !== null) {
+        setSnapshot(nextSnap);
+      }
+      if (getLastPredictionRef.current) {
+        setPrediction(getLastPredictionRef.current());
       }
     };
 
@@ -121,9 +137,11 @@ export function GameStateContent({
     return () => window.clearInterval(timer);
   }, [isOpen, gameDef]);
 
+  const activeSnapshot = prediction?.recorderSnapshot ?? snapshot;
+
   const rows = useMemo(
-    () => buildRecorderInputRows(gameDef, snapshot),
-    [gameDef, snapshot]
+    () => buildRecorderInputRows(gameDef, activeSnapshot),
+    [gameDef, activeSnapshot]
   );
 
   if (!gameDef || rows.length === 0) {
@@ -136,13 +154,68 @@ export function GameStateContent({
 
   return (
     <div className="p-4 max-h-80 overflow-y-auto space-y-2.5 text-xs font-mono">
-      <div className="flex items-center justify-between px-1 text-[11px] text-neutral-400">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-neutral-400">
         <span>
           {gameDef.name} · {rows.length} recorder inputs
         </span>
-        <span className={snapshot ? "text-emerald-400" : "text-neutral-500"}>
-          {snapshot ? "Live" : "Waiting"}
-        </span>
+
+        <div className="flex items-center gap-3">
+          {setPausePerPrediction && (
+            <label className="flex items-center gap-2 cursor-pointer text-neutral-200 hover:text-white select-none">
+              <input
+                type="checkbox"
+                checked={Boolean(pausePerPrediction)}
+                onChange={(e) => setPausePerPrediction(e.target.checked)}
+                className="rounded accent-white size-3.5"
+              />
+              <span>Pause per prediction</span>
+            </label>
+          )}
+          <span className={activeSnapshot ? "text-emerald-400" : "text-neutral-500"}>
+            {pausePerPrediction && prediction ? "Stepping" : activeSnapshot ? "Live" : "Waiting"}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-neutral-900/70 border border-neutral-800">
+        <div className="flex flex-col gap-0.5 min-w-0">
+          <span className="text-[10px] uppercase tracking-wider text-neutral-400">
+            State When Predicted
+          </span>
+          <span className="text-neutral-200 truncate">
+            {prediction?.stateKey ?? (activeSnapshot ? `${rows.length} inputs recorded` : "Waiting for executed step...")}
+          </span>
+        </div>
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="flex flex-col items-end gap-0.5">
+            <span className="text-[10px] uppercase tracking-wider text-neutral-400">
+              Predicted Action
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase border ${
+                prediction?.predictedAction
+                  ? "bg-sky-500/15 text-sky-400 border-sky-500/30"
+                  : "bg-neutral-800 text-neutral-400 border-neutral-700"
+              }`}
+            >
+              {prediction?.predictedAction ?? "—"}
+            </span>
+          </div>
+          <div className="flex flex-col items-end gap-0.5">
+            <span className="text-[10px] uppercase tracking-wider text-neutral-400">
+              Executed Action
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase border ${
+                prediction?.executedAction
+                  ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                  : "bg-neutral-800 text-neutral-400 border-neutral-700"
+              }`}
+            >
+              {prediction?.executedAction ?? "—"}
+            </span>
+          </div>
+        </div>
       </div>
 
       <table className="w-full text-left border-collapse">

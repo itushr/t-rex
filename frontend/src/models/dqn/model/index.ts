@@ -40,6 +40,7 @@ export function createDQNAgent<S = any, A extends string = string>(
       });
     },
     selectAction: (state: S, validActions: A[]) => agent.selectAction(state, validActions),
+    getLastPredictedAction: () => agent.lastPredictedAction,
     recordStep: (t: RLTransition<S, A>) => {
       agent.recordStep(t.state, t.action, t.reward, t.nextState, t.nextValidActions, t.done);
     },

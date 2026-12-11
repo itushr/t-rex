@@ -99,6 +99,7 @@ export class DQNAgent<S = any, A extends string = string> {
   private trackedStates = new Map<string, TrackedState>();
   private lastStateVec: number[] | null = null;
   private lastActionIdx: number | null = null;
+  public lastPredictedAction: A | null = null;
   private stepCount = 0;
   private trainSteps = 0;
   private episodes = 0;
@@ -247,25 +248,26 @@ export class DQNAgent<S = any, A extends string = string> {
       this.qValueCount += 1;
     }
 
-    let chosen = candidates[0];
+    let bestVal = -Infinity;
+    let bestList: A[] = [];
+    for (const act of candidates) {
+      const idx = this.actions.indexOf(act);
+      const val = idx >= 0 && Number.isFinite(qArr[idx]) ? qArr[idx] : 0;
+      if (val > bestVal) {
+        bestVal = val;
+        bestList = [act];
+      } else if (val === bestVal) {
+        bestList.push(act);
+      }
+    }
+    const greedyAction = bestList.length > 0
+      ? bestList[Math.floor(Math.random() * bestList.length)]
+      : candidates[0];
+    this.lastPredictedAction = greedyAction;
+
+    let chosen = greedyAction;
     if (Math.random() < this.epsilon) {
       chosen = candidates[Math.floor(Math.random() * candidates.length)];
-    } else {
-      let bestVal = -Infinity;
-      let bestList: A[] = [];
-      for (const act of candidates) {
-        const idx = this.actions.indexOf(act);
-        const val = idx >= 0 && Number.isFinite(qArr[idx]) ? qArr[idx] : 0;
-        if (val > bestVal) {
-          bestVal = val;
-          bestList = [act];
-        } else if (val === bestVal) {
-          bestList.push(act);
-        }
-      }
-      chosen = bestList.length > 0
-        ? bestList[Math.floor(Math.random() * bestList.length)]
-        : candidates[0];
     }
 
     this.lastStateVec = stateVec;

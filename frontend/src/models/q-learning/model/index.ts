@@ -46,6 +46,7 @@ export function createQLearningAgent<S = any, A extends string = string>(
   const buffer = new NStepBuffer<S, A>(opts.nStep ?? 8, opts.gamma);
   const dropDeadFrame = opts.dropDeadFrame ?? true;
   let lastPending: { state: S; action: A } | null = null;
+  let lastPredictedAction: A | null = null;
 
   return {
     updateConfig: (cfg: RLConfig<A>) => {
@@ -56,10 +57,12 @@ export function createQLearningAgent<S = any, A extends string = string>(
       buffer.gamma = cfg.gamma;
     },
     selectAction: (state: S, validActions: A[]) => {
+      lastPredictedAction = agent.predict(state, validActions);
       const action = agent.selectAction(state, validActions);
       lastPending = { state, action };
       return action;
     },
+    getLastPredictedAction: () => lastPredictedAction,
     recordStep: (t: RLTransition<S, A>) => {
       lastPending = null;
       const popped = buffer.add(t);
@@ -98,6 +101,7 @@ export function createQLearningAgent<S = any, A extends string = string>(
     serializePolicy: () => agent.getRawTable(),
     reset: () => {
       lastPending = null;
+      lastPredictedAction = null;
       buffer.clear();
       agent.reset();
     },

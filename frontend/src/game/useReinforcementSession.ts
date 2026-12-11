@@ -9,6 +9,7 @@ import type {
   RLConfig,
   RLInspectData,
   RLScorePoint,
+  RLStepPrediction,
 } from "../types/rl";
 
 export interface ReinforcementSession {
@@ -39,7 +40,8 @@ export function useReinforcementSession(
   gameStatus: GameStatus,
   restart: () => void,
   isBackgroundPlaying = false,
-  onBackgroundStop?: () => void
+  onBackgroundStop?: () => void,
+  onPauseForPrediction?: () => void
 ): ReinforcementSession | null {
   const gameDef = getGameDefinition(gameId);
   const modelDef = getModelDefinition(modelId);
@@ -126,6 +128,39 @@ export function useReinforcementSession(
   const scoreHistoryRef = useRef<RLScorePoint[]>([]);
   const onBackgroundStopRef = useRef(onBackgroundStop);
   onBackgroundStopRef.current = onBackgroundStop;
+  const onPauseForPredictionRef = useRef(onPauseForPrediction);
+  onPauseForPredictionRef.current = onPauseForPrediction;
+  const [pausePerPrediction, setPausePerPredictionState] = useState(false);
+  const pausePerPredictionRef = useRef(false);
+  const setPausePerPrediction = useCallback((enabled: boolean) => {
+    pausePerPredictionRef.current = enabled;
+    setPausePerPredictionState(enabled);
+  }, []);
+  const lastPredictionRef = useRef<RLStepPrediction | null>(null);
+  const pendingPredictionRef = useRef<Omit<RLStepPrediction, "timestamp"> | null>(null);
+
+  const promoteExecutedPrediction = useCallback(() => {
+    if (pendingPredictionRef.current) {
+      lastPredictionRef.current = {
+        ...pendingPredictionRef.current,
+        timestamp: Date.now(),
+      };
+      pendingPredictionRef.current = null;
+    }
+  }, []);
+
+  const readRecorderSnapshot = useCallback((overrideInst?: any): Record<string, any> | null => {
+    const adapter = gameDef?.adapter;
+    if (!adapter?.snapshot) return null;
+    const inst =
+      overrideInst ??
+      bgRunnerRef.current?.getContext() ??
+      engineRef.current ??
+      adapter.getRunnerInstance?.();
+    const snap = adapter.snapshot(inst, "none");
+    if (!snap || typeof snap !== "object") return null;
+    return snap as Record<string, any>;
+  }, [gameDef, engineRef]);
 
   const appendEpisodeScore = useCallback((rawScore: number, isGameOver: boolean): number => {
     const prevScore = Number(episodeCtxRef.current.lastTrackedScore ?? 0);
@@ -142,6 +177,7 @@ export function useReinforcementSession(
     prevStateRef.current = null;
     prevObsRef.current = null;
     prevActionRef.current = null;
+    pendingPredictionRef.current = null;
     crashedHandledRef.current = false;
     episodeCtxRef.current = {};
     env.onEpisodeStart?.(episodeCtxRef.current);
@@ -182,6 +218,7 @@ export function useReinforcementSession(
           : env.normalization,
     });
     scoreHistoryRef.current = [];
+    lastPredictionRef.current = null;
     setScoreHistoryVersion((v) => v + 1);
     resetEpisodeTracking(env);
   }, [modelDef?.id, gameDef?.id, useRecorder, resetEpisodeTracking]);
@@ -202,19 +239,12 @@ export function useReinforcementSession(
       ...base,
       scoreHistory: scoreHistoryRef.current,
       scoreLabel: envRef.current?.scoreLabel,
-      getRecorderSnapshot: () => {
-        const adapter = gameDef?.adapter;
-        if (!adapter?.snapshot) return null;
-        const inst =
-          bgRunnerRef.current?.getContext() ??
-          engineRef.current ??
-          adapter.getRunnerInstance?.();
-        const snap = adapter.snapshot(inst, "none");
-        if (!snap || typeof snap !== "object") return null;
-        return snap as Record<string, any>;
-      },
+      getRecorderSnapshot: () => readRecorderSnapshot(),
+      getLastPrediction: () => lastPredictionRef.current,
+      pausePerPrediction,
+      setPausePerPrediction,
     };
-  }, [gameDef, engineRef]);
+  }, [readRecorderSnapshot, pausePerPrediction, setPausePerPrediction]);
 
   const saveModel = useCallback(async () => {
     if (!modelDef?.saveModel || !agentRef.current) {
@@ -266,6 +296,7 @@ export function useReinforcementSession(
             : env.calcTerminalPenalty(configRef.current);
           const rawScore = env.getScore ? env.getScore() : 0;
           const finalScore = appendEpisodeScore(rawScore, isGameOver);
+          promoteExecutedPrediction();
           agent.endEpisode(terminalReward, {
             won: isLevelComplete,
             score: finalScore,
@@ -323,9 +354,24 @@ export function useReinforcementSession(
           nextValidActions: validNow,
           done: false,
         });
+        promoteExecutedPrediction();
+
+        if (pausePerPredictionRef.current) {
+          prevStateRef.current = currState;
+          prevObsRef.current = currObs;
+          prevActionRef.current = null;
+          onPauseForPredictionRef.current?.();
+          return;
+        }
       }
 
       const action = agent.selectAction(currObs, validNow);
+      pendingPredictionRef.current = {
+        executedAction: String(action),
+        predictedAction: String(agent.getLastPredictedAction?.() ?? action),
+        stateKey: env.serializeState?.(currState),
+        recorderSnapshot: readRecorderSnapshot(),
+      };
       env.dispatchAction(action);
       prevStateRef.current = currState;
       prevObsRef.current = currObs;
@@ -402,6 +448,7 @@ export function useReinforcementSession(
         ? env.calcTerminalReward(episodeCtxRef.current, configRef.current)
         : env.calcTerminalPenalty(configRef.current);
 
+      promoteExecutedPrediction();
       agent.endEpisode(terminalReward, { won: isLevelComplete, score: finalScore });
 
       if (!repeatRef.current) {
@@ -491,9 +538,24 @@ export function useReinforcementSession(
             nextValidActions: validNow,
             done: false,
           });
+          promoteExecutedPrediction();
+
+          if (pausePerPredictionRef.current) {
+            prevStateRef.current = currState;
+            prevObsRef.current = currObs;
+            prevActionRef.current = null;
+            onPauseForPredictionRef.current?.();
+            return;
+          }
         }
 
         const action = agent.selectAction(currObs, validNow);
+        pendingPredictionRef.current = {
+          executedAction: String(action),
+          predictedAction: String(agent.getLastPredictedAction?.() ?? action),
+          stateKey: env.serializeState?.(currState),
+          recorderSnapshot: readRecorderSnapshot(bg.getContext()),
+        };
         bg.dispatchAction(action);
         prevStateRef.current = currState;
         prevObsRef.current = currObs;

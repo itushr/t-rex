@@ -32,18 +32,30 @@ export interface RLScorePoint {
   score: number;
 }
 
+export interface RLStepPrediction {
+  executedAction: string;
+  predictedAction: string;
+  stateKey?: string;
+  recorderSnapshot: Record<string, any> | null;
+  timestamp: number;
+}
+
 export interface RLInspectData {
   entries: any[];
   epsilon?: number;
   scoreHistory?: RLScorePoint[];
   scoreLabel?: string;
   getRecorderSnapshot?: () => Record<string, any> | null;
+  getLastPrediction?: () => RLStepPrediction | null;
+  pausePerPrediction?: boolean;
+  setPausePerPrediction?: (enabled: boolean) => void;
   [key: string]: any;
 }
 
 export interface RLAgentInstance<S = any, A extends string = string> {
   updateConfig: (cfg: RLConfig<A>) => void;
   selectAction: (state: S, validActions: A[]) => A;
+  getLastPredictedAction?: () => A | null;
   recordStep: (transition: RLTransition<S, A>) => void;
   endEpisode: (terminalPenalty: number, meta?: { won?: boolean; score?: number }) => void;
   setScore?: (score: number) => void;

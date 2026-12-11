@@ -37,6 +37,9 @@ export function DQNInspectModal({
       onTabChange={setActiveTab}
       gameId={gameId}
       getRecorderSnapshot={inspectData?.getRecorderSnapshot}
+      getLastPrediction={inspectData?.getLastPrediction}
+      pausePerPrediction={inspectData?.pausePerPrediction}
+      setPausePerPrediction={inspectData?.setPausePerPrediction}
       className={className}
       zIndex={activeModal === "visualizer" ? 42 : 40}
       onFocusModal={() => setActiveModal("visualizer")}

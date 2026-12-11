@@ -4,6 +4,7 @@ import { ActionPanelModal } from "./ActionPanelModal";
 import { GameStateContent } from "./GameStateContent";
 import type { TabItem } from "./TabsDropdown";
 import { getGameDefinition } from "@/constants/games";
+import type { RLStepPrediction } from "@/types/rl";
 
 export interface VisualizerModalProps {
   isOpen: boolean;
@@ -13,6 +14,9 @@ export interface VisualizerModalProps {
   onTabChange?: (id: string) => void;
   gameId?: string;
   getRecorderSnapshot?: () => Record<string, any> | null;
+  getLastPrediction?: () => RLStepPrediction | null;
+  pausePerPrediction?: boolean;
+  setPausePerPrediction?: (enabled: boolean) => void;
   maxWidth?: string;
   className?: string;
   children: ReactNode;
@@ -28,6 +32,9 @@ export function VisualizerModal({
   onTabChange,
   gameId,
   getRecorderSnapshot,
+  getLastPrediction,
+  pausePerPrediction,
+  setPausePerPrediction,
   maxWidth = "max-w-2xl",
   className,
   children,
@@ -81,6 +88,9 @@ export function VisualizerModal({
           gameId={gameDef.id}
           isOpen={isOpen}
           getSnapshot={getRecorderSnapshot}
+          getLastPrediction={getLastPrediction}
+          pausePerPrediction={pausePerPrediction}
+          setPausePerPrediction={setPausePerPrediction}
         />
       ) : activeTab === "in-game" && GameVisualizerContent ? (
         <Suspense fallback={<div className="p-5 text-xs text-neutral-400">Loading visualizer...</div>}>
