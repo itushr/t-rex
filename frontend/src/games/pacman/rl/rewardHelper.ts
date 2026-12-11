@@ -105,37 +105,28 @@ function collectStepEvents(
   };
 }
 
-/**
- * Common Pac-Man RL reward policy shared across all RL models (Q-Learning, DQN, etc.),
- * combining terminal anchors, collection rewards, BFS distance-based egg shaping,
- * danger-zone ghost evasion, scared ghost pursuit, living penalty, wall-bump penalty,
- * and anti-jitter shaping.
- */
-export function scorePacmanStep(
-  _score: number,
+export interface PacmanStepEventTotals {
+  wonLevel: boolean;
+  died: boolean;
+  pelletsEaten: number;
+  powerEaten: number;
+  ghostsEaten: number;
+  wasBlocked?: boolean;
+}
+
+function computePacmanRewardFromEvents(
   prevState: PacmanRLState,
   action: PacmanRLAction,
   nextState: PacmanRLState,
+  events: PacmanStepEventTotals,
   episodeCtx: Record<string, any>,
   cfg: PacmanRLConfig | PacmanRewardConfig | any
 ): number {
   const { rewards, isEnabled } = resolveRewardCfg<PacmanRewardConfig>(cfg);
-
-  if (nextState.is_dead || nextState.lives_raw < prevState.lives_raw) {
-    return isEnabled("death_penalty") ? Number(rewards.death_penalty ?? -10.0) : 0;
-  }
-
-  const { wonLevel, pelletsEaten, powerEaten, ghostsEaten } = collectStepEvents(
-    prevState,
-    nextState,
-    episodeCtx
-  );
+  const { wonLevel, died, pelletsEaten, powerEaten, ghostsEaten, wasBlocked } = events;
 
   let reward = 0;
 
-  if (wonLevel && isEnabled("complete_level")) {
-    reward += Number(rewards.complete_level ?? 10.0);
-  }
   if (ghostsEaten > 0 && isEnabled("eat_ghost")) {
     reward += ghostsEaten * Number(rewards.eat_ghost ?? 2.0);
   }
@@ -144,6 +135,18 @@ export function scorePacmanStep(
   }
   if (pelletsEaten > 0 && isEnabled("collect_pellet")) {
     reward += pelletsEaten * Number(rewards.collect_pellet ?? 0.5);
+  }
+
+  if (died) {
+    if (isEnabled("death_penalty")) {
+      reward += Number(rewards.death_penalty ?? -10.0);
+    }
+    episodeCtx.lastDecisionAction = action;
+    return Number(reward.toFixed(5));
+  }
+
+  if (wonLevel && isEnabled("complete_level")) {
+    reward += Number(rewards.complete_level ?? 10.0);
   }
 
   const prevLethal = prevState.nearest_lethal_ghost_bfs ?? 999;
@@ -189,14 +192,14 @@ export function scorePacmanStep(
     reward += Number(rewards.scared_ghost_closer ?? 0.03);
   }
 
-  // Time / living, wall-bump, and reversal penalties apply to non-terminal transitions
+  // Time / living, wall-bump, and reversal penalties apply once per macro-step
   if (!wonLevel) {
     if (isEnabled("living_step")) {
       reward += Number(rewards.living_step ?? -0.01);
     }
 
     const stayedStill = Math.hypot(nextState.px - prevState.px, nextState.py - prevState.py) < 0.5;
-    if ((isActionBlocked(prevState, action) || stayedStill) && isEnabled("wall_collision")) {
+    if ((wasBlocked || isActionBlocked(prevState, action) || stayedStill) && isEnabled("wall_collision")) {
       reward += Number(rewards.wall_collision ?? -0.05);
     }
 
@@ -217,6 +220,47 @@ export function scorePacmanStep(
   return Number(reward.toFixed(5));
 }
 
+/**
+ * Common Pac-Man RL reward policy shared across all RL models (Q-Learning, DQN, etc.),
+ * combining terminal anchors, collection rewards, BFS distance-based egg shaping,
+ * danger-zone ghost evasion, scared ghost pursuit, living penalty, wall-bump penalty,
+ * and anti-jitter shaping.
+ */
+export function scorePacmanStep(
+  _score: number,
+  prevState: PacmanRLState,
+  action: PacmanRLAction,
+  nextState: PacmanRLState,
+  episodeCtx: Record<string, any>,
+  cfg: PacmanRLConfig | PacmanRewardConfig | any
+): number {
+  const died = Boolean(nextState.is_dead || nextState.lives_raw < prevState.lives_raw);
+  const events = collectStepEvents(prevState, nextState, episodeCtx);
+  return computePacmanRewardFromEvents(
+    prevState,
+    action,
+    nextState,
+    { ...events, died },
+    episodeCtx,
+    cfg
+  );
+}
+
+/**
+ * Macro-step reward helper using sub-tick accumulated egg/ghost/terminal counts
+ * while applying living_step (-0.01) and reverse_penalty (-0.03) once per macro-step.
+ */
+export function scorePacmanMacroStep(
+  prevState: PacmanRLState,
+  action: PacmanRLAction,
+  nextState: PacmanRLState,
+  events: PacmanStepEventTotals,
+  episodeCtx: Record<string, any>,
+  cfg: PacmanRLConfig | PacmanRewardConfig | any
+): number {
+  return computePacmanRewardFromEvents(prevState, action, nextState, events, episodeCtx, cfg);
+}
+
 export function calcPacmanDeathPenalty(
   cfg: PacmanRLConfig | PacmanRewardConfig | any
 ): number {
@@ -228,8 +272,8 @@ export function calcPacmanTerminalReward(
   episodeCtx: Record<string, any>,
   cfg: PacmanRLConfig | PacmanRewardConfig | any
 ): number {
-  if (episodeCtx?.levelCompleted) {
-    return 0; // already credited complete_level reward when wonLevel triggered
+  if (episodeCtx?.levelCompleted || episodeCtx?.terminalRecorded) {
+    return 0; // already credited in step / macro-step when terminal triggered
   }
   return calcPacmanDeathPenalty(cfg);
 }

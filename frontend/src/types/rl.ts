@@ -114,8 +114,28 @@ export interface RLModelSavePayload {
   tries: number;
 }
 
+export interface RLMacroStepResult<S = any> {
+  nextState: S;
+  reward: number;
+  done: boolean;
+  substeps: number;
+  stopReason?: string;
+  snappedNode?: { x: number; y: number } | null;
+  pelletsEaten?: number;
+  powerEaten?: number;
+  ghostsEaten?: number;
+  won?: boolean;
+  died?: boolean;
+}
+
 export interface RLBackgroundRunner<S = any, A extends string = string> {
   step: (dtMs: number) => void;
+  stepAction?: (
+    action: A,
+    episodeCtx: Record<string, any>,
+    cfg: RLConfig<A>,
+    shouldBreakMidCorridor?: (win: any, episodeCtx: Record<string, any>) => boolean
+  ) => RLMacroStepResult<S>;
   reset: () => void;
   destroy: () => void;
   getContext: () => any;
@@ -169,6 +189,12 @@ export interface GameRLEnvironment<S = any, A extends string = string> {
   toFeatureVector?: (state: S) => number[];
   getValidActions: (state: S, allowedActions: A[]) => A[];
   dispatchAction: (action: A) => void;
+  step?: (
+    action: A,
+    episodeCtx?: Record<string, any>,
+    cfg?: RLConfig<A>,
+    shouldBreakMidCorridor?: (win: any, episodeCtx: Record<string, any>) => boolean
+  ) => RLMacroStepResult<S>;
   calcStepReward: (
     prevState: S,
     action: A,
@@ -185,4 +211,5 @@ export interface GameRLEnvironment<S = any, A extends string = string> {
   isGameOver: () => boolean;
   isLevelComplete?: () => boolean;
   onEpisodeStart?: (episodeCtx: Record<string, any>) => void;
+  onSessionEnd?: () => void;
 }

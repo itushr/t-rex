@@ -310,6 +310,11 @@ export class DQNAgent<S = any, A extends string = string> {
       done,
     });
 
+    if (done) {
+      this.lastStateVec = null;
+      this.lastActionIdx = null;
+    }
+
     this.stepCount += 1;
 
     // Train periodically once enough samples exist in replay memory

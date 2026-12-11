@@ -5,12 +5,12 @@ import {
   GRID_COLS,
   GRID_ROWS,
   getMazeShortestPathTable,
-  isWalkableMazeTile,
   parseBubbleEntry,
   pixelToTile,
   queryMazeShortestPath,
   tileToPixel,
 } from "../recorder/grid";
+import { getAlignedPacmanMoves } from "./decisionNodes";
 
 export type GhostDistBin = "critical" | "near" | "safe";
 
@@ -28,13 +28,14 @@ export interface PacmanRLState {
   legal_left: boolean;
   legal_right: boolean;
 
-  // Tile / center / junction tracking for shouldStep & reward shaping
+  // Tile / node / center / junction tracking for shouldStep, macro-stepping & reward shaping
   px: number;
   py: number;
   col: number;
   row: number;
   at_tile_center: boolean;
   at_junction: boolean;
+  at_decision_node: boolean;
   nearest_lethal_ghost_bfs: number;
   nearest_scared_ghost_bfs: number;
   closest_egg_bfs: number;
@@ -61,21 +62,6 @@ const TILE_CENTER_TOLERANCE_PX = 3.0;
 const DIR_TO_CODE: Record<BfsDir, number> = { UP: 0, DOWN: 1, LEFT: 2, RIGHT: 3 };
 const CANONICAL_DIRS: BfsDir[] = ["UP", "DOWN", "LEFT", "RIGHT"];
 
-function getCanMove(win: any, dirCode: 1 | 2 | 3 | 4, fallbackCol: number, fallbackRow: number): boolean {
-  if (typeof win.canMovePacman === "function") {
-    try {
-      return Boolean(win.canMovePacman(dirCode));
-    } catch {
-      // fall back to static grid check
-    }
-  }
-  const table = getMazeShortestPathTable(win);
-  if (dirCode === 4) return isWalkableMazeTile(table.grid, fallbackCol, fallbackRow - 1);
-  if (dirCode === 2) return isWalkableMazeTile(table.grid, fallbackCol, fallbackRow + 1);
-  if (dirCode === 3) return isWalkableMazeTile(table.grid, (fallbackCol - 1 + GRID_COLS) % GRID_COLS, fallbackRow);
-  return isWalkableMazeTile(table.grid, (fallbackCol + 1) % GRID_COLS, fallbackRow);
-}
-
 function isGhostEatenState(win: any, name: string): boolean {
   const cap = name[0].toUpperCase() + name.slice(1);
   return Number(win[`GHOST_${name.toUpperCase()}_STATE`] || 0) === -1 || Boolean(win[`ghost${cap}Eaten`]);
@@ -100,6 +86,7 @@ export function extractPacmanRLState(customWin?: any): PacmanRLState {
       row: 23,
       at_tile_center: false,
       at_junction: false,
+      at_decision_node: false,
       nearest_lethal_ghost_bfs: 999,
       nearest_scared_ghost_bfs: 999,
       closest_egg_bfs: 999,
@@ -120,26 +107,18 @@ export function extractPacmanRLState(customWin?: any): PacmanRLState {
   const row = Math.max(0, Math.min(GRID_ROWS - 1, pacTile.row));
 
   const table = getMazeShortestPathTable(win);
-  const grid = table.grid;
+  const alignedMoves = getAlignedPacmanMoves(win, px, py);
+  const canUp = alignedMoves.canU;
+  const canDown = alignedMoves.canD;
+  const canLeft = alignedMoves.canL;
+  const canRight = alignedMoves.canR;
 
-  const gridOpenUp = isWalkableMazeTile(grid, col, row - 1);
-  const gridOpenDown = isWalkableMazeTile(grid, col, row + 1);
-  const gridOpenLeft = isWalkableMazeTile(grid, (col - 1 + GRID_COLS) % GRID_COLS, row);
-  const gridOpenRight = isWalkableMazeTile(grid, (col + 1) % GRID_COLS, row);
-
-  const canUp = getCanMove(win, 4, col, row);
-  const canDown = getCanMove(win, 2, col, row);
-  const canLeft = getCanMove(win, 3, col, row);
-  const canRight = getCanMove(win, 1, col, row);
-
-  // Align junction check with actual engine turn windows so wall_mask & legal turns agree at intersections
   const canOpenCount = (canUp ? 1 : 0) + (canDown ? 1 : 0) + (canLeft ? 1 : 0) + (canRight ? 1 : 0);
-  const perpMatchesGrid =
-    canUp === gridOpenUp && canDown === gridOpenDown && canLeft === gridOpenLeft && canRight === gridOpenRight;
   const center = tileToPixel(col, row);
   const at_tile_center =
     Math.abs(px - center.x) <= TILE_CENTER_TOLERANCE_PX && Math.abs(py - center.y) <= TILE_CENTER_TOLERANCE_PX;
-  const at_junction = perpMatchesGrid && canOpenCount >= 3;
+  const at_decision_node = Boolean(alignedMoves.node);
+  const at_junction = at_decision_node && canOpenCount >= 3;
 
   const wall_mask = `${canUp ? "0" : "1"}${canDown ? "0" : "1"}${canLeft ? "0" : "1"}${canRight ? "0" : "1"}`;
 
@@ -248,6 +227,7 @@ export function extractPacmanRLState(customWin?: any): PacmanRLState {
     row,
     at_tile_center,
     at_junction,
+    at_decision_node,
     nearest_lethal_ghost_bfs,
     nearest_scared_ghost_bfs,
     closest_egg_bfs: Number.isFinite(bestFoodDist) ? bestFoodDist : 999,
