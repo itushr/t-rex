@@ -39,12 +39,21 @@ function getValidPacmanActions(
   return valid.length > 0 ? valid : allowedActions;
 }
 
+function isActionLegal(state: PacmanRLState, action: PacmanRLAction): boolean {
+  if (action === "up") return state.legal_up;
+  if (action === "down") return state.legal_down;
+  if (action === "left") return state.legal_left;
+  return state.legal_right;
+}
+
 function initPacmanEpisodeCtx(ctx: Record<string, any>) {
   ctx.lastScore = 0;
   ctx.rewardedNormalKeys = new Set<string>();
   ctx.rewardedPowerKeys = new Set<string>();
   ctx.lastDecisionAction = undefined;
-  ctx.lastDecisionTileKey = null;
+  ctx.lastDecisionPosKey = null;
+  ctx.lastDecisionPx = null;
+  ctx.lastDecisionPy = null;
   ctx.lastObservedPx = null;
   ctx.lastObservedPy = null;
   ctx.stallTicks = 0;
@@ -60,10 +69,12 @@ function shouldPacmanStep(
   currState: PacmanRLState,
   ctx: Record<string, any>
 ): boolean {
-  const tileKey = `${currState.col},${currState.row}`;
+  const posKey = `${currState.px},${currState.py}`;
 
   if (prevState === null || prevAction === null || currState.is_dead || currState.is_level_complete) {
-    ctx.lastDecisionTileKey = tileKey;
+    ctx.lastDecisionPosKey = posKey;
+    ctx.lastDecisionPx = currState.px;
+    ctx.lastDecisionPy = currState.py;
     ctx.lastObservedPx = currState.px;
     ctx.lastObservedPy = currState.py;
     ctx.stallTicks = 0;
@@ -79,17 +90,26 @@ function shouldPacmanStep(
   ctx.lastObservedPy = currState.py;
   ctx.stallTicks = movedPx < 0.25 ? Number(ctx.stallTicks || 0) + 1 : 0;
 
-  const tileChanged = tileKey !== ctx.lastDecisionTileKey;
+  const posChanged = posKey !== ctx.lastDecisionPosKey;
+  const distSinceLastDecision = Math.hypot(
+    currState.px - (ctx.lastDecisionPx ?? currState.px),
+    currState.py - (ctx.lastDecisionPy ?? currState.py)
+  );
   const critDist = currState.nearest_lethal_ghost_bfs;
   const prevCritDist = Number(ctx.lastCritDist ?? 999);
 
-  // Critical ghost proximity overrides tile-center waiting
-  const urgentGhostTrigger = critDist <= 2 && (tileChanged || critDist < prevCritDist);
-  const centerOrJunctionTrigger = tileChanged && (currState.at_junction || currState.at_tile_center);
+  // Trigger on canMovePacman() + lookahead decision points (corners, T-junctions, 4-ways, dead-ends),
+  // blocked forward direction, stall, or urgent lethal ghost proximity.
+  const decisionPointTrigger = posChanged && currState.at_decision_point;
+  const blockedForwardTrigger = posChanged && !isActionLegal(currState, prevAction);
+  const urgentGhostTrigger =
+    critDist <= 2 && posChanged && (critDist < prevCritDist || distSinceLastDecision >= 16);
   const stallTrigger = ctx.stallTicks >= 3;
 
-  if (urgentGhostTrigger || centerOrJunctionTrigger || stallTrigger) {
-    ctx.lastDecisionTileKey = tileKey;
+  if (decisionPointTrigger || blockedForwardTrigger || urgentGhostTrigger || stallTrigger) {
+    ctx.lastDecisionPosKey = posKey;
+    ctx.lastDecisionPx = currState.px;
+    ctx.lastDecisionPy = currState.py;
     ctx.stallTicks = 0;
     ctx.lastCritDist = critDist;
     return true;

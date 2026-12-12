@@ -15,6 +15,7 @@ import {
   scanMazeTargets,
   stepTileWithTunnel,
 } from "./grid";
+import { getPacmanCanMoveWithLookahead } from "./canMove";
 import { PACMAN_FEATURES } from "./features";
 
 export {
@@ -128,24 +129,11 @@ export function extractCurrentPacmanFeatures(customWin?: any): PacmanFeatureSamp
   const table = getMazeShortestPathTable(win);
   const maxBfsDist = Math.max(1, table.maxDist);
 
-  // Direction mapping in pacmanCore: 1=Right, 2=Down, 3=Left, 4=Up
-  const canMove = (dirCode: number, dx: number, dy: number): number => {
-    if (typeof win.canMovePacman === "function") {
-      try {
-        return win.canMovePacman(dirCode) ? 1 : 0;
-      } catch {
-        // Fallback to static grid below
-      }
-    }
-    const nxt = stepTileWithTunnel(pacTile.col, pacTile.row, dx, dy);
-    if (!nxt) return 0;
-    return isWalkableMazeTile(table.grid, nxt.col, nxt.row) ? 1 : 0;
-  };
-
-  const can_u = canMove(4, 0, -1);
-  const can_d = canMove(2, 0, 1);
-  const can_l = canMove(3, -1, 0);
-  const can_r = canMove(1, 1, 0);
+  const { canU, canD, canL, canR } = getPacmanCanMoveWithLookahead(win);
+  const can_u = canU ? 1 : 0;
+  const can_d = canD ? 1 : 0;
+  const can_l = canL ? 1 : 0;
+  const can_r = canR ? 1 : 0;
 
   // Closest active egg (normal pellet or super pellet) via precomputed BFS shortest path
   const bubblesArray = Array.isArray(win.BUBBLES_ARRAY) ? win.BUBBLES_ARRAY : [];
