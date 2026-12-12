@@ -391,9 +391,8 @@ export function useReinforcementSession(
       prevActionRef.current = action;
     }, tickMs);
 
-      return () => {
+    return () => {
       clearInterval(interval);
-      env.onSessionEnd?.();
       if (restartTimerRef.current) {
         clearTimeout(restartTimerRef.current);
         restartTimerRef.current = null;
@@ -517,62 +516,12 @@ export function useReinforcementSession(
         }
 
         lockedSteps = 0;
-        const currState = bg.extractState();
-
-        // Node-based macro-stepping path (e.g., Pac-Man corridor-to-node stepping)
-        if (bg.stepAction) {
-          const currObs = extractObservation(currState, bg.getContext());
-          const validNow = (bg.getValidActions ?? env.getValidActions)(currState, configRef.current.actions);
-          const action = agent.selectAction(currObs, validNow);
-          pendingPredictionRef.current = {
-            executedAction: String(action),
-            predictedAction: String(agent.getLastPredictedAction?.() ?? action),
-            stateKey: env.serializeState?.(currState),
-            recorderSnapshot: readRecorderSnapshot(bg.getContext()),
-          };
-
-          const res = bg.stepAction(action, episodeCtxRef.current, configRef.current);
-          episodeCtxRef.current.steps = steps + res.substeps;
-          const scoreNow = bg.getScore();
-          episodeCtxRef.current.lastTrackedScore = scoreNow;
-          agent.setScore?.(scoreNow);
-
-          const nextObs = extractObservation(res.nextState, bg.getContext());
-          const nextValid = (bg.getValidActions ?? env.getValidActions)(res.nextState, configRef.current.actions);
-
-          agent.recordStep({
-            state: currObs,
-            action,
-            reward: res.reward,
-            nextState: nextObs,
-            nextValidActions: nextValid,
-            done: res.done,
-          });
-          promoteExecutedPrediction();
-
-          if (res.done) {
-            const shouldContinue = finishEpisode(
-              agent,
-              Boolean(res.won),
-              Boolean(res.died),
-              bg.isGameOver(),
-              false
-            );
-            if (!shouldContinue) return;
-          } else if (pausePerPredictionRef.current) {
-            onPauseForPredictionRef.current?.();
-            return;
-          }
-
-          batchSteps++;
-          continue;
-        }
-
         episodeCtxRef.current.steps = steps + 1;
         const scoreNow = bg.getScore();
         episodeCtxRef.current.lastTrackedScore = scoreNow;
         agent.setScore?.(scoreNow);
 
+        const currState = bg.extractState();
         if (
           env.shouldStep &&
           !env.shouldStep(prevStateRef.current, prevActionRef.current, currState, episodeCtxRef.current)
