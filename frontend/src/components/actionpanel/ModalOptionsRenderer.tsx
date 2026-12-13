@@ -57,7 +57,7 @@ function OptionTitle({
           onClick={(e) => e.preventDefault()}
         >
           <ActionPanelButton
-            icon={<Question size={14} />}
+            icon={<Question size={20} />}
             tooltip={subtitle}
             tooltipSide="top"
           />
@@ -101,7 +101,7 @@ function SelectOptionRow({ content }: { content: ModalSelectContent }) {
   };
 
   return (
-    <div className="flex items-center justify-between gap-3 py-1.5">
+    <div className="flex items-center justify-between gap-3 py-2.5">
       <div className="flex items-center gap-3 min-w-0">
         <OptionLeadingVisual
           dotColor={content.dotColor}
@@ -180,7 +180,7 @@ function NumberOptionRow({ content }: { content: ModalNumberContent }) {
   const hasToggle = typeof content.onToggle === "function";
 
   return (
-    <div className="flex items-center justify-between gap-3 py-1.5">
+    <div className="flex items-center justify-between gap-3 py-2.5">
       {hasToggle ? (
         <label className="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
           <input
@@ -250,7 +250,7 @@ function ToggleOptionRow({ content }: { content: ModalToggleContent }) {
 
   return (
     <label
-      className={`flex items-center justify-between gap-3 py-1.5 ${
+      className={`flex items-center justify-between gap-3 py-2.5 ${
         content.disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
       }`}
     >
@@ -283,7 +283,7 @@ function ToggleOptionRow({ content }: { content: ModalToggleContent }) {
 
 function GroupOptionSection({ content }: { content: ModalGroupContent }) {
   return (
-    <div className="space-y-1.5">
+    <div className="py-2.5 first:pt-0 last:pb-0 space-y-1.5">
       {(content.name || (content.actions && content.actions.length > 0)) && (
         <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-neutral-400">
           <span>{content.name}</span>
@@ -307,7 +307,7 @@ function GroupOptionSection({ content }: { content: ModalGroupContent }) {
           )}
         </div>
       )}
-      <div className="space-y-1">
+      <div className="divide-y divide-neutral-800">
         {content.content.map((child, idx) => (
           <ModalOptionItem key={child.id ?? `${child.type}-${idx}`} option={child} />
         ))}
@@ -347,7 +347,7 @@ export function ModalOptionsRenderer({
   }
 
   return (
-    <div className={`p-5 ${maxHeightClass} overflow-y-auto space-y-2 text-xs`}>
+    <div className={`px-5 py-3 ${maxHeightClass} overflow-y-auto scrollbar-thin scrollbar-thumb-accent/50 divide-y divide-neutral-800 text-xs`}>
       {options.map((opt, idx) => (
         <ModalOptionItem key={opt.id ?? `${opt.type}-${idx}`} option={opt} />
       ))}
