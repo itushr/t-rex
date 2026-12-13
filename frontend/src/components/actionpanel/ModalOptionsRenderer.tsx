@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Lock } from "lucide-react";
+import { ChevronDown, Lock, Minus, Plus } from "lucide-react";
 import { Question } from "@/components/icons/Question";
 import { ActionPanelButton } from "./ActionPanleButton";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type {
   ModalGroupContent,
   ModalNumberContent,
@@ -42,18 +43,18 @@ function OptionLeadingVisual({
 function OptionTitle({
   title,
   subtitle,
-  className = "font-mono text-white truncate",
+  className = "text-white truncate",
 }: {
   title: string;
   subtitle?: string;
   className?: string;
 }) {
   return (
-    <div className="flex items-center gap-1.5 min-w-0">
+    <div className="flex items-center gap-1.5 min-w-0 text-sm">
       <span className={className}>{title}</span>
       {subtitle && (
         <span
-          className="size-3.5 inline-flex items-center justify-center text-neutral-400 hover:text-white transition-colors shrink-0"
+          className="inline-flex items-center justify-center text-neutral-400 hover:text-white transition-colors shrink-0"
           onClick={(e) => e.preventDefault()}
         >
           <ActionPanelButton
@@ -160,24 +161,115 @@ function SelectOptionRow({ content }: { content: ModalSelectContent }) {
   );
 }
 
+function isStepAligned(value: number, step: number): boolean {
+  const ratio = value / step;
+  return Math.abs(ratio - Math.round(ratio)) < 1e-6;
+}
+
+function validateNumberInput(
+  raw: string,
+  content: ModalNumberContent
+): { valid: boolean; value?: number; error?: string } {
+  const trimmed = raw.trim();
+  if (trimmed === "" || trimmed === "-" || trimmed === "." || trimmed === "-.") {
+    return { valid: false, error: "Enter a valid number" };
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed)) {
+    return { valid: false, error: "Enter a valid number" };
+  }
+  if (content.integer && !Number.isInteger(parsed)) {
+    return { valid: false, error: "Must be a whole number" };
+  }
+
+  const [min, max] = content.range ?? [undefined, undefined];
+  if (typeof min === "number" && parsed < min) {
+    return {
+      valid: false,
+      error:
+        typeof max === "number"
+          ? `Must be between ${min} and ${max}`
+          : `Must be at least ${min}`,
+    };
+  }
+  if (typeof max === "number" && parsed > max) {
+    return {
+      valid: false,
+      error:
+        typeof min === "number"
+          ? `Must be between ${min} and ${max}`
+          : `Must be at most ${max}`,
+    };
+  }
+
+  if (typeof content.step === "number" && content.step > 0) {
+    const alignedFromZero = isStepAligned(parsed, content.step);
+    const alignedFromMin =
+      typeof min === "number" ? isStepAligned(parsed - min, content.step) : false;
+    if (!alignedFromZero && !alignedFromMin) {
+      return {
+        valid: false,
+        error: `Must be reachable by step ${content.step}`,
+      };
+    }
+  }
+
+  return { valid: true, value: parsed };
+}
+
 function NumberOptionRow({ content }: { content: ModalNumberContent }) {
   const defaultNum =
     typeof content.default === "number" ? content.default : parseFloat(content.default) || 0;
   const [localValue, setLocalValue] = useState<number>(defaultNum);
   const currentValue = content.value !== undefined ? content.value : localValue;
 
-  const [min, max] = content.range ?? [undefined, undefined];
+  const [inputText, setInputText] = useState<string>(String(currentValue));
+  const lastCommittedRef = useRef<string>(String(currentValue));
 
-  const handleNumberChange = (raw: string) => {
-    const parsed = content.integer ? parseInt(raw, 10) : parseFloat(raw);
-    let next = Number.isFinite(parsed) ? parsed : defaultNum;
-    if (typeof min === "number") next = Math.max(min, next);
-    if (typeof max === "number") next = Math.min(max, next);
-    if (content.value === undefined) setLocalValue(next);
-    content.onChange?.(next);
+  useEffect(() => {
+    const nextStr = String(currentValue);
+    if (nextStr !== lastCommittedRef.current) {
+      lastCommittedRef.current = nextStr;
+      setInputText(nextStr);
+    }
+  }, [currentValue]);
+
+  const validation = validateNumberInput(inputText, content);
+  const isInvalid = !validation.valid;
+
+  const applyRawText = (raw: string) => {
+    setInputText(raw);
+    const check = validateNumberInput(raw, content);
+    if (check.valid && check.value !== undefined) {
+      lastCommittedRef.current = String(check.value);
+      if (content.value === undefined) setLocalValue(check.value);
+      content.onChange?.(check.value);
+    }
+  };
+
+  const handleIncrement = (delta: 1 | -1) => {
+    if (content.disabled) return;
+    const parsed = Number(inputText.trim());
+    const base = Number.isFinite(parsed) ? parsed : Number(currentValue) || defaultNum;
+    const next = Number((base + delta).toPrecision(12));
+    applyRawText(String(next));
   };
 
   const hasToggle = typeof content.onToggle === "function";
+
+  const numberInput = (
+    <input
+      type="text"
+      inputMode="decimal"
+      disabled={content.disabled}
+      value={inputText}
+      aria-invalid={isInvalid}
+      onChange={(e) => applyRawText(e.target.value)}
+      className={`w-14 bg-transparent border-0 outline-none focus:outline-none focus:ring-0 text-center font-mono text-xs tabular-nums disabled:opacity-50 ${
+        isInvalid ? "text-red-400" : "text-white"
+      }`}
+    />
+  );
 
   return (
     <div className="flex items-center justify-between gap-3 py-2.5">
@@ -207,16 +299,38 @@ function NumberOptionRow({ content }: { content: ModalNumberContent }) {
         </div>
       )}
 
-      <input
-        type="number"
-        step={content.step ?? "any"}
-        min={min}
-        max={max}
-        disabled={content.disabled}
-        value={currentValue}
-        onChange={(e) => handleNumberChange(e.target.value)}
-        className="w-20 px-2 py-1 rounded bg-neutral-800 border border-neutral-700 text-right font-mono text-xs text-white focus:outline-none focus:border-white shrink-0 disabled:opacity-50"
-      />
+      <div className="flex items-center gap-1 shrink-0">
+        <button
+          type="button"
+          disabled={content.disabled}
+          aria-label={`Decrease ${content.title}`}
+          onClick={() => handleIncrement(-1)}
+          className="p-1 text-neutral-400 hover:text-white transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          <Minus className="size-3.5" />
+        </button>
+
+        {isInvalid && validation.error ? (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>{numberInput}</TooltipTrigger>
+              <TooltipContent side="top">{validation.error}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        ) : (
+          numberInput
+        )}
+
+        <button
+          type="button"
+          disabled={content.disabled}
+          aria-label={`Increase ${content.title}`}
+          onClick={() => handleIncrement(1)}
+          className="p-1 text-neutral-400 hover:text-white transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          <Plus className="size-3.5" />
+        </button>
+      </div>
     </div>
   );
 }
