@@ -342,16 +342,13 @@ function ToggleOptionRow({ content }: { content: ModalToggleContent }) {
 
   if (content.locked) {
     return (
-      <div className="flex items-center justify-between gap-3 py-1.5">
+      <div className="flex items-center justify-between gap-3 py-2.5">
         <OptionTitle
           title={content.title}
           subtitle={content.subtitle}
           className="font-mono font-semibold text-white truncate"
         />
-        <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono bg-neutral-800 text-neutral-300 border border-neutral-700 shrink-0">
-          <Lock className="size-2.5 text-neutral-400" />
-          {content.badge ?? "Non-editable"}
-        </span>
+        <Lock className="size-3.5 text-neutral-400 shrink-0" />
       </div>
     );
   }
