@@ -127,18 +127,15 @@ export function RLConfigModal({
         </>
       }
     >
-      {onSelectModel && (
-        <div className="px-5 pt-4 pb-3 border-b border-neutral-800/70 flex items-center justify-between gap-3">
-          <div className="flex flex-col gap-0.5">
-            <span className="font-mono text-xs text-white">RL Model</span>
-            <span className="text-[10px] text-neutral-400">Select active reinforcement algorithm</span>
-          </div>
-          <ModelSelector selectedModel={modelId} onSelectModel={onSelectModel} />
-        </div>
-      )}
       {activeTab === "parameters" && (
-        <div className="px-5 pt-4 -mb-2">
-          <label className="flex items-center justify-between p-2 rounded-lg bg-neutral-900/60 border border-neutral-800 cursor-pointer hover:bg-neutral-800/50 text-xs">
+        <div className="px-5 pt-4 -mb-2 space-y-2.5 text-xs">
+          {onSelectModel && (
+            <div className="flex items-center justify-between p-2 rounded-lg bg-neutral-900/60 border border-neutral-800">
+              <span className="font-mono text-white">Model</span>
+              <ModelSelector selectedModel={modelId} onSelectModel={onSelectModel} />
+            </div>
+          )}
+          <label className="flex items-center justify-between p-2 rounded-lg bg-neutral-900/60 border border-neutral-800 cursor-pointer hover:bg-neutral-800/50">
             <div className="flex flex-col gap-0.5 pr-3">
               <span className="font-mono text-white">Background Training</span>
               <span className="text-[10px] text-neutral-400">

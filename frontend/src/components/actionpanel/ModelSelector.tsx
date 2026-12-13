@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { BrainCircuit, Check, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { GLOBAL_MODELS, normalizeModelId } from "@/constants/models";
 
 interface ModelSelectorProps {
@@ -49,60 +49,45 @@ export function ModelSelector({
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label="Select RL Model"
+        aria-label="Select Model"
         data-testid="rl-model-selector"
         onClick={() => setOpen((o) => !o)}
-        className={`flex items-center gap-2 px-2.5 py-1 rounded-lg border text-xs font-mono transition-colors cursor-pointer whitespace-nowrap ${
-          open
-            ? "bg-neutral-800 border-neutral-600 text-white"
-            : "bg-neutral-900 border-neutral-800 text-neutral-200 hover:text-white hover:bg-neutral-800"
-        }`}
+        className="flex items-center gap-1.5 px-2 text-xs tracking-wide text-neutral-200 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
       >
-        <BrainCircuit strokeWidth={1.75} className="size-3.5 text-neutral-400 shrink-0" />
-        <span className="font-medium tracking-tight">{activeModel.name}</span>
+        <span>{activeModel.name}</span>
         <ChevronDown
-          className={`size-3 text-neutral-400 transition-transform duration-150 ${
-            open ? "rotate-180 text-white" : ""
-          }`}
+          className={`size-4 text-neutral-400 transition-transform ${open ? "rotate-180" : ""}`}
         />
       </button>
 
       {open && (
         <div
           role="listbox"
-          aria-label="Reinforcement Learning Models"
-          className="absolute top-full right-0 mt-1.5 min-w-[215px] p-1.5 bg-[#0f0f11] border border-neutral-800 rounded-xl shadow-2xl z-50"
+          aria-label="Models"
+          className="absolute top-full right-0 mt-1 py-1 min-w-30 bg-[#0f0f11] border border-neutral-800 rounded-lg shadow-xl z-50"
         >
-          <div className="space-y-0.5">
-            {models.map((m) => {
-              const isSelected = m.id === activeModel.id;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  onClick={() => {
-                    onSelectModel?.(m.id);
-                    setOpen(false);
-                  }}
-                  className={`w-full flex items-center justify-between gap-3 px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer ${
-                    isSelected
-                      ? "bg-neutral-800 text-white"
-                      : "text-neutral-300 hover:text-white hover:bg-neutral-800/50"
-                  }`}
-                >
-                  <div className="flex flex-col min-w-0">
-                    <span className="text-xs font-mono font-medium truncate">{m.name}</span>
-                    <span className="text-[10px] font-mono text-neutral-400 capitalize">
-                      {m.category}
-                    </span>
-                  </div>
-                  {isSelected && <Check className="size-3.5 text-emerald-400 shrink-0" />}
-                </button>
-              );
-            })}
-          </div>
+          {models.map((m) => {
+            const isSelected = m.id === activeModel.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => {
+                  onSelectModel?.(m.id);
+                  setOpen(false);
+                }}
+                className={`w-full text-left px-3 py-1.5 text-xs transition-colors cursor-pointer whitespace-nowrap ${
+                  isSelected
+                    ? "text-white font-medium bg-neutral-800"
+                    : "text-neutral-400 hover:text-white hover:bg-neutral-800/50"
+                }`}
+              >
+                {m.name}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
