@@ -30,13 +30,13 @@ export function TabsDropdown({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-200 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer"
+        className="flex items-center gap-1.5 px-2.5 text-sm tracking-wide text-neutral-200 hover:text-white transition-colors cursor-pointer"
       >
         <span>{active?.label ?? "Tab"}</span>
-        <ChevronDown className={`size-3 text-neutral-400 transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`size-4 text-neutral-400 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <div className="absolute top-full left-0 mt-1 py-1 min-w-[120px] bg-[#0f0f11] border border-neutral-800 rounded-lg shadow-xl z-50">
+        <div className="absolute top-full left-0 mt-1 py-1 min-w-30 bg-[#0f0f11] border border-neutral-800 rounded-lg shadow-xl z-50">
           {tabs.map((t) => (
             <button
               key={t.id}

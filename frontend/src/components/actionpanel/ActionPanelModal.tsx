@@ -15,12 +15,12 @@ function DragGrip({ onPointerDown }: { onPointerDown: (e: PointerEvent) => void 
       className="grid grid-cols-2 gap-1 text-neutral-400 hover:text-white cursor-grab active:cursor-grabbing select-none touch-none rounded transition-colors"
       title="Drag to move"
     >
-      <div className="size-0.75 rounded-full bg-current" />
-      <div className="size-0.75 rounded-full bg-current" />
-      <div className="size-0.75 rounded-full bg-current" />
-      <div className="size-0.75 rounded-full bg-current" />
-      <div className="size-0.75 rounded-full bg-current" />
-      <div className="size-0.75 rounded-full bg-current" />
+      <div className="size-0.5 rounded-full bg-current" />
+      <div className="size-0.5 rounded-full bg-current" />
+      <div className="size-0.5 rounded-full bg-current" />
+      <div className="size-0.5 rounded-full bg-current" />
+      <div className="size-0.5 rounded-full bg-current" />
+      <div className="size-0.5 rounded-full bg-current" />
     </div>
   );
 }
@@ -53,7 +53,7 @@ export function ActionPanelModal({
     window.addEventListener("pointerup", onUp);
   };
 
-  const boxCard = className ?? "bg-[#0f0f11] text-white border border-neutral-800 rounded-3xl shadow-2xl overflow-hidden";
+  const boxCard = className ?? "bg-[#0f0f11] text-white [corner-shape:squircle] border border-neutral-800 rounded-3xl shadow-2xl overflow-hidden";
   const posStyle = {
     position: "fixed" as const,
     left: pos ? `${pos.x}px` : "50%",
