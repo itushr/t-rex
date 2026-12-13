@@ -1,11 +1,11 @@
-import { useState, useEffect, useMemo, Suspense } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Check, RotateCcw, X } from "lucide-react";
 import { ActionPanelModal } from "./ActionPanelModal";
-import { ModelSelector } from "./ModelSelector";
 import { getGameDefinition } from "@/constants/games";
-import { getModelDefinition } from "@/constants/models";
+import { GLOBAL_MODELS, getModelDefinition, normalizeModelId } from "@/constants/models";
 import { useModalStore } from "@/stores/modalStore";
-import type { RLConfig, RLConfigContentProps } from "@/types/rl";
+import { getModalTabId, type ModalOption, type ModalTabDefinition } from "@/types/modalOptions";
+import type { RLConfig } from "@/types/rl";
 
 export interface RLConfigModalProps {
   isOpen: boolean;
@@ -18,150 +18,256 @@ export interface RLConfigModalProps {
   className?: string;
 }
 
-const DEFAULT_CONFIG_TABS = [
-  { id: "parameters", label: "Parameters" },
-  { id: "rewards", label: "Rewards" },
-  { id: "actions", label: "Actions" },
-  { id: "states", label: "States" },
-];
-
-function DefaultRLConfigContent({ draft, onChangeDraft, config, activeTab = "parameters" }: RLConfigContentProps) {
+function buildDefaultConfigTabs(
+  draft: RLConfig<any>,
+  onChangeDraft: (next: RLConfig<any>) => void,
+  config: RLConfig<any>
+): ModalTabDefinition[] {
   const states = config.stateDefs ?? [];
-  const actions = config.availableActions ?? draft.actions.map((a) => ({ key: a, label: String(a).toUpperCase() }));
+  const actions =
+    config.availableActions ??
+    draft.actions.map((a) => ({ key: a, label: String(a).toUpperCase() }));
 
-  return (
-    <div className="p-5 max-h-64 overflow-y-auto space-y-2.5 text-xs">
-      {activeTab === "parameters" && (
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between p-2 rounded-lg bg-neutral-900/60 border border-neutral-800">
-            <span className="font-mono text-white">Learning Rate (α)</span>
-            <input type="number" step="0.01" min="0.01" max="1" value={draft.alpha} onChange={(e) => onChangeDraft({ ...draft, alpha: Math.max(0.01, parseFloat(e.target.value) || 0.01) })} className="w-20 px-2 py-1 rounded bg-neutral-800 border border-neutral-700 text-right font-mono text-xs text-white" />
-          </div>
-          <div className="flex items-center justify-between p-2 rounded-lg bg-neutral-900/60 border border-neutral-800">
-            <span className="font-mono text-white">Discount Factor (γ)</span>
-            <input type="number" step="0.01" min="0" max="0.99" value={draft.gamma} onChange={(e) => onChangeDraft({ ...draft, gamma: Math.min(0.99, Math.max(0, parseFloat(e.target.value) || 0)) })} className="w-20 px-2 py-1 rounded bg-neutral-800 border border-neutral-700 text-right font-mono text-xs text-white" />
-          </div>
-        </div>
-      )}
-      {activeTab === "rewards" && Object.keys(draft.rewards).map((k) => (
-        <div key={k} className="flex items-center justify-between p-2 rounded-lg bg-neutral-900/60 border border-neutral-800">
-          <label className="flex items-center gap-3 cursor-pointer flex-1">
-            <input type="checkbox" checked={Boolean(draft.enabledRewards[k])} onChange={() => onChangeDraft({ ...draft, enabledRewards: { ...draft.enabledRewards, [k]: !draft.enabledRewards[k] } })} className="rounded accent-white size-3.5" />
-            <span className="font-mono capitalize">{String(k).replace(/_/g, " ")}</span>
-          </label>
-          <input type="number" step="any" value={draft.rewards[k]} onChange={(e) => onChangeDraft({ ...draft, rewards: { ...draft.rewards, [k]: parseFloat(e.target.value) || 0 } })} className="w-20 px-2 py-1 rounded bg-neutral-800 border border-neutral-700 text-right font-mono text-xs text-white" />
-        </div>
-      ))}
-      {activeTab === "actions" && actions.map((a) => (
-        <label key={a.key} className="flex items-center gap-3 p-2 rounded-lg bg-neutral-900/60 border border-neutral-800 cursor-pointer">
-          <input type="checkbox" checked={draft.actions.includes(a.key)} onChange={() => {
-            if (draft.actions.includes(a.key) && draft.actions.length <= 1) return;
-            const next = draft.actions.includes(a.key) ? draft.actions.filter((x) => x !== a.key) : [...draft.actions, a.key];
+  return [
+    {
+      id: "parameters",
+      name: "Parameters",
+      options: [
+        {
+          id: "alpha",
+          type: "number",
+          content: {
+            title: "Learning Rate (α)",
+            range: [0.01, 1],
+            step: 0.01,
+            default: 0.1,
+            value: draft.alpha,
+            onChange: (val) => onChangeDraft({ ...draft, alpha: val }),
+          },
+        },
+        {
+          id: "gamma",
+          type: "number",
+          content: {
+            title: "Discount Factor (γ)",
+            range: [0, 0.99],
+            step: 0.01,
+            default: 0.95,
+            value: draft.gamma,
+            onChange: (val) => onChangeDraft({ ...draft, gamma: val }),
+          },
+        },
+      ],
+    },
+    {
+      id: "rewards",
+      name: "Rewards",
+      options: Object.keys(draft.rewards).map((k) => ({
+        id: `reward-${k}`,
+        type: "number" as const,
+        content: {
+          title: String(k).replace(/_/g, " "),
+          step: "any" as const,
+          default: 0,
+          value: draft.rewards[k],
+          enabled: Boolean(draft.enabledRewards[k]),
+          onToggle: (enabled: boolean) =>
+            onChangeDraft({
+              ...draft,
+              enabledRewards: { ...draft.enabledRewards, [k]: enabled },
+            }),
+          onChange: (val: number) =>
+            onChangeDraft({
+              ...draft,
+              rewards: { ...draft.rewards, [k]: val },
+            }),
+        },
+      })),
+    },
+    {
+      id: "actions",
+      name: "Actions",
+      options: actions.map((a) => ({
+        id: `action-${a.key}`,
+        type: "toggle" as const,
+        content: {
+          title: a.label,
+          default: true,
+          value: draft.actions.includes(a.key),
+          onChange: (checked: boolean) => {
+            if (!checked && draft.actions.length <= 1) return;
+            const next = checked
+              ? [...draft.actions, a.key]
+              : draft.actions.filter((x) => x !== a.key);
             onChangeDraft({ ...draft, actions: next });
-          }} className="rounded accent-white size-3.5" />
-          <span className="font-mono">{a.label}</span>
-        </label>
-      ))}
-      {activeTab === "states" && states.map((s) => (
-        <div key={s.key} className="flex items-center justify-between p-2.5 rounded-lg bg-neutral-900/40 border border-neutral-800/80">
-          <div className="flex flex-col gap-0.5"><span className="font-mono font-semibold text-white">{s.label}</span><span className="text-[10px] text-neutral-400">{s.desc}</span></div>
-        </div>
-      ))}
-    </div>
-  );
+          },
+        },
+      })),
+    },
+    {
+      id: "states",
+      name: "States",
+      options: states.map((s) => ({
+        id: `state-${s.key}`,
+        type: "toggle" as const,
+        content: {
+          title: s.label,
+          subtitle: s.desc,
+          default: true,
+          value: true,
+          locked: true,
+          badge: "Non-editable",
+        },
+      })),
+    },
+  ];
 }
 
 export function RLConfigModal({
-  isOpen, onClose, config, onSave, gameId, modelId, onSelectModel, className,
+  isOpen,
+  onClose,
+  config,
+  onSave,
+  gameId,
+  modelId,
+  onSelectModel,
+  className,
 }: RLConfigModalProps) {
   const [draft, setDraft] = useState<RLConfig<any>>(config);
   const gameDef = gameId ? getGameDefinition(gameId) : undefined;
   const modelDef = modelId ? getModelDefinition(modelId) : undefined;
-  const tabs = useMemo(() => {
-    const baseTabs = modelDef?.configTabs ?? DEFAULT_CONFIG_TABS;
-    return gameDef?.gameConfigComponent
-      ? [...baseTabs, { id: "game_config", label: "Game Config" }]
-      : baseTabs;
-  }, [modelDef?.configTabs, gameDef?.gameConfigComponent]);
-  const [activeTab, setActiveTab] = useState(tabs[0]?.id || "parameters");
+
+  const optionTabs = useMemo<ModalTabDefinition[]>(() => {
+    const modelTabs = modelDef?.getConfigTabs
+      ? modelDef.getConfigTabs({ draft, onChangeDraft: setDraft, config })
+      : buildDefaultConfigTabs(draft, setDraft, config);
+
+    // Prepend shared RL options (Model selector + Background Training) to the Parameters tab
+    const rlModels = GLOBAL_MODELS.filter((m) => m.type === "reinforcement");
+    const sharedParamOptions: ModalOption[] = [];
+
+    if (onSelectModel && rlModels.length > 0) {
+      const activeModelId = normalizeModelId(modelId);
+      sharedParamOptions.push({
+        id: "rl-model",
+        type: "select",
+        content: {
+          title: "Model",
+          options: rlModels.map((m) => ({ value: m.id, desc: m.name })),
+          default: rlModels[0].id,
+          value: activeModelId,
+          onChange: onSelectModel,
+          testId: "rl-model-selector",
+        },
+      });
+    }
+
+    sharedParamOptions.push({
+      id: "background-training",
+      type: "toggle",
+      content: {
+        title: "Background Training",
+        subtitle: "Keep display paused and train fast without rendering",
+        default: false,
+        value: Boolean(draft.background),
+        onChange: (checked) => setDraft({ ...draft, background: checked }),
+      },
+    });
+
+    const tabsWithShared = modelTabs.map((tab, idx) => {
+      const tabId = getModalTabId(tab);
+      if (tabId === "parameters" || (idx === 0 && !modelTabs.some((t) => getModalTabId(t) === "parameters"))) {
+        return {
+          ...tab,
+          options: [...sharedParamOptions, ...tab.options],
+        };
+      }
+      return tab;
+    });
+
+    const gameTabs = gameDef?.getConfigTabs
+      ? gameDef.getConfigTabs({
+          gameConfig: draft.gameConfig ?? gameDef.defaultGameConfig ?? {},
+          onChange: (nextGameConfig) => setDraft({ ...draft, gameConfig: nextGameConfig }),
+        })
+      : [];
+
+    return [...tabsWithShared, ...gameTabs];
+  }, [modelDef, gameDef, draft, config, modelId, onSelectModel]);
+
+  const [activeTab, setActiveTab] = useState(() =>
+    optionTabs[0] ? getModalTabId(optionTabs[0]) : "parameters"
+  );
   const activeModal = useModalStore((s) => s.activeModal);
   const setActiveModal = useModalStore((s) => s.setActiveModal);
 
-  useEffect(() => { setDraft(config); }, [config]);
-  useEffect(() => { if (isOpen) setActiveModal("config"); }, [isOpen, setActiveModal]);
   useEffect(() => {
-    if (!tabs.some((t) => t.id === activeTab)) {
-      setActiveTab(tabs[0]?.id || "parameters");
+    setDraft(config);
+  }, [config]);
+
+  useEffect(() => {
+    if (isOpen) setActiveModal("config");
+  }, [isOpen, setActiveModal]);
+
+  useEffect(() => {
+    if (optionTabs.length > 0 && !optionTabs.some((t) => getModalTabId(t) === activeTab)) {
+      setActiveTab(getModalTabId(optionTabs[0]));
     }
-  }, [tabs, activeTab]);
+  }, [optionTabs, activeTab]);
 
-  const handleApply = () => { onSave(draft); };
-  const handleRefresh = () => { setDraft(config); onSave(config); };
-  const handleClose = () => { onSave(draft); onClose(); };
-
-  const ConfigContent = modelDef?.configComponent ?? DefaultRLConfigContent;
-  const GameConfigContent = gameDef?.gameConfigComponent;
+  const handleApply = () => {
+    onSave(draft);
+  };
+  const handleRefresh = () => {
+    setDraft(config);
+    onSave(config);
+  };
+  const handleClose = () => {
+    onSave(draft);
+    onClose();
+  };
 
   return (
     <ActionPanelModal
       isOpen={isOpen}
       onClose={handleClose}
-      tabs={tabs}
+      optionTabs={optionTabs}
       activeTab={activeTab}
       onTabChange={setActiveTab}
       maxWidth="max-w-md"
+      contentMaxHeight="max-h-64"
       className={className}
       zIndex={activeModal === "config" ? 42 : 40}
       onFocusModal={() => setActiveModal("config")}
       headerActions={
         <>
-          <button type="button" onClick={handleApply} title="Apply" className="p-1.5 text-neutral-400 hover:text-white rounded-md hover:bg-neutral-800 transition-colors cursor-pointer">
+          <button
+            type="button"
+            onClick={handleApply}
+            title="Apply"
+            className="p-1.5 text-neutral-400 hover:text-white rounded-md hover:bg-neutral-800 transition-colors cursor-pointer"
+          >
             <Check className="size-4" />
           </button>
-          <button type="button" onClick={handleRefresh} title="Reset" className="p-1.5 text-neutral-400 hover:text-white rounded-md hover:bg-neutral-800 transition-colors cursor-pointer">
+          <button
+            type="button"
+            onClick={handleRefresh}
+            title="Reset"
+            className="p-1.5 text-neutral-400 hover:text-white rounded-md hover:bg-neutral-800 transition-colors cursor-pointer"
+          >
             <RotateCcw className="size-4" />
           </button>
-          <button type="button" onClick={handleClose} title="Close" className="p-1.5 text-neutral-400 hover:text-white rounded-md hover:bg-neutral-800 transition-colors cursor-pointer">
+          <button
+            type="button"
+            onClick={handleClose}
+            title="Close"
+            className="p-1.5 text-neutral-400 hover:text-white rounded-md hover:bg-neutral-800 transition-colors cursor-pointer"
+          >
             <X className="size-4" />
           </button>
         </>
       }
-    >
-      {activeTab === "parameters" && (
-        <div className="px-5 pt-4 -mb-2 space-y-2.5 text-xs">
-          {onSelectModel && (
-            <div className="flex items-center justify-between p-2 rounded-lg bg-neutral-900/60 border border-neutral-800">
-              <span className="font-mono text-white">Model</span>
-              <ModelSelector selectedModel={modelId} onSelectModel={onSelectModel} />
-            </div>
-          )}
-          <label className="flex items-center justify-between p-2 rounded-lg bg-neutral-900/60 border border-neutral-800 cursor-pointer hover:bg-neutral-800/50">
-            <div className="flex flex-col gap-0.5 pr-3">
-              <span className="font-mono text-white">Background Training</span>
-              <span className="text-[10px] text-neutral-400">
-                Keep display paused and train fast without rendering
-              </span>
-            </div>
-            <input
-              type="checkbox"
-              checked={Boolean(draft.background)}
-              onChange={() => setDraft({ ...draft, background: !draft.background })}
-              className="rounded accent-white size-3.5 shrink-0"
-            />
-          </label>
-        </div>
-      )}
-      <Suspense fallback={<div className="p-5 text-xs text-neutral-400">Loading configuration...</div>}>
-        {activeTab === "game_config" && GameConfigContent ? (
-          <GameConfigContent
-            gameConfig={draft.gameConfig ?? gameDef?.defaultGameConfig ?? {}}
-            onChange={(nextGameConfig) => setDraft({ ...draft, gameConfig: nextGameConfig })}
-          />
-        ) : (
-          <ConfigContent draft={draft} onChangeDraft={setDraft} config={config} activeTab={activeTab} />
-        )}
-      </Suspense>
-    </ActionPanelModal>
+    />
   );
 }
 

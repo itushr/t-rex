@@ -89,9 +89,26 @@ export interface RLConfigContentProps {
   activeTab?: string;
 }
 
+export interface RLConfigTabContext {
+  draft: RLConfig<any>;
+  onChangeDraft: (next: RLConfig<any>) => void;
+  config: RLConfig<any>;
+}
+
 export interface GameConfigContentProps<T = Record<string, any>> {
   gameConfig: T;
   onChange: (next: T) => void;
+}
+
+export interface GameConfigTabContext<T = Record<string, any>> {
+  gameConfig: T;
+  onChange: (next: T) => void;
+}
+
+export interface RLVisualizerTabContext {
+  inspectData: RLInspectData;
+  actions?: string[];
+  stateHeader?: string;
 }
 
 export interface RLInspectModalProps {

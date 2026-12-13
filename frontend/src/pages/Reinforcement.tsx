@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect, Suspense, useMemo } from "react";
 import { DEFAULT_GAME_ID, getGameDefinition } from "../constants/games";
 import { DEFAULT_RL_MODEL_ID, getModelDefinition, getModelVisualizerType } from "../constants/models";
+import { VisualizerModal } from "../components/actionpanel/VisualizerModal";
 import { ActionPanel } from "../components/ActionPanel";
 import { GameNotFound } from "../components/GameNotFound";
 import { useReinforcementSession } from "../game/useReinforcementSession";
@@ -108,7 +109,7 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
   if (!def) return <GameNotFound />;
   const GameComponent = def.gameComponent;
   const modelDef = getModelDefinition(selectedModel);
-  const InspectModal = modelDef?.inspectModalComponent;
+  const canOpenVisualizerModal = Boolean(modelDef?.getVisualizerTabs || def.getVisualizerTabs);
 
   return (
     <div className="min-h-screen w-full flex flex-col items-center justify-center relative overflow-hidden bg-background">
@@ -151,17 +152,16 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
         isSaving={isSaving}
         isLoading={isGameLoading}
       />
-      {isInspectOpen && InspectModal && rl && (
-        <Suspense fallback={null}>
-          <InspectModal
-            isOpen={isInspectOpen}
-            onClose={() => setIsInspectOpen(false)}
-            inspectData={rl.getInspectData()}
-            gameId={def.id}
-            actions={rl.actions}
-            stateHeader={rl.stateHeader}
-          />
-        </Suspense>
+      {isInspectOpen && canOpenVisualizerModal && rl && (
+        <VisualizerModal
+          isOpen={isInspectOpen}
+          onClose={() => setIsInspectOpen(false)}
+          modelId={selectedModel}
+          gameId={def.id}
+          inspectData={rl.getInspectData()}
+          actions={rl.actions}
+          stateHeader={rl.stateHeader}
+        />
       )}
     </div>
   );

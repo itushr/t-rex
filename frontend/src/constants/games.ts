@@ -1,7 +1,8 @@
 import { ComponentType, lazy, LazyExoticComponent, RefObject } from "react";
 import { GameAdapter } from "../games/types";
 import { FeatureOption } from "../types/train";
-import type { GameConfigContentProps, GameRLEnvironment } from "../types/rl";
+import type { ModalTabDefinition } from "../types/modalOptions";
+import type { GameConfigTabContext, GameRLEnvironment } from "../types/rl";
 import {
   DEFAULT_SUPERVISED_MODEL_ID,
   getReinforcementModelIds,
@@ -13,7 +14,12 @@ import { pacmanAdapter, PACMAN_FEATURES, PACMAN_DEFAULT_FEATURES, OnnxPacmanAuto
 import {
   DEFAULT_PACMAN_GAME_CONFIG,
   applyPacmanGameConfig,
-} from "../games/pacman/config/PacmanGameConfigContent";
+  getPacmanConfigTabs,
+} from "../games/pacman/config/pacmanGameConfig";
+import {
+  getPacmanVisualizerTabs,
+  subscribePacmanVisualizer,
+} from "../games/pacman/visualizer/pacmanGameVisualizerTabs";
 
 export interface GameDefinition {
   id: string; name: string; thumbnail: string; description: string; icon?: string;
@@ -24,11 +30,10 @@ export interface GameDefinition {
   adapter: GameAdapter<any>; features: FeatureOption[];
   createRLEnvironment?: (engineRef: RefObject<any>, modelId?: string) => GameRLEnvironment<any, any>;
   defaultGameConfig?: Record<string, any>;
-  gameConfigComponent?:
-    | LazyExoticComponent<ComponentType<GameConfigContentProps<any>>>
-    | ComponentType<GameConfigContentProps<any>>;
+  getConfigTabs?: (ctx: GameConfigTabContext<any>) => ModalTabDefinition[];
   applyGameConfig?: (gameConfig: Record<string, any>, instance?: any) => void;
-  gameVisualizerComponent?: LazyExoticComponent<ComponentType<any>> | ComponentType<any>;
+  getVisualizerTabs?: () => ModalTabDefinition[];
+  subscribeVisualizer?: (listener: () => void) => () => void;
   createAutoplay: () => any;
 }
 
@@ -80,8 +85,9 @@ export const SUPPORTED_GAMES: GameDefinition[] = [
     adapter: pacmanAdapter,
     features: PACMAN_FEATURES,
     defaultGameConfig: DEFAULT_PACMAN_GAME_CONFIG,
-    gameConfigComponent: lazy(() => import("../games/pacman/config/PacmanGameConfigContent")),
-    gameVisualizerComponent: lazy(() => import("../games/pacman/visualizer/PacmanGameVisualizerContent")),
+    getConfigTabs: getPacmanConfigTabs,
+    getVisualizerTabs: getPacmanVisualizerTabs,
+    subscribeVisualizer: subscribePacmanVisualizer,
     applyGameConfig: (cfg, _instance) => applyPacmanGameConfig(cfg),
     createRLEnvironment: (ref, modelId) => createPacmanRLEnvironment(ref, modelId),
     createAutoplay: () => new OnnxPacmanAutoplay(),

@@ -9,9 +9,9 @@ ort.env.wasm.wasmPaths = "/ort/";
 
 export { DQNModelVisualizer } from "./visualizers/model";
 export { DQNPlaybackVisualizer } from "./visualizers/playback";
-export { DQNInspectModal } from "./visualizers/DQNInspectModal";
+export { getDQNVisualizerTabs } from "./visualizers/dqnVisualizerTabs";
 export { DQNInspectContent } from "./visualizers/DQNInspectContent";
-export { DQNConfigContent } from "./config/DQNConfigContent";
+export { getDQNConfigTabs } from "./config/dqnConfigTabs";
 export {
   DQNAgent,
   ReplayBuffer,

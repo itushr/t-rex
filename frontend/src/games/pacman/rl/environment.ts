@@ -9,7 +9,7 @@ import {
   DEFAULT_PACMAN_GAME_CONFIG,
   applyPacmanGameConfig,
   normalizePacmanGameConfig,
-} from "../config/PacmanGameConfigContent";
+} from "../config/pacmanGameConfig";
 import {
   extractPacmanRLState,
   pacmanStateToFeatureVector,

@@ -1,11 +1,22 @@
-import { ReactNode, useState, useRef, useEffect, PointerEvent } from "react";
+import { ReactNode, useState, useRef, useEffect, useMemo, PointerEvent } from "react";
 import { TabsDropdown, type TabItem } from "./TabsDropdown";
+import { ModalOptionsRenderer } from "./ModalOptionsRenderer";
+import { getModalTabId, type ModalTabDefinition } from "@/types/modalOptions";
 
 export interface ActionPanelModalProps {
-  isOpen: boolean; onClose: () => void;
-  tabs?: TabItem[]; activeTab?: string; onTabChange?: (id: string) => void;
-  headerActions?: ReactNode; maxWidth?: string; className?: string; children: ReactNode;
-  zIndex?: number; onFocusModal?: () => void;
+  isOpen: boolean;
+  onClose: () => void;
+  tabs?: TabItem[];
+  optionTabs?: ModalTabDefinition[];
+  activeTab?: string;
+  onTabChange?: (id: string) => void;
+  headerActions?: ReactNode;
+  maxWidth?: string;
+  contentMaxHeight?: string;
+  className?: string;
+  children?: ReactNode;
+  zIndex?: number;
+  onFocusModal?: () => void;
 }
 
 function DragGrip({ onPointerDown }: { onPointerDown: (e: PointerEvent) => void }) {
@@ -26,13 +37,39 @@ function DragGrip({ onPointerDown }: { onPointerDown: (e: PointerEvent) => void 
 }
 
 export function ActionPanelModal({
-  isOpen, onClose, tabs, activeTab, onTabChange, headerActions,
-  maxWidth = "max-w-md", className, children, zIndex = 40, onFocusModal,
+  isOpen,
+  onClose,
+  tabs,
+  optionTabs,
+  activeTab,
+  onTabChange,
+  headerActions,
+  maxWidth = "max-w-md",
+  contentMaxHeight = "max-h-64",
+  className,
+  children,
+  zIndex = 40,
+  onFocusModal,
 }: ActionPanelModalProps) {
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
-  const cardRef = useRef<HTMLDivElement>(null), offsetRef = useRef({ x: 0, y: 0 });
+  const cardRef = useRef<HTMLDivElement>(null),
+    offsetRef = useRef({ x: 0, y: 0 });
 
-  useEffect(() => { if (isOpen) setPos(null); }, [isOpen]);
+  const resolvedTabs = useMemo<TabItem[] | undefined>(() => {
+    if (optionTabs && optionTabs.length > 0) {
+      return optionTabs.map((t) => ({ id: getModalTabId(t), label: t.name }));
+    }
+    return tabs;
+  }, [optionTabs, tabs]);
+
+  const activeOptionTab = useMemo(() => {
+    if (!optionTabs || optionTabs.length === 0) return undefined;
+    return optionTabs.find((t) => getModalTabId(t) === activeTab) ?? optionTabs[0];
+  }, [optionTabs, activeTab]);
+
+  useEffect(() => {
+    if (isOpen) setPos(null);
+  }, [isOpen]);
   if (!isOpen) return null;
 
   const onPointerDown = (e: PointerEvent) => {
@@ -53,7 +90,9 @@ export function ActionPanelModal({
     window.addEventListener("pointerup", onUp);
   };
 
-  const boxCard = className ?? "bg-[#0f0f11] text-white [corner-shape:squircle] border border-neutral-800 rounded-3xl shadow-2xl overflow-hidden";
+  const boxCard =
+    className ??
+    "bg-[#0f0f11] text-white [corner-shape:squircle] border border-neutral-800 rounded-3xl shadow-2xl overflow-hidden";
   const posStyle = {
     position: "fixed" as const,
     left: pos ? `${pos.x}px` : "50%",
@@ -64,20 +103,32 @@ export function ActionPanelModal({
   };
 
   return (
-    <div ref={cardRef} style={posStyle} onPointerDownCapture={onFocusModal} className={`fixed w-full ${maxWidth} pointer-events-auto`}>
+    <div
+      ref={cardRef}
+      style={posStyle}
+      onPointerDownCapture={onFocusModal}
+      className={`fixed w-full ${maxWidth} pointer-events-auto`}
+    >
       <div className={boxCard}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-800 select-none">
           <div className="flex items-center gap-2.5">
             <DragGrip onPointerDown={onPointerDown} />
-            {tabs && tabs.length > 0 && (
-              <TabsDropdown tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} />
+            {resolvedTabs && resolvedTabs.length > 0 && (
+              <TabsDropdown tabs={resolvedTabs} activeTab={activeTab} onTabChange={onTabChange} />
             )}
           </div>
-          <div className="flex items-center gap-1">
-            {headerActions}
-          </div>
+          <div className="flex items-center gap-1">{headerActions}</div>
         </div>
-        <div>{children}</div>
+        <div>
+          {activeOptionTab ? (
+            <ModalOptionsRenderer
+              options={activeOptionTab.options}
+              maxHeightClass={contentMaxHeight}
+            />
+          ) : (
+            children
+          )}
+        </div>
       </div>
     </div>
   );

@@ -1,22 +1,27 @@
 import { ComponentType, lazy, LazyExoticComponent } from "react";
 import type { CreatePredictorOptions, ModelPredictor } from "../types/model";
+import type { ModalTabDefinition } from "../types/modalOptions";
 import type {
   RLAgentInitOptions,
   RLAgentInstance,
-  RLConfigContentProps,
-  RLInspectModalProps,
+  RLConfigTabContext,
   RLModelSavePayload,
+  RLVisualizerTabContext,
 } from "../types/rl";
 import { createDecisionTreePredictor } from "../models/decision-tree";
 import { createRandomForestPredictor } from "../models/random-forest";
 import {
   createQLearningAgent,
   createQLearningPredictor,
+  getQConfigTabs,
+  getQVisualizerTabs,
   saveQLearningModel,
 } from "../models/q-learning";
 import {
   createDQNAgent,
   createDQNPredictor,
+  getDQNConfigTabs,
+  getDQNVisualizerTabs,
   saveDQNModel,
 } from "../models/dqn";
 
@@ -39,9 +44,8 @@ export interface ModelDefinition {
   playbackVisualizer?: LazyExoticComponent<ComponentType<any>> | ComponentType<any>;
   createPredictor?: (opts: CreatePredictorOptions) => Promise<ModelPredictor> | ModelPredictor;
   createRLAgent?: (opts: RLAgentInitOptions<any, any>) => RLAgentInstance<any, any>;
-  configComponent?: LazyExoticComponent<ComponentType<RLConfigContentProps>> | ComponentType<RLConfigContentProps>;
-  configTabs?: { id: string; label: string }[];
-  inspectModalComponent?: LazyExoticComponent<ComponentType<RLInspectModalProps>> | ComponentType<RLInspectModalProps>;
+  getConfigTabs?: (ctx: RLConfigTabContext) => ModalTabDefinition[];
+  getVisualizerTabs?: (ctx: RLVisualizerTabContext) => ModalTabDefinition[];
   saveModel?: (payload: RLModelSavePayload) => Promise<any>;
 }
 
@@ -89,8 +93,8 @@ export const GLOBAL_MODELS: ModelDefinition[] = [
     defaultParams: { alpha: 0.1, gamma: 0.95, epsilon: 0.1 },
     modelVisualizer: lazy(() => import("../models/q-learning/visualizers/model")),
     playbackVisualizer: lazy(() => import("../models/q-learning/visualizers/playback")),
-    configComponent: lazy(() => import("../models/q-learning/config/QConfigContent")),
-    inspectModalComponent: lazy(() => import("../models/q-learning/visualizers/QTableModal")),
+    getConfigTabs: getQConfigTabs,
+    getVisualizerTabs: getQVisualizerTabs,
     createRLAgent: createQLearningAgent,
     createPredictor: createQLearningPredictor,
     saveModel: saveQLearningModel,
@@ -109,14 +113,8 @@ export const GLOBAL_MODELS: ModelDefinition[] = [
     defaultParams: { lr: 0.002, gamma: 0.95, batchSize: 32, hiddenUnits: 64, epsilonDecay: 0.93 },
     modelVisualizer: lazy(() => import("../models/dqn/visualizers/model")),
     playbackVisualizer: lazy(() => import("../models/dqn/visualizers/playback")),
-    configComponent: lazy(() => import("../models/dqn/config/DQNConfigContent")),
-    configTabs: [
-      { id: "parameters", label: "Parameters" },
-      { id: "rewards", label: "Rewards" },
-      { id: "actions", label: "Actions" },
-      { id: "inputs", label: "Recorder Inputs" },
-    ],
-    inspectModalComponent: lazy(() => import("../models/dqn/visualizers/DQNInspectModal")),
+    getConfigTabs: getDQNConfigTabs,
+    getVisualizerTabs: getDQNVisualizerTabs,
     createRLAgent: createDQNAgent,
     createPredictor: createDQNPredictor,
     saveModel: saveDQNModel,

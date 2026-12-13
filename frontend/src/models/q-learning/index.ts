@@ -4,9 +4,9 @@ import { savePrivateRLModel } from "@/services/privateApi";
 
 export { QLearningModelVisualizer } from "./visualizers/model";
 export { QLearningPlaybackVisualizer } from "./visualizers/playback";
-export { QTableModal } from "./visualizers/QTableModal";
+export { getQVisualizerTabs } from "./visualizers/qVisualizerTabs";
 export { QTableContent } from "./visualizers/QTableContent";
-export { QConfigContent } from "./config/QConfigContent";
+export { getQConfigTabs } from "./config/qConfigTabs";
 export { QLearningAgent, summarizeQTable, createQLearningAgent } from "./model";
 export { NStepBuffer } from "./model/nStepBuffer";
 export type { Transition } from "./model/nStepBuffer";
