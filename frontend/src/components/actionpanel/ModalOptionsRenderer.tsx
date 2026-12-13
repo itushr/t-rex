@@ -3,6 +3,7 @@ import { ChevronDown, Lock, Minus, Plus } from "lucide-react";
 import { Question } from "@/components/icons/Question";
 import { ActionPanelButton } from "./ActionPanleButton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Switch } from "@/components/ui/switch";
 import type {
   ModalGroupContent,
   ModalNumberContent,
@@ -275,12 +276,12 @@ function NumberOptionRow({ content }: { content: ModalNumberContent }) {
     <div className="flex items-center justify-between gap-3 py-2.5">
       {hasToggle ? (
         <label className="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
-          <input
-            type="checkbox"
+          <Switch
+            size="sm"
             checked={Boolean(content.enabled)}
             disabled={content.disabled}
-            onChange={(e) => content.onToggle?.(e.target.checked)}
-            className="rounded accent-white size-3.5 shrink-0"
+            onCheckedChange={(checked) => content.onToggle?.(checked)}
+            className="cursor-pointer data-[state=checked]:bg-white data-[state=unchecked]:bg-neutral-700 [&_[data-slot=switch-thumb]]:bg-neutral-950"
           />
           <OptionTitle
             title={content.title}
@@ -355,9 +356,8 @@ function ToggleOptionRow({ content }: { content: ModalToggleContent }) {
     );
   }
 
-  const handleToggle = () => {
+  const handleToggle = (next: boolean) => {
     if (content.disabled) return;
-    const next = !checked;
     if (content.value === undefined) setLocalChecked(next);
     content.onChange?.(next);
   };
@@ -383,12 +383,12 @@ function ToggleOptionRow({ content }: { content: ModalToggleContent }) {
             {content.badge}
           </span>
         )}
-        <input
-          type="checkbox"
+        <Switch
+          size="sm"
           checked={checked}
           disabled={content.disabled}
-          onChange={handleToggle}
-          className="rounded accent-white size-3.5 shrink-0"
+          onCheckedChange={handleToggle}
+          className="cursor-pointer data-[state=checked]:bg-white data-[state=unchecked]:bg-neutral-700 [&_[data-slot=switch-thumb]]:bg-neutral-950"
         />
       </div>
     </label>
