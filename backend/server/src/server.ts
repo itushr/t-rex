@@ -1,11 +1,9 @@
 import app from "./app.js";
-import { config } from "dotenv";
 import { name } from "./brand.js";
+import { env } from "./config/env.js";
 
-config();
-
-const PORT = process.env.PORT || 3002;
-const isProduction = process.env.NODE_ENV === "production";
+const PORT = env.PORT || 3002;
+const isProduction = env.NODE_ENV === "production";
 
 async function startServer() {
     app.listen(PORT, () => {
