@@ -3,8 +3,8 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
-from server.database.models import FileRecord, User
-from server.database.validators import (
+from mlserver.database.models import FileRecord, User
+from mlserver.database.validators import (
     VALID_USER_TYPES,
     normalize_game_name,
     validate_file_metadata,

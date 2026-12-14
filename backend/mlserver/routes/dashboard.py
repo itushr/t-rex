@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
-from server.database.crud import list_files_paginated, serialize_file_record, touch_user_active
-from server.database.session import get_db, get_local_db
-from server.services.auth import create_guest_token, get_current_user_id, set_session_cookie
+from mlserver.database.crud import list_files_paginated, serialize_file_record, touch_user_active
+from mlserver.database.session import get_db, get_local_db
+from mlserver.services.auth import create_guest_token, get_current_user_id, set_session_cookie
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
 

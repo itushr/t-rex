@@ -2,8 +2,8 @@ import json
 from pathlib import Path
 from fastapi import APIRouter, HTTPException, Response
 from fastapi.responses import FileResponse
-from server.config import ONNX_DIR
-from server.services.local_store import get_local_onnx_bytes, get_local_onnx_meta
+from mlserver.config import ONNX_DIR
+from mlserver.services.local_store import get_local_onnx_bytes, get_local_onnx_meta
 
 router = APIRouter(prefix="/api/onnx/models", tags=["onnx"])
 

@@ -3,9 +3,9 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from server.database.crud import create_user, touch_user_active
-from server.database.session import get_db
-from server.services.auth import (
+from mlserver.database.crud import create_user, touch_user_active
+from mlserver.database.session import get_db
+from mlserver.services.auth import (
     clear_session_cookie,
     create_guest_token,
     get_current_user_id,

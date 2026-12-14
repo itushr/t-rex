@@ -3,10 +3,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from server.config import MODELS_DIR, ONNX_DIR
-from server.database.crud import delete_file, get_file, rename_file
-from server.database.session import SessionSqlite, get_local_db
-from server.services.model_service import (
+from mlserver.config import MODELS_DIR, ONNX_DIR
+from mlserver.database.crud import delete_file, get_file, rename_file
+from mlserver.database.session import SessionSqlite, get_local_db
+from mlserver.services.model_service import (
     list_models,
     get_model_summary,
     get_model_single_tree,

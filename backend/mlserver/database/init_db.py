@@ -1,7 +1,7 @@
 import logging
 from sqlalchemy import inspect, text
-from server.database.models import Base
-from server.database.session import engine, local_engine
+from mlserver.database.models import Base
+from mlserver.database.session import engine, local_engine
 
 logger = logging.getLogger("server.init_db")
 

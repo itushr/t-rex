@@ -1,10 +1,10 @@
 import json
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
-from server.database.crud import get_file
-from server.database.session import get_db
-from server.services.auth import get_current_user_id
-from server.services.storage import get_storage
+from mlserver.database.crud import get_file
+from mlserver.database.session import get_db
+from mlserver.services.auth import get_current_user_id
+from mlserver.services.storage import get_storage
 
 router = APIRouter(prefix="/api/private/onnx/models", tags=["private-onnx"])
 

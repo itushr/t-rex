@@ -3,11 +3,11 @@ from typing import Any, Dict, List
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from server.config import PLAYBACK_DIR
-from server.database.crud import delete_file, rename_file
-from server.database.session import get_local_db
-from server.services.local_playback import create_local_playback
-from server.services.playback_service import (
+from mlserver.config import PLAYBACK_DIR
+from mlserver.database.crud import delete_file, rename_file
+from mlserver.database.session import get_local_db
+from mlserver.services.local_playback import create_local_playback
+from mlserver.services.playback_service import (
     list_playbacks,
     get_playback_meta,
     get_playback_step,

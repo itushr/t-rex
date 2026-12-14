@@ -5,17 +5,17 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 import pandas as pd
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from server.database.crud import (
+from mlserver.database.crud import (
     delete_file,
     get_file,
     list_files_paginated,
     rename_file,
     serialize_file_record,
 )
-from server.database.session import get_db
-from server.services.auth import get_current_user_id
-from server.services.private_playback import save_user_playback
-from server.services.storage import get_storage
+from mlserver.database.session import get_db
+from mlserver.services.auth import get_current_user_id
+from mlserver.services.private_playback import save_user_playback
+from mlserver.services.storage import get_storage
 
 router = APIRouter(prefix="/api/private/playbacks", tags=["private-playbacks"])
 

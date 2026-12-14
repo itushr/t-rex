@@ -7,18 +7,18 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from ml.models.tree_extractor import extract_tree_data
 from ml.registry import get_model_adapter
-from server.database.crud import (
+from mlserver.database.crud import (
     delete_file,
     get_file,
     list_files_paginated,
     rename_file,
     serialize_file_record,
 )
-from server.database.session import get_db
-from server.services.auth import get_current_user_id
-from server.services.private_rl import save_user_rl_model
-from server.services.private_trainer import create_sliced_dataset, train_user_model
-from server.services.storage import get_storage
+from mlserver.database.session import get_db
+from mlserver.services.auth import get_current_user_id
+from mlserver.services.private_rl import save_user_rl_model
+from mlserver.services.private_trainer import create_sliced_dataset, train_user_model
+from mlserver.services.storage import get_storage
 
 router = APIRouter(prefix="/api/private/models", tags=["private-models"])
 

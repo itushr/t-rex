@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 import pandas as pd
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from server.database.crud import (
+from mlserver.database.crud import (
     create_file,
     delete_file,
     generate_file_id,
@@ -13,10 +13,10 @@ from server.database.crud import (
     rename_file,
     serialize_file_record,
 )
-from server.database.session import get_db
-from server.database.validators import normalize_game_name
-from server.services.auth import get_current_user_id
-from server.services.storage import get_storage, make_r2_key
+from mlserver.database.session import get_db
+from mlserver.database.validators import normalize_game_name
+from mlserver.services.auth import get_current_user_id
+from mlserver.services.storage import get_storage, make_r2_key
 
 router = APIRouter(prefix="/api/private/gameplays", tags=["private-gameplays"])
 

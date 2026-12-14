@@ -4,8 +4,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from ml.games.dino_constants import NUMERIC_FEATURES, CATEGORICAL_FEATURES
 from ml.trainer import train_model
-from server.config import GAMEPLAY_DIR, MODELS_DIR
-from server.services.local_trainer import train_local_model
+from mlserver.config import GAMEPLAY_DIR, MODELS_DIR
+from mlserver.services.local_trainer import train_local_model
 
 router = APIRouter(prefix="/api", tags=["training"])
 
