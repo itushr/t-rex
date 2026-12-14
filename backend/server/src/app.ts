@@ -4,9 +4,14 @@ import router from "./routes/index.js";
 
 const app = express();
 
-app.use(cors());
+app.use(
+  cors({
+    origin: /^https?:\/\/.*/,
+    credentials: true,
+  })
+);
 app.use(express.json());
 
-app.use("/", router);
+app.use("/api", router);
 
 export default app;
