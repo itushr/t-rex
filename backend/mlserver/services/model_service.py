@@ -2,10 +2,10 @@ from typing import Any, Dict, List
 from ml.models.tree_extractor import extract_tree_data
 from ml.registry import get_model_adapter
 from ml.serialization import load_trained_model
-from server.config import MODELS_DIR
-from server.database.crud import list_files_paginated, get_file, serialize_file_record
-from server.database.session import SessionSqlite
-from server.services.local_store import get_local_bundle, get_local_graph
+from mlserver.config import MODELS_DIR
+from mlserver.database.crud import list_files_paginated, get_file, serialize_file_record
+from mlserver.database.session import SessionSqlite
+from mlserver.services.local_store import get_local_bundle, get_local_graph
 
 
 def _resolve_bundle(model_name: str) -> Dict[str, Any]:

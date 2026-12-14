@@ -11,7 +11,7 @@ from driver.cli import handle_record, handle_train, handle_play
 
 def handle_server() -> None:
     import uvicorn
-    from server.config import HOST, PORT
+    from mlserver.config import HOST, PORT
     print(f"\nStarting Dino ML Visualizer on http://localhost:{PORT}")
     uvicorn.run("server.main:app", host=HOST, port=PORT, reload=False)
 

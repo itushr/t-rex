@@ -1,9 +1,9 @@
 import json
 from typing import Any, Dict, List
-from server.config import PLAYBACK_DIR
-from server.database.crud import list_files_paginated, get_file, serialize_file_record
-from server.database.session import SessionSqlite
-from server.services.local_store import get_local_playback
+from mlserver.config import PLAYBACK_DIR
+from mlserver.database.crud import list_files_paginated, get_file, serialize_file_record
+from mlserver.database.session import SessionSqlite
+from mlserver.services.local_store import get_local_playback
 
 _CACHE: Dict[str, Dict[str, Any]] = {}
 

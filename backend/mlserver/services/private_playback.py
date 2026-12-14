@@ -6,9 +6,9 @@ import joblib
 import pandas as pd
 from sqlalchemy.orm import Session
 from ml.registry import get_game_adapter, get_model_adapter
-from server.database.crud import create_file, generate_file_id, get_file
-from server.database.validators import normalize_model_type
-from server.services.storage import get_storage, make_r2_key
+from mlserver.database.crud import create_file, generate_file_id, get_file
+from mlserver.database.validators import normalize_model_type
+from mlserver.services.storage import get_storage, make_r2_key
 
 
 def save_user_playback(

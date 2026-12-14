@@ -5,9 +5,9 @@ import numpy as np
 import onnx
 from onnx import TensorProto, helper, numpy_helper
 from sqlalchemy.orm import Session
-from server.database.crud import create_file, generate_file_id
-from server.database.validators import normalize_game_name, normalize_model_type
-from server.services.storage import get_storage, make_r2_key
+from mlserver.database.crud import create_file, generate_file_id
+from mlserver.database.validators import normalize_game_name, normalize_model_type
+from mlserver.services.storage import get_storage, make_r2_key
 
 
 def _build_dqn_onnx_bytes(

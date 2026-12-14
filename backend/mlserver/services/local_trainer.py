@@ -6,7 +6,7 @@ from sklearn.metrics import accuracy_score
 from ml.games.filtered_adapter import FilteredGameAdapter
 from ml.registry import get_game_adapter, get_model_adapter
 from ml.trainer import prepare_training_data
-from server.services.local_store import set_local_model
+from mlserver.services.local_store import set_local_model
 
 
 def _ensure_diversity(df: pd.DataFrame) -> pd.DataFrame:

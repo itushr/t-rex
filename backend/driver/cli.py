@@ -5,8 +5,8 @@ from driver.autoplay import run_autoplay
 from driver.recorder import record_gameplay
 from ml.serialization import load_trained_model
 from ml.trainer import train_model
-from server.database.crud import create_model
-from server.database.session import SessionSqlite
+from mlserver.database.crud import create_model
+from mlserver.database.session import SessionSqlite
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR.parent / "data"

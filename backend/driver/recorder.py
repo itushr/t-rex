@@ -5,8 +5,8 @@ import time
 import uuid
 from driver.browser import open_dino_tab
 from driver.cdp import CDPClient
-from server.database.crud import create_gameplay
-from server.database.session import SessionSqlite
+from mlserver.database.crud import create_gameplay
+from mlserver.database.session import SessionSqlite
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR.parent / "data"

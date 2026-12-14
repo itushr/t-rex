@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any, Dict, List
 import pandas as pd
 from ml.registry import get_game_adapter, get_model_adapter
-from server.services.local_store import get_local_bundle, get_local_graph, set_local_playback
+from mlserver.services.local_store import get_local_bundle, get_local_graph, set_local_playback
 
 
 def create_local_playback(steps: List[Dict[str, Any]]) -> Dict[str, Any]:

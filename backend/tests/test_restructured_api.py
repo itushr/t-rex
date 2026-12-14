@@ -13,10 +13,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event, inspect
 from sqlalchemy.orm import sessionmaker
 
-from server.database.models import Base, FileRecord, User
-from server.database.session import get_db
-from server.database.validators import normalize_game_name, validate_file_metadata
-from server.main import app
+from mlserver.database.models import Base, FileRecord, User
+from mlserver.database.session import get_db
+from mlserver.database.validators import normalize_game_name, validate_file_metadata
+from mlserver.main import app
 
 
 class InMemoryStorage:

@@ -9,10 +9,10 @@ from sqlalchemy.orm import Session
 from ml.games.filtered_adapter import FilteredGameAdapter
 from ml.registry import get_game_adapter, get_model_adapter
 from ml.trainer import prepare_training_data
-from server.database.crud import create_file, generate_file_id, get_file
-from server.database.validators import normalize_game_name, normalize_model_type
-from server.services.local_trainer import _ensure_diversity
-from server.services.storage import get_storage, make_r2_key
+from mlserver.database.crud import create_file, generate_file_id, get_file
+from mlserver.database.validators import normalize_game_name, normalize_model_type
+from mlserver.services.local_trainer import _ensure_diversity
+from mlserver.services.storage import get_storage, make_r2_key
 
 
 def create_sliced_dataset(

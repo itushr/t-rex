@@ -4,8 +4,8 @@ from pathlib import Path
 import time
 import uuid
 from typing import Any, Dict, List
-from server.database.crud import create_playback
-from server.database.session import SessionSqlite
+from mlserver.database.crud import create_playback
+from mlserver.database.session import SessionSqlite
 
 
 class PlaybackRecorder:
