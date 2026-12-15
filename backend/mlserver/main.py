@@ -80,4 +80,4 @@ if frontend_dist.exists():
 if __name__ == "__main__":
     import uvicorn
     from mlserver.config import HOST, PORT
-    uvicorn.run("server.main:app", host=HOST, port=PORT, reload=True)
+    uvicorn.run("mlserver.main:app", host=HOST, port=PORT, reload=True, app_dir=str(BACKEND_DIR))

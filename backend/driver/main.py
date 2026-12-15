@@ -13,7 +13,7 @@ def handle_server() -> None:
     import uvicorn
     from mlserver.config import HOST, PORT
     print(f"\nStarting Dino ML Visualizer on http://localhost:{PORT}")
-    uvicorn.run("server.main:app", host=HOST, port=PORT, reload=False)
+    uvicorn.run("mlserver.main:app", host=HOST, port=PORT, reload=False, app_dir=str(PROJECT_ROOT))
 
 
 def main() -> None:
