@@ -27,7 +27,8 @@ export const createGuest: RequestHandler = async (req, res) => {
       type: user.type,
       name: user.name,
       email: user.email,
-      last_active: user.last_active
+      last_active: user.last_active,
+      token,
     });
   } catch (err) {
     console.error("error @module/auth/createGuest:", err);
@@ -67,7 +68,8 @@ export const getMe: RequestHandler = async (req, res) => {
     type: user.type,
     name: user.name,
     email: user.email,
-    last_active: user.last_active
+    last_active: user.last_active,
+    token: refreshedToken,
   });
 };
 

@@ -1,12 +1,35 @@
 import { create } from "zustand";
+import { apiUrl } from "../config/api";
+
+const TOKEN_STORAGE_KEY = "trex_auth_token";
+
+function readStoredToken(): string | null {
+  try {
+    if (typeof window === "undefined") return null;
+    return window.localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredToken(token: string | null): void {
+  try {
+    if (typeof window === "undefined") return;
+    if (token) window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    else window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 interface AuthState {
   userId: string | null;
   userType: "guest" | "perma" | null;
+  token: string | null;
   authenticated: boolean;
   authChecked: boolean;
   authStatus: number | null;
-  setSession: (userId: string, userType?: "guest" | "perma") => void;
+  setSession: (userId: string, userType?: "guest" | "perma", token?: string | null) => void;
   clearSession: () => void;
   checkMe: () => Promise<boolean>;
   createGuestSession: () => Promise<string>;
@@ -15,40 +38,59 @@ interface AuthState {
 let mePromise: Promise<boolean> | null = null;
 let guestPromise: Promise<string> | null = null;
 
-export const useAuthStore = create<AuthState>((set) => ({
+export const useAuthStore = create<AuthState>((set, get) => ({
   userId: null,
   userType: null,
+  token: readStoredToken(),
   authenticated: false,
   authChecked: false,
   authStatus: null,
 
-  setSession: (userId, userType = "guest") => {
-    set({ userId, userType, authenticated: true, authChecked: true, authStatus: 200 });
+  setSession: (userId, userType = "guest", token) => {
+    const nextToken = token === undefined ? get().token : token;
+    if (token !== undefined) writeStoredToken(token);
+    set({ userId, userType, token: nextToken, authenticated: true, authChecked: true, authStatus: 200 });
   },
 
   clearSession: () => {
-    set({ userId: null, userType: null, authenticated: false, authChecked: true });
+    writeStoredToken(null);
+    set({ userId: null, userType: null, token: null, authenticated: false, authChecked: true });
   },
 
   checkMe: async () => {
     if (mePromise) return mePromise;
     mePromise = (async () => {
       try {
-        const res = await fetch("/api/auth/me", { credentials: "include" });
+        const token = get().token ?? readStoredToken();
+        const headers: Record<string, string> = {};
+        if (token) headers.Authorization = `Bearer ${token}`;
+
+        const res = await fetch(apiUrl("/api/auth/me"), {
+          credentials: "include",
+          headers,
+        });
         if (res.ok) {
           const data = await res.json();
+          const resolvedId = data.user_id ?? data.id ?? null;
+          const nextToken: string | null = typeof data.token === "string" ? data.token : token;
+          writeStoredToken(nextToken);
           set({
-            userId: data.user_id,
+            userId: resolvedId,
             userType: data.type || "guest",
-            authenticated: true,
+            token: nextToken,
+            authenticated: Boolean(resolvedId),
             authChecked: true,
             authStatus: 200,
           });
-          return true;
+          return Boolean(resolvedId);
+        }
+        if (res.status === 401) {
+          writeStoredToken(null);
         }
         set({
           userId: null,
           userType: null,
+          token: res.status === 401 ? null : get().token,
           authenticated: false,
           authChecked: true,
           authStatus: res.status,
@@ -74,20 +116,24 @@ export const useAuthStore = create<AuthState>((set) => ({
     if (guestPromise) return guestPromise;
     guestPromise = (async () => {
       try {
-        const res = await fetch("/api/auth/guest", {
+        const res = await fetch(apiUrl("/api/auth/guest"), {
           method: "POST",
           credentials: "include",
         });
         if (!res.ok) throw new Error("Failed to initialize guest session");
         const data = await res.json();
+        const resolvedId = (data.user_id ?? data.id) as string;
+        const nextToken: string | null = typeof data.token === "string" ? data.token : null;
+        writeStoredToken(nextToken);
         set({
-          userId: data.user_id,
+          userId: resolvedId,
           userType: data.type || "guest",
+          token: nextToken,
           authenticated: true,
           authChecked: true,
           authStatus: 200,
         });
-        return data.user_id as string;
+        return resolvedId;
       } finally {
         guestPromise = null;
       }

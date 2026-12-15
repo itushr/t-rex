@@ -1,3 +1,4 @@
+import { apiUrl } from "../config/api";
 import { authFetch } from "./guestAuth";
 import { getModelDefinition } from "../constants/models";
 import type { ModelPredictor } from "../types/model";
@@ -23,7 +24,7 @@ export async function loadModelPredictor(
     const pfx = isPrivate ? "/api/private/onnx/models" : "/api/onnx/models";
     const metaRes = isPrivate
       ? await authFetch(`${pfx}/${modelName}/meta`)
-      : await fetch(`${pfx}/${modelName}/meta`);
+      : await fetch(apiUrl(`${pfx}/${modelName}/meta`));
     if (!metaRes.ok) return null;
 
     const meta = await metaRes.json();
@@ -35,7 +36,7 @@ export async function loadModelPredictor(
     if (modelDef?.requiresModelBinary !== false) {
       const modelRes = isPrivate
         ? await authFetch(`${pfx}/${modelName}`)
-        : await fetch(`${pfx}/${modelName}`);
+        : await fetch(apiUrl(`${pfx}/${modelName}`));
       if (!modelRes.ok) return null;
       modelBytes = await modelRes.arrayBuffer();
     }

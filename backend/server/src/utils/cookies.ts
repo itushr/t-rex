@@ -54,20 +54,22 @@ export function extractAuthToken(req: Request): string | null {
 }
 
 export function setSessionCookie(res: Response, req: Request, token: string): void {
+  const secure = isSecureRequest(req);
   res.cookie(COOKIE_NAME, token, {
     maxAge: TOKEN_TTL_SECONDS * 1000,
     path: "/",
     httpOnly: true,
-    sameSite: "lax",
-    secure: isSecureRequest(req),
+    sameSite: secure ? "none" : "lax",
+    secure,
   });
 }
 
 export function clearSessionCookie(res: Response, req: Request): void {
+  const secure = isSecureRequest(req);
   res.clearCookie(COOKIE_NAME, {
     path: "/",
     httpOnly: true,
-    sameSite: "lax",
-    secure: isSecureRequest(req),
+    sameSite: secure ? "none" : "lax",
+    secure,
   });
 }

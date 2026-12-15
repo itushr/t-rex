@@ -1,3 +1,4 @@
+import { apiUrl } from "../config/api";
 import { authFetch } from "../services/guestAuth";
 
 function extractFilename(contentDisposition: string | null, fallback: string): string {
@@ -14,7 +15,7 @@ export async function downloadFromUrl(
   fallbackFilename: string,
   authenticated = true
 ): Promise<void> {
-  const res = authenticated ? await authFetch(url) : await fetch(url);
+  const res = authenticated ? await authFetch(url) : await fetch(apiUrl(url));
   if (!res.ok) {
     let msg = `Download failed (${res.status})`;
     try {

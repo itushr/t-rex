@@ -1,3 +1,4 @@
+import { apiUrl } from "../config/api";
 import { useAuthStore } from "../stores/authStore";
 
 export function getGuestUserId(): string | null {
@@ -22,12 +23,30 @@ export async function ensureGuestSession(): Promise<string> {
   return state.createGuestSession();
 }
 
+export function buildAuthHeaders(existing?: HeadersInit): Headers {
+  const headers = new Headers(existing);
+  const token = useAuthStore.getState().token;
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  return headers;
+}
+
 export async function authFetch(url: string, init?: RequestInit): Promise<Response> {
   await ensureGuestSession();
-  let res = await fetch(url, { ...init, credentials: "include" });
+  const targetUrl = apiUrl(url);
+  let res = await fetch(targetUrl, {
+    ...init,
+    headers: buildAuthHeaders(init?.headers),
+    credentials: "include",
+  });
   if (res.status === 401) {
     await createNewGuestSession();
-    res = await fetch(url, { ...init, credentials: "include" });
+    res = await fetch(targetUrl, {
+      ...init,
+      headers: buildAuthHeaders(init?.headers),
+      credentials: "include",
+    });
   }
   return res;
 }

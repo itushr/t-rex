@@ -1,4 +1,5 @@
-import { authFetch } from "./guestAuth";
+import { apiUrl } from "../config/api";
+import { authFetch, buildAuthHeaders } from "./guestAuth";
 import { DEFAULT_GAME_ID } from "../constants/games";
 import { downloadFromUrl } from "../utils/download";
 
@@ -22,7 +23,10 @@ export async function fetchPrivateFiles(cursor?: string | null, limit = 16): Pro
   const params = new URLSearchParams();
   params.set("limit", String(limit));
   if (cursor) params.set("cursor", cursor);
-  const r = await fetch(`/api/files?${params.toString()}`, { credentials: "include" });
+  const r = await fetch(apiUrl(`/api/dashboard?${params.toString()}`), {
+    credentials: "include",
+    headers: buildAuthHeaders(),
+  });
   if (r.status === 401) throw new Error("UNAUTHORIZED");
   if (r.status === 404) return { files: [], next_cursor: null, has_more: false };
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -30,7 +34,7 @@ export async function fetchPrivateFiles(cursor?: string | null, limit = 16): Pro
 }
 
 export async function fetchLocalDashboard(): Promise<FilesPage> {
-  const r = await fetch("/api/dashboard");
+  const r = await fetch(apiUrl("/api/dashboard"));
   if (!r.ok) throw new Error("Failed to fetch local dashboard");
   return r.json();
 }
@@ -209,7 +213,7 @@ export async function renameDashboardResource(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ display_name: displayName }),
   };
-  const r = isLocal ? await fetch(url, reqOpts) : await authFetch(url, reqOpts);
+  const r = isLocal ? await fetch(apiUrl(url), reqOpts) : await authFetch(url, reqOpts);
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data?.detail || "Rename failed");
   return data;
@@ -223,7 +227,7 @@ export async function deleteDashboardResource(
   const safeId = encodeURIComponent(fileId);
   const url = isLocal ? `/api/${RESOURCE_SEGMENT[kind]}/${safeId}` : `/api/files/${safeId}`;
   const reqOpts: RequestInit = { method: "DELETE" };
-  const r = isLocal ? await fetch(url, reqOpts) : await authFetch(url, reqOpts);
+  const r = isLocal ? await fetch(apiUrl(url), reqOpts) : await authFetch(url, reqOpts);
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data?.detail || "Delete failed");
   return data;
