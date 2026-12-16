@@ -1,5 +1,6 @@
 import { apiUrl } from "../config/api";
 import { authFetch, buildAuthHeaders } from "./guestAuth";
+import { useAuthStore } from "../stores/authStore";
 import { DEFAULT_GAME_ID } from "../constants/games";
 import { downloadFromUrl } from "../utils/download";
 
@@ -49,13 +50,21 @@ export async function savePrivateGameplay(
   name?: string,
   game_id = DEFAULT_GAME_ID
 ): Promise<any> {
-  const r = await authFetch("/api/private/gameplays", {
+  const r = await fetch(apiUrl("/api/gameplay/save"), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: buildAuthHeaders({ "Content-Type": "application/json" }),
+    credentials: "include",
     body: JSON.stringify({ name, samples, game_id }),
   });
-  if (!r.ok) throw new Error("Failed to save gameplay");
-  return r.json();
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    throw new Error(data?.detail || data?.message || "Failed to save gameplay");
+  }
+  const auth = useAuthStore.getState();
+  if (data?.user_id && (!auth.authenticated || auth.userId !== data.user_id)) {
+    auth.setSession(data.user_id, "guest", typeof data.token === "string" ? data.token : undefined);
+  }
+  return data;
 }
 
 export async function getPrivateGameplay(fileId: string): Promise<any> {
