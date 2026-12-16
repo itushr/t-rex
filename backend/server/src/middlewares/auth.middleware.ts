@@ -19,4 +19,19 @@ export const requireAuth: RequestHandler = (req, res, next) => {
   }
 };
 
+export const optionalAuth: RequestHandler = (req, res, next) => {
+  const raw = extractAuthToken(req);
+  if (!raw) {
+    next();
+    return;
+  }
+
+  try {
+    res.locals.userId = decodeGuestToken(raw);
+  } catch {
+    res.locals.userId = undefined;
+  }
+  next();
+};
+
 export const authMiddleware = requireAuth;
