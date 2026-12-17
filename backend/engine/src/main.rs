@@ -1,6 +1,7 @@
 mod app;
 mod config;
 mod ml;
+mod modules;
 mod routes;
 mod storage;
 mod utils;

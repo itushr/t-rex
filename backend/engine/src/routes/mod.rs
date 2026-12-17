@@ -1,9 +1,8 @@
-use axum::{
-    http::StatusCode,
-    routing::get,
-    Json, Router,
-};
+use axum::{http::StatusCode, routing::get, Json, Router};
 use serde_json::{json, Value};
+
+use crate::app::AppState;
+use crate::modules;
 
 async fn health() -> (StatusCode, Json<Value>) {
     (
@@ -15,7 +14,8 @@ async fn health() -> (StatusCode, Json<Value>) {
     )
 }
 
-pub fn create_routes() -> Router {
+pub fn create_routes() -> Router<AppState> {
     Router::new()
         .route("/health", get(health))
+        .merge(modules::train::routes())
 }

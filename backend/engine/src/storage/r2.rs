@@ -70,6 +70,7 @@ impl R2Client {
         Ok(clean_key)
     }
 
+    #[allow(dead_code)]
     pub async fn delete_object(&self, key: &str) -> Result<(), R2Error> {
         self.signed_send(Method::DELETE, key, None, None).await?;
         Ok(())
