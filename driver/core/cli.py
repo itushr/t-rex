@@ -1,15 +1,15 @@
 from pathlib import Path
 import time
 import uuid
-from driver.autoplay import run_autoplay
-from driver.recorder import record_gameplay
+from core.autoplay import run_autoplay
+from core.recorder import record_gameplay
+from database.crud import create_model
+from database.session import SessionSqlite
 from ml.serialization import load_trained_model
 from ml.trainer import train_model
-from mlserver.database.crud import create_model
-from mlserver.database.session import SessionSqlite
 
-BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR.parent / "data"
+DRIVER_DIR = Path(__file__).resolve().parents[1]
+DATA_DIR = DRIVER_DIR / "data"
 
 
 def list_files(folder: Path, pattern: str) -> list:

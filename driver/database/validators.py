@@ -56,17 +56,17 @@ def normalize_model_type(model_type: Optional[str]) -> str:
     return norm
 
 
-def _require_r2_key(value: Any, field: str) -> str:
+def _require_key(value: Any, field: str) -> str:
     if not isinstance(value, str) or not value.strip():
-        raise ValueError(f"metadata.{field} must be a non-empty R2 key string")
+        raise ValueError(f"metadata.{field} must be a non-empty key string")
     return value.strip()
 
 
-def _optional_r2_key(value: Any, field: str) -> Optional[str]:
+def _optional_key(value: Any, field: str) -> Optional[str]:
     if value is None:
         return None
     if not isinstance(value, str) or not value.strip():
-        raise ValueError(f"metadata.{field} must be null or a non-empty R2 key string")
+        raise ValueError(f"metadata.{field} must be null or a non-empty key string")
     return value.strip()
 
 
@@ -87,14 +87,14 @@ def validate_file_metadata(file_type: str, metadata: Dict[str, Any]) -> Dict[str
     info = _require_info_dict(metadata.get("info"))
 
     if file_type == "model":
-        model_key = _require_r2_key(metadata.get("model"), "model")
+        model_key = _require_key(metadata.get("model"), "model")
         mtype = normalize_model_type(metadata.get("model_type"))
         if mtype in RL_MODEL_TYPES:
             pickle_key = None
             dataset_key = None
         else:
-            pickle_key = _optional_r2_key(metadata.get("pickle"), "pickle")
-            dataset_key = _optional_r2_key(metadata.get("dataset"), "dataset")
+            pickle_key = _optional_key(metadata.get("pickle"), "pickle")
+            dataset_key = _optional_key(metadata.get("dataset"), "dataset")
         return {
             "model": model_key,
             "pickle": pickle_key,
@@ -104,18 +104,12 @@ def validate_file_metadata(file_type: str, metadata: Dict[str, Any]) -> Dict[str
         }
 
     if file_type == "gameplay":
-        gameplay_key = _require_r2_key(metadata.get("gameplay"), "gameplay")
-        if not gameplay_key.endswith(".csv"):
-            raise ValueError("metadata.gameplay must point to a .csv R2 key")
         return {
-            "gameplay": gameplay_key,
+            "gameplay": _require_key(metadata.get("gameplay"), "gameplay"),
             "info": info,
         }
 
-    playback_key = _require_r2_key(metadata.get("playback"), "playback")
-    if not playback_key.endswith(".csv"):
-        raise ValueError("metadata.playback must point to a .csv R2 key")
     return {
-        "playback": playback_key,
+        "playback": _require_key(metadata.get("playback"), "playback"),
         "info": info,
     }

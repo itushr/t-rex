@@ -6,8 +6,8 @@ export interface ManualStep {
 
 export const PROMPT_SETUP_TEXT = `Set up this project:
 1. Clone repository: \`git clone https://github.com/itushr/t-rex.git\`
-2. Install Python driver dependencies: \`cd t-rex && pip install -r backend/driver/requirements.txt\`
-3. Launch driver orchestrator: \`python backend/driver/main.py\`
+2. Install Python driver dependencies: \`cd t-rex && pip install -r driver/requirements.txt\`
+3. Launch driver orchestrator: \`python driver/main.py\`
 4. (Optional) Run web app: \`cd frontend && npm install && npm run dev\``;
 
 export const MANUAL_STEPS: ManualStep[] = [
@@ -19,12 +19,12 @@ export const MANUAL_STEPS: ManualStep[] = [
   {
     title: "Install Python dependencies",
     desc: "Install Python packages for Chrome DevTools Protocol (`CDP`) automation and ML model training.",
-    cmd: "pip install -r backend/driver/requirements.txt",
+    cmd: "pip install -r driver/requirements.txt",
   },
   {
     title: "Launch driver orchestrator",
     desc: "Start the local Python backend orchestrator to record gameplay and run autonomous models.",
-    cmd: "python backend/driver/main.py",
+    cmd: "python driver/main.py",
   },
   {
     title: "Run web interface",

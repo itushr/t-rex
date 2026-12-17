@@ -1,43 +1,34 @@
 import sys
 from pathlib import Path
 
-# Add project root to sys.path
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
+DRIVER_DIR = Path(__file__).resolve().parent
+if str(DRIVER_DIR) not in sys.path:
+    sys.path.insert(0, str(DRIVER_DIR))
 
-from driver.cli import handle_record, handle_train, handle_play
-
-
-def handle_server() -> None:
-    import uvicorn
-    from mlserver.config import HOST, PORT
-    print(f"\nStarting Dino ML Visualizer on http://localhost:{PORT}")
-    uvicorn.run("mlserver.main:app", host=HOST, port=PORT, reload=False, app_dir=str(PROJECT_ROOT))
+from core.cli import handle_play, handle_record, handle_train
+from database.session import init_local_db
 
 
 def main() -> None:
+    init_local_db()
     intro = """
 -------------------------------------------------
   DINO-ML BOT & DRIVER ORCHESTRATOR
   [1] Watch: Record human gameplay via local CDP
   [2] Train: Fit decision tree or random forest
   [3] Play:  Bot autoplay via local CDP
-  [4] Serve: Start visualizer server & web UI
   [q] Exit
 -------------------------------------------------
 """
     while True:
         print(intro)
-        choice = input("Select [1-4, q]: ").strip().lower()
+        choice = input("Select [1-3, q]: ").strip().lower()
         if choice == "1":
             handle_record()
         elif choice == "2":
             handle_train()
         elif choice == "3":
             handle_play()
-        elif choice == "4":
-            handle_server()
         elif choice in ["q", "quit", "exit"]:
             print("Exiting.")
             sys.exit(0)

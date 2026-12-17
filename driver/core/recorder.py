@@ -3,13 +3,13 @@ from datetime import datetime
 from pathlib import Path
 import time
 import uuid
-from driver.browser import open_dino_tab
-from driver.cdp import CDPClient
-from mlserver.database.crud import create_gameplay
-from mlserver.database.session import SessionSqlite
+from core.browser import open_dino_tab
+from core.cdp import CDPClient
+from database.crud import create_gameplay
+from database.session import SessionSqlite
 
-BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR.parent / "data"
+DRIVER_DIR = Path(__file__).resolve().parents[1]
+DATA_DIR = DRIVER_DIR / "data"
 COLUMNS = [
     "obstacle1_x", "obstacle1_y", "obstacle1_type", "obstacle1_size",
     "obstacle2_x", "obstacle2_y", "obstacle2_type", "obstacle2_size",
@@ -25,7 +25,7 @@ def record_gameplay(output_file: Path = None) -> Path:
 
     ws_url = open_dino_tab()
     cdp = CDPClient(ws_url)
-    script_path = Path(__file__).parent / "scripts" / "watch_script.js"
+    script_path = DRIVER_DIR / "scripts" / "watch_script.js"
     script_code = script_path.read_text(encoding="utf-8")
 
     for _ in range(30):

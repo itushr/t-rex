@@ -1,10 +1,12 @@
 from pathlib import Path
 import time
 from typing import Any, Dict
-from driver.browser import open_dino_tab
-from driver.cdp import CDPClient
-from driver.playback_recorder import PlaybackRecorder
+from core.browser import open_dino_tab
+from core.cdp import CDPClient
+from core.playback_recorder import PlaybackRecorder
 from ml.registry import get_game_adapter, get_model_adapter
+
+DRIVER_DIR = Path(__file__).resolve().parents[1]
 
 
 def run_autoplay(model_path: Path, model_bundle: Dict[str, Any], output_dir: Path) -> Path:
@@ -14,7 +16,7 @@ def run_autoplay(model_path: Path, model_bundle: Dict[str, Any], output_dir: Pat
 
     ws_url = open_dino_tab()
     cdp = CDPClient(ws_url)
-    script_path = Path(__file__).parent / "scripts" / "play_script.js"
+    script_path = DRIVER_DIR / "scripts" / "play_script.js"
     cdp.evaluate(script_path.read_text(encoding="utf-8"))
 
     model = model_bundle["model"]

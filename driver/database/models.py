@@ -1,19 +1,7 @@
-from sqlalchemy import (
-    CheckConstraint,
-    Column,
-    DateTime,
-    ForeignKey,
-    Index,
-    JSON,
-    String,
-    func,
-)
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import CheckConstraint, Column, DateTime, ForeignKey, Index, JSON, String, func
 from sqlalchemy.orm import declarative_base
 
 Base = declarative_base()
-
-JSONVariant = JSON().with_variant(JSONB(), "postgresql")
 
 
 class User(Base):
@@ -45,7 +33,7 @@ class FileRecord(Base):
     type = Column(String(16), nullable=False)
     display_name = Column(String(128), nullable=False)
     game = Column(String(32), nullable=False)
-    file_meta = Column("metadata", JSONVariant, nullable=False)
+    file_meta = Column("metadata", JSON, nullable=False)
 
     __table_args__ = (
         CheckConstraint("type IN ('model', 'gameplay', 'playback')", name="chk_files_type"),
