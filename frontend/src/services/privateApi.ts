@@ -73,22 +73,23 @@ export async function getPrivateGameplay(fileId: string): Promise<any> {
   return r.json();
 }
 
-export async function createPrivateDataset(payload: {
-  gameplay_id?: string;
+export async function extractDataset(payload: {
   game_id: string;
-  samples?: any[];
-  selected_features: string[];
-  start_idx?: number | null;
-  end_idx?: number | null;
-}): Promise<any> {
-  const r = await authFetch("/api/private/models/dataset", {
+  csv: string;
+}): Promise<{ key: string; game: string; samples_count: number; features: string[] }> {
+  const r = await authFetch("/api/datasets/extract", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
   if (!r.ok) {
     let msg = `HTTP ${r.status}`;
-    try { msg = (await r.json()).detail || msg; } catch { msg = (await r.text().catch(() => "")) || msg; }
+    try {
+      const err = await r.json();
+      msg = err?.detail || err?.message || msg;
+    } catch {
+      msg = (await r.text().catch(() => "")) || msg;
+    }
     throw new Error(msg);
   }
   return r.json();

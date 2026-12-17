@@ -6,7 +6,7 @@ import { ModelSelectStep } from "../components/train/ModelSelectStep";
 import { FeatureSelectStep } from "../components/train/FeatureSelectStep";
 import { TrainResultCard } from "../components/train/TrainResultCard";
 import {
-  createPrivateDataset,
+  extractDataset,
   getPrivateGameplay,
   savePrivateGameplay,
   trainPrivateModel,
@@ -144,10 +144,12 @@ export function Train({ gameId = DEFAULT_GAME_ID }: { gameId?: string }) {
     }
   };
 
+  const getSlicedDatasetCsv = () =>
+    buildDatasetCsv(samples.slice(trimRange[0], trimRange[1]), features);
+
   const handleDownloadDataset = () => {
     if (!samples.length || !features.length) return;
-    const sliced = samples.slice(trimRange[0], trimRange[1]);
-    const csv = buildDatasetCsv(sliced, features);
+    const csv = getSlicedDatasetCsv();
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -184,14 +186,9 @@ export function Train({ gameId = DEFAULT_GAME_ID }: { gameId?: string }) {
       // Step 2: Create & save sliced selected-feature dataset (API call 2)
       activeStep = "dataset";
       setStepStatus("dataset", "active");
-      const slicedSamples = samples.slice(trimRange[0], trimRange[1]);
-      const dsRes = await createPrivateDataset({
-        gameplay_id: gpId || undefined,
+      const dsRes = await extractDataset({
         game_id: resolvedGameId,
-        samples: slicedSamples,
-        selected_features: features,
-        start_idx: trimRange[0],
-        end_idx: trimRange[1],
+        csv: getSlicedDatasetCsv(),
       });
       setStepStatus("dataset", "done");
 
@@ -205,8 +202,8 @@ export function Train({ gameId = DEFAULT_GAME_ID }: { gameId?: string }) {
       }, 450);
 
       const data = await trainPrivateModel({
-        gameplay_id: dsRes.gameplay_id || gpId,
-        dataset_key: dsRes.dataset_key,
+        gameplay_id: gpId,
+        dataset_key: dsRes.key,
         model_type: modelType,
         selected_features: features,
         game_id: resolvedGameId,
