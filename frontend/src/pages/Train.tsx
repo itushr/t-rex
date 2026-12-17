@@ -25,7 +25,7 @@ import Header from "../components/Header";
 type StepStatus = "pending" | "active" | "done" | "error";
 
 interface TrainStepStatus {
-  key: "gameplay" | "dataset" | "model" | "onnx";
+  key: "gameplay" | "dataset" | "model";
   label: string;
   status: StepStatus;
 }
@@ -33,8 +33,7 @@ interface TrainStepStatus {
 const INITIAL_TRAIN_STEPS: TrainStepStatus[] = [
   { key: "gameplay", label: "Save gameplay", status: "pending" },
   { key: "dataset", label: "Create & save dataset", status: "pending" },
-  { key: "model", label: "Train & save model", status: "pending" },
-  { key: "onnx", label: "Convert to ONNX", status: "pending" },
+  { key: "model", label: "Train & export ONNX", status: "pending" },
 ];
 
 function defaultTrim(len: number): [number, number] {
@@ -170,7 +169,6 @@ export function Train({ gameId = DEFAULT_GAME_ID }: { gameId?: string }) {
     setTrainSteps(INITIAL_TRAIN_STEPS.map((s) => ({ ...s, status: "pending" })));
 
     let activeStep: TrainStepStatus["key"] = "gameplay";
-    let onnxTimer: ReturnType<typeof setTimeout> | null = null;
 
     try {
       // Step 1: Save full-feature gameplay (API call 1)
@@ -192,33 +190,20 @@ export function Train({ gameId = DEFAULT_GAME_ID }: { gameId?: string }) {
       });
       setStepStatus("dataset", "done");
 
-      // Steps 3 & 4: Train & save sklearn model + convert to ONNX (API call 3)
+      // Step 3: Train model directly to ONNX via server -> Rust engine (API call 3)
       activeStep = "model";
       setStepStatus("model", "active");
-      onnxTimer = setTimeout(() => {
-        activeStep = "onnx";
-        setStepStatus("model", "done");
-        setStepStatus("onnx", "active");
-      }, 450);
-
       const data = await trainPrivateModel({
         gameplay_id: gpId,
         dataset_key: dsRes.key,
         model_type: modelType,
-        selected_features: features,
         game_id: resolvedGameId,
       });
 
-      if (onnxTimer) {
-        clearTimeout(onnxTimer);
-        onnxTimer = null;
-      }
       setStepStatus("model", "done");
-      setStepStatus("onnx", "done");
       setResult(data);
       useDashboardStore.getState().invalidate();
     } catch (err: any) {
-      if (onnxTimer) clearTimeout(onnxTimer);
       setStepStatus(activeStep, "error");
       setError(err?.message || String(err));
     } finally {
@@ -287,7 +272,7 @@ export function Train({ gameId = DEFAULT_GAME_ID }: { gameId?: string }) {
             data-testid="train-live-status"
             className="w-full rounded-xl border border-border bg-card px-4 py-3"
           >
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-mono">
               {trainSteps.map((step, idx) => (
                 <div
                   key={step.key}

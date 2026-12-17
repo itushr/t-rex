@@ -12,6 +12,7 @@ export async function createOnnxPredictor(opts: CreatePredictorOptions): Promise
   }
   const session = await ort.InferenceSession.create(opts.modelBytes);
   const features: string[] = opts.meta?.features || [];
+  const actions: string[] = Array.isArray(opts.meta?.actions) ? opts.meta.actions : [];
   const inputName = session.inputNames[0];
   const outputName = session.outputNames[0];
 
@@ -20,6 +21,13 @@ export async function createOnnxPredictor(opts: CreatePredictorOptions): Promise
       || new Float32Array(features.map((f) => Number(rawFeatures?.[f] ?? 0.0)));
     const tensor = new ort.Tensor("float32", vec, [1, vec.length]);
     const results = await session.run({ [inputName]: tensor });
-    return String(results[outputName].data[0]).toLowerCase();
+    const rawOut = results[outputName].data[0];
+    if (typeof rawOut === "bigint" || typeof rawOut === "number") {
+      const idx = Number(rawOut);
+      if (Number.isInteger(idx) && idx >= 0 && idx < actions.length) {
+        return String(actions[idx]).toLowerCase();
+      }
+    }
+    return String(rawOut).toLowerCase();
   };
 }

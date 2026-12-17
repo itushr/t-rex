@@ -95,15 +95,26 @@ export async function extractDataset(payload: {
   return r.json();
 }
 
-export async function trainPrivateModel(payload: any): Promise<any> {
-  const r = await authFetch("/api/private/models/train", {
+export async function trainPrivateModel(payload: {
+  dataset_key: string;
+  model_type: string;
+  game_id?: string;
+  gameplay_id?: string | null;
+  model_name?: string;
+}): Promise<any> {
+  const r = await authFetch("/api/models/train", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
   if (!r.ok) {
     let msg = `HTTP ${r.status}`;
-    try { msg = (await r.json()).detail || msg; } catch { msg = (await r.text().catch(() => "")) || msg; }
+    try {
+      const err = await r.json();
+      msg = err?.detail || err?.message || msg;
+    } catch {
+      msg = (await r.text().catch(() => "")) || msg;
+    }
     throw new Error(msg);
   }
   return r.json();
