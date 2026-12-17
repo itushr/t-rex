@@ -30,6 +30,13 @@ function formatAmzDate(date = new Date()): { amzDate: string; dateStamp: string 
   return { amzDate, dateStamp: amzDate.slice(0, 8) };
 }
 
+function deriveSigningKey(dateStamp: string, region = "auto", service = "s3"): Buffer {
+  const kDate = hmacSha256(`AWS4${env.R2_SECRET_ACCESS_KEY}`, dateStamp);
+  const kRegion = hmacSha256(kDate, region);
+  const kService = hmacSha256(kRegion, service);
+  return hmacSha256(kService, "aws4_request");
+}
+
 function assertR2Config() {
   if (!env.R2_ACCOUNT_ID || !env.R2_ACCESS_KEY_ID || !env.R2_SECRET_ACCESS_KEY) {
     throw new Error("Missing Cloudflare R2 credentials configuration");
@@ -90,10 +97,7 @@ async function signedR2Fetch(
     sha256Hex(canonicalRequest),
   ].join("\n");
 
-  const kDate = hmacSha256(`AWS4${env.R2_SECRET_ACCESS_KEY}`, dateStamp);
-  const kRegion = hmacSha256(kDate, region);
-  const kService = hmacSha256(kRegion, service);
-  const kSigning = hmacSha256(kService, "aws4_request");
+  const kSigning = deriveSigningKey(dateStamp, region, service);
   const signature = hmacSha256(kSigning, stringToSign).toString("hex");
 
   const authorization = `AWS4-HMAC-SHA256 Credential=${env.R2_ACCESS_KEY_ID}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
@@ -150,4 +154,52 @@ export async function deleteR2Object(key: string): Promise<boolean> {
     throw new Error(`R2 DELETE failed (${res.status}) for ${cleanKey}: ${errBody}`);
   }
   return true;
+}
+
+/** Generates a SigV4 presigned GET URL for an object in the private R2 bucket. */
+export function createR2PresignedGetUrl(key: string, expiresSeconds = 300): string {
+  assertR2Config();
+
+  const ttl = Math.max(1, Math.min(604_800, Math.floor(expiresSeconds)));
+  const cleanKey = key.replace(/^\/+/, "");
+  const host = `${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`;
+  const canonicalUri = `/${encodeR2Path(env.R2_PRIVATE_BUCKET_NAME)}/${encodeR2Path(cleanKey)}`;
+
+  const { amzDate, dateStamp } = formatAmzDate();
+  const region = "auto";
+  const service = "s3";
+  const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
+
+  const queryParams: Array<[string, string]> = [
+    ["X-Amz-Algorithm", "AWS4-HMAC-SHA256"],
+    ["X-Amz-Credential", `${env.R2_ACCESS_KEY_ID}/${credentialScope}`],
+    ["X-Amz-Date", amzDate],
+    ["X-Amz-Expires", String(ttl)],
+    ["X-Amz-SignedHeaders", "host"],
+  ];
+
+  const canonicalQueryString = queryParams
+    .map(([k, v]) => `${encodeRfc3986Segment(k)}=${encodeRfc3986Segment(v)}`)
+    .join("&");
+
+  const canonicalRequest = [
+    "GET",
+    canonicalUri,
+    canonicalQueryString,
+    `host:${host}\n`,
+    "host",
+    "UNSIGNED-PAYLOAD",
+  ].join("\n");
+
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    amzDate,
+    credentialScope,
+    sha256Hex(canonicalRequest),
+  ].join("\n");
+
+  const kSigning = deriveSigningKey(dateStamp, region, service);
+  const signature = hmacSha256(kSigning, stringToSign).toString("hex");
+
+  return `https://${host}${canonicalUri}?${canonicalQueryString}&X-Amz-Signature=${signature}`;
 }

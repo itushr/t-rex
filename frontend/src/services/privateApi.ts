@@ -133,6 +133,21 @@ export async function getPrivateModelInfo(fileId: string): Promise<any> {
   return r.json();
 }
 
+export async function fetchPrivateModelUrl(fileId: string): Promise<any> {
+  const r = await authFetch(`/api/models/fetchurl?id=${encodeURIComponent(fileId)}`);
+  if (!r.ok) {
+    let msg = `Failed to fetch model URL (${r.status}): ${fileId}`;
+    try {
+      const err = await r.json();
+      msg = err?.detail || err?.message || msg;
+    } catch {
+      // keep fallback message
+    }
+    throw new Error(msg);
+  }
+  return r.json();
+}
+
 export async function getPrivateModelSingleTree(fileId: string, idx: number): Promise<any> {
   const r = await authFetch(`/api/private/models/${encodeURIComponent(fileId)}/tree/${idx}`);
   if (!r.ok) throw new Error(`Model tree error: ${fileId} tree ${idx}`);
