@@ -4,6 +4,7 @@ import { DEFAULT_GAME_ID, normalizeGameId } from "../constants/games";
 export function parseRoute(path = window.location.pathname): RouteInfo {
   if (path === "" || path === "/") return { type: "landing" };
   if (path === "/setup") return { type: "setup" };
+  if (path === "/t-rex" || path === "/t-rex/") return { type: "t-rex" };
   if (path === "/dashboard/local") return { type: "dashboard", isLocal: true };
   if (path === "/dashboard") return { type: "dashboard", isLocal: false };
 

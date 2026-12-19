@@ -15,6 +15,7 @@ const Autoplay = lazy(() => import("./pages/Autoplay"));
 const Visualizer = lazy(() => import("./pages/Visualizer"));
 const Train = lazy(() => import("./pages/Train"));
 const Play = lazy(() => import("./pages/Play"));
+const Trex = lazy(() => import("./pages/Trex"));
 
 function LoadingFallback() {
   return (
@@ -30,6 +31,7 @@ function RouteView({ route }: { route: RouteInfo }) {
   if (route.type === "try-web") return <TryWeb />;
   if (route.type === "train") return <Train gameId={route.gameId} />;
   if (route.type === "play") return <Play gameId={route.gameId} />;
+  if (route.type === "t-rex") return <Trex />;
   if (route.type === "immitation") return <Immitation gameId={route.gameId} />;
   if (route.type === "reinforcement") return <Reinforcement gameId={route.gameId} />;
   if (route.type === "autoplay" && route.modelName) {
