@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import initWasm, { createTrexGame } from "../wasm/t-rex/t-rex";
 
 interface TrexWasmGame {
   id: string;
@@ -57,12 +58,10 @@ export function Trex() {
 
     async function boot() {
       try {
-        const wasmUrl = "/wasm/t-rex/t-rex.js";
-        const mod = await import(/* @vite-ignore */ wasmUrl);
-        await mod.default("/wasm/t-rex/t-rex_bg.wasm");
+        await initWasm();
         if (cancelled) return;
 
-        const game: TrexWasmGame = mod.createTrexGame();
+        const game: TrexWasmGame = createTrexGame();
         gameRef.current = game;
         setStatus(game.lifecycle.status());
 

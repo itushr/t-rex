@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-OUT_DIR="$(cd "${ROOT_DIR}/.." && pwd)/frontend/public/wasm/t-rex"
+OUT_DIR="$(cd "${ROOT_DIR}/.." && pwd)/frontend/src/wasm/t-rex"
 
 mkdir -p "${OUT_DIR}"
 cd "${ROOT_DIR}"
