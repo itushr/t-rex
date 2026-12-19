@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = [
+  "games/shared",
+  "games/t-rex",
+]
+
+[profile.release]
+opt-level = "s"
+lto = true
