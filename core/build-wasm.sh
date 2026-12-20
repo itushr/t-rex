@@ -2,16 +2,23 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-OUT_DIR="$(cd "${ROOT_DIR}/.." && pwd)/frontend/src/wasm/t-rex"
+WASM_ROOT="$(cd "${ROOT_DIR}/.." && pwd)/frontend/src/wasm"
 
-mkdir -p "${OUT_DIR}"
 cd "${ROOT_DIR}"
 
-cargo build -p t-rex --target wasm32-unknown-unknown --release
-wasm-bindgen \
-  --target web \
-  --out-dir "${OUT_DIR}" \
-  --out-name t-rex \
-  "${ROOT_DIR}/target/wasm32-unknown-unknown/release/t_rex.wasm"
+build_wasm() {
+  local pkg="$1"
+  local lib_name="$2"
+  local out_dir="${WASM_ROOT}/${pkg}"
+  mkdir -p "${out_dir}"
+  cargo build -p "${pkg}" --target wasm32-unknown-unknown --release
+  wasm-bindgen \
+    --target web \
+    --out-dir "${out_dir}" \
+    --out-name "${pkg}" \
+    "${ROOT_DIR}/target/wasm32-unknown-unknown/release/${lib_name}.wasm"
+  echo "Built ${pkg} WASM -> ${out_dir}"
+}
 
-echo "Built T-Rex WASM -> ${OUT_DIR}"
+build_wasm "t-rex" "t_rex"
+build_wasm "q-learning" "q_learning"
