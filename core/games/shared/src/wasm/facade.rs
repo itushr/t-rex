@@ -2,6 +2,7 @@ use crate::game::GameEngine;
 use crate::wasm::convert::{obs_map_to_js, obs_vec_to_js};
 use crate::wasm::facade_derived::attach_derived_api;
 use crate::wasm::facade_parts::{build_controls_obj, build_lifecycle_obj, build_settings_obj};
+use crate::wasm::facade_reward::attach_reward_api;
 use crate::wasm::host::{SharedHost, WasmHost};
 use crate::wasm::js_bind::{def_fn0, def_fn1, def_fn2, def_prop};
 use js_sys::{Array, Function, Object, Reflect};
@@ -35,6 +36,7 @@ pub fn build_facade(host: &SharedHost) -> JsValue {
     let _ = Reflect::set(&root, &"controls".into(), &build_controls_obj(host));
     let _ = Reflect::set(&root, &"lifecycle".into(), &build_lifecycle_obj(host));
     attach_derived_api(host, &root);
+    attach_reward_api(host, &root);
     attach_event_and_render_api(host, &root);
     root.into()
 }

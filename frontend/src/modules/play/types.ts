@@ -17,6 +17,17 @@ export interface DerivedDiscreteSpec {
 export type DerivedExprSpec = string | number | boolean | DerivedDiscreteSpec;
 export type DerivedSpecMap = Readonly<Record<string, DerivedExprSpec>>;
 
+export interface RewardRuleSpec {
+  readonly event?: string;
+  readonly when?: string;
+  readonly points: number | string;
+  readonly enabled?: boolean;
+}
+
+export type RewardPolicySpec =
+  | readonly RewardRuleSpec[]
+  | Readonly<Record<string, number | string | RewardRuleSpec>>;
+
 export interface WasmGameInstance {
   id: string;
   observations: Record<string, DerivedValue>;
@@ -31,6 +42,11 @@ export interface WasmGameInstance {
   stateKeys: () => string[];
   stateKey: () => string;
   stateVector: () => Float32Array;
+  setRewards: (spec: RewardPolicySpec | string) => string | undefined;
+  reward: number;
+  totalReward: number;
+  consumeReward: () => number;
+  resetReward: () => void;
   settings: Record<string, boolean | number | string>;
   controls: {
     action: (name: string, active?: boolean) => void;
@@ -113,5 +129,6 @@ export interface PlayGameConfig {
   readonly canvas?: PlayCanvasConfig;
   readonly features?: DerivedSpecMap;
   readonly state?: DerivedSpecMap;
+  readonly rewards?: RewardPolicySpec;
   readonly controls: PlayControlsConfig;
 }

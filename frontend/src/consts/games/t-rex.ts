@@ -74,6 +74,13 @@ export const TREX_GAME = {
       default: "clear",
     },
   },
+  rewards: [
+    { event: "game_over", points: -10.0 },
+    { event: "obstacle_cleared", points: 1.0 },
+    { event: "jump", points: -0.02 },
+    { event: "duck", points: -0.02 },
+    { when: "!crashed", points: 0.0, enabled: false },
+  ],
   controls: {
     keyboard: [
       {

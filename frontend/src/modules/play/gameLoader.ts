@@ -63,6 +63,10 @@ export async function loadGameInstance(
       const err = game.setState(config.state);
       if (err) console.error(`Invalid state spec for "${config.id}":`, err);
     }
+    if (config.rewards) {
+      const err = game.setRewards(config.rewards);
+      if (err) console.error(`Invalid rewards spec for "${config.id}":`, err);
+    }
     return game;
   } catch {
     return null;

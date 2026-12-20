@@ -5,6 +5,7 @@ pub mod events;
 pub mod game;
 pub mod observations;
 pub mod render;
+pub mod reward;
 pub mod rng;
 pub mod settings;
 pub mod status;
@@ -23,6 +24,7 @@ pub use events::{EventField, EventQueue, EventValue, GameEvent};
 pub use game::{FIXED_SUBSTEP, GameEngine, step_time_scaled};
 pub use observations::{ObservationEntry, ObservationMap, ObservationValue};
 pub use render::{RenderCommand, RenderTarget, SpriteScale, SpriteSource};
+pub use reward::{RewardPolicy, RewardTracker};
 pub use rng::GameRng;
 pub use settings::{
     CORE_SETTING_DESCRIPTORS, CoreSettings, SettingDescriptor, SettingKind, SettingValue,

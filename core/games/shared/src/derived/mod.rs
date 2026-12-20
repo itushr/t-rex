@@ -71,4 +71,12 @@ impl DerivedContext {
         let _ = self.features.eval(&mut env);
         self.state.eval_key(&mut env)
     }
+
+    /// Builds a unified environment containing raw observations, derived features, and state.
+    pub fn build_env(&self, obs: &ObservationMap) -> HashMap<String, Value> {
+        let mut env = obs_to_env(obs);
+        let _ = self.features.eval(&mut env);
+        let _ = self.state.eval(&mut env);
+        env
+    }
 }

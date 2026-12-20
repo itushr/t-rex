@@ -6,6 +6,7 @@ pub mod events;
 pub mod facade;
 pub mod facade_derived;
 pub mod facade_parts;
+pub mod facade_reward;
 pub mod host;
 pub mod js_bind;
 pub mod sprites;
