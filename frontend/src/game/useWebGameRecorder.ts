@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 import { GameRecorder } from "./gameRecorder";
 import { getGameAdapter } from "../games";
 import { DEFAULT_GAME_ID, normalizeGameId } from "../constants/games";
 import type { GameStatus } from "../games/types";
 
 export function useWebGameRecorder(gameStatus: GameStatus, gameId: string = DEFAULT_GAME_ID) {
+  const navigate = useNavigate();
   const normId = normalizeGameId(gameId);
   const adapter = getGameAdapter(normId);
   const recRef = useRef(new GameRecorder(adapter));
@@ -69,8 +71,7 @@ export function useWebGameRecorder(gameStatus: GameStatus, gameId: string = DEFA
     setIsRecording(false);
     sessionStorage.setItem(`${normId}_local_samples`, JSON.stringify(samples));
     const targetUrl = `/train/${normId}`;
-    window.history.pushState(null, "", targetUrl);
-    window.dispatchEvent(new PopStateEvent("popstate"));
+    navigate(targetUrl);
   };
 
   return { isRecording, isRecordingPaused, toggleRecord, forwardToTrain };

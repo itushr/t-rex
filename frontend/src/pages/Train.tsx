@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
+import { useNavigate, useSearchParams } from "react-router";
 import { CheckCircle2, CircleAlert, Download, Loader2, Save } from "lucide-react";
 import { GameSample, TrainResult } from "../types/train";
 import { TrimGameplayStep } from "../components/train/TrimGameplayStep";
@@ -58,10 +59,10 @@ function buildDatasetCsv(samples: GameSample[], selectedFeatures: string[]): str
 }
 
 export function Train({ gameId = DEFAULT_GAME_ID }: { gameId?: string }) {
-  const queryParams =
-    typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
-  const resolvedGameId = normalizeGameId(queryParams?.get("game") || gameId);
-  const queryGameplayId = queryParams?.get("gameplay") || null;
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const resolvedGameId = normalizeGameId(searchParams.get("game") || gameId);
+  const queryGameplayId = searchParams.get("gameplay") || null;
 
   const gameAdapter = useMemo(() => getGameAdapter(resolvedGameId), [resolvedGameId]);
   const gameFeatures = useMemo(() => getGameFeatures(resolvedGameId), [resolvedGameId]);
@@ -110,8 +111,7 @@ export function Train({ gameId = DEFAULT_GAME_ID }: { gameId?: string }) {
   }, [resolvedGameId, gameId, queryGameplayId]);
 
   const nav = (url: string) => {
-    window.history.pushState(null, "", url);
-    window.dispatchEvent(new PopStateEvent("popstate"));
+    navigate(url);
   };
 
   const setStepStatus = (

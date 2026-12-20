@@ -1,16 +1,8 @@
-import { MouseEvent } from "react";
-import { navigateTo } from "../../utils/navigation";
+import { Link } from "react-router";
 
 interface CTAProps {
   onSetupClick?: () => void;
   contrast?: "default" | "high";
-}
-
-function handleSpaNav(e: MouseEvent<HTMLAnchorElement>, href: string, callback?: () => void) {
-  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-  e.preventDefault();
-  callback?.();
-  navigateTo(href);
 }
 
 function ArrowSvg({ className }: { className?: string }) {
@@ -38,9 +30,8 @@ export function CTA({ onSetupClick, contrast = "default" }: CTAProps) {
       <div className="relative flex items-center justify-center gap-2 sm:gap-6 z-10 w-full">
         {/* Try Web */}
         <div className="relative flex flex-col items-center">
-          <a
-            href="/try-web"
-            onClick={(e) => handleSpaNav(e, "/try-web")}
+          <Link
+            to="/try-web"
             className="inline-flex items-center text-sm sm:text-base gap-2.5 px-7 py-3 rounded-full bg-primary text-primary-foreground hover:opacity-90 transition-all shadow-sm cursor-pointer"
           >
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" color="currentColor" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -50,7 +41,7 @@ export function CTA({ onSetupClick, contrast = "default" }: CTAProps) {
               <path d="M7.995 8V12M10 9.995L6 9.995" strokeLinecap="round" strokeLinejoin="round"></path>
             </svg>
             <span>Try Web</span>
-          </a>
+          </Link>
 
           <div className="absolute top-12 -left-20 sm:-left-44 md:-left-56 w-52 md:w-60 pointer-events-none flex flex-col items-center mt-3 sm:mt-0">
             <ArrowSvg className={`w-14 sm:w-16 h-20 sm:h-24 ${arrCls} rotate-180 sm:self-end sm:mr-4`} />
@@ -62,9 +53,9 @@ export function CTA({ onSetupClick, contrast = "default" }: CTAProps) {
 
         {/* Setup */}
         <div className="relative flex flex-col items-center">
-          <a
-            href="/setup"
-            onClick={(e) => handleSpaNav(e, "/setup", onSetupClick)}
+          <Link
+            to="/setup"
+            onClick={() => onSetupClick?.()}
             className="inline-flex items-center gap-2.5 px-7 py-2.5 rounded-full border border-border bg-card text-foreground hover:bg-muted/50 transition-colors shadow-sm cursor-pointer"
           >
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" color="currentColor" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
@@ -72,7 +63,7 @@ export function CTA({ onSetupClick, contrast = "default" }: CTAProps) {
               <path d="M2.48891 18.1828C3.56891 17.1033 7.24091 13.4688 7.60091 13.0489C7.98148 12.6051 7.67291 12.0054 7.85651 10.1461C7.94535 9.24652 8.13895 8.57254 8.69291 8.071C9.35291 7.44726 9.89291 7.44726 11.7529 7.40527C13.3729 7.44726 13.5649 7.26733 13.7329 7.68716C13.8529 7.98704 13.4929 8.16696 13.0609 8.64677C12.1009 9.60637 11.5369 10.0862 11.4829 10.3861C11.0929 11.7055 12.6289 12.4852 13.4689 11.6455C13.7866 11.328 15.2569 9.84627 15.4009 9.72632C15.5089 9.63036 15.7674 9.635 15.8929 9.78629C16.0009 9.89235 16.0129 9.90624 16.0009 10.386C15.9898 10.8302 15.9948 11.4678 15.9961 12.1253C15.9979 12.9773 15.9529 13.9246 15.5929 14.4044C14.8729 15.4839 13.6729 15.5439 12.5929 15.5919C11.5729 15.6519 10.7329 15.5439 10.4689 15.7358C10.2529 15.8438 9.11291 17.0433 7.73291 18.4227L5.27291 20.8817C3.23291 22.5011 0.988911 19.9821 2.48891 18.1828Z"></path>
             </svg>
             <span>Setup</span>
-          </a>
+          </Link>
 
           <div className="absolute top-12 -right-20 sm:-right-44 md:-right-56 w-52 md:w-60 pointer-events-none flex flex-col items-center mt-3 sm:mt-0">
             <ArrowSvg className={`w-14 sm:w-16 h-20 sm:h-24 ${arrCls} rotate-180 scale-x-[-1] sm:self-start sm:ml-4`} />

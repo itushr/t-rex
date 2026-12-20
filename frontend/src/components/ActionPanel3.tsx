@@ -12,7 +12,7 @@ import { Home } from "./icons/Home";
 import { DiamondLoader } from "./DiamondLoader";
 import { FlipDigit } from "./FlipDigit";
 import { useActionPanelTimer } from "../hooks/useActionPanelTimer";
-import { navigateTo } from "../utils/navigation";
+import { useNavigate } from "react-router";
 import type { GameStatus } from "../games/types";
 
 interface ActionPanel3Props {
@@ -40,6 +40,7 @@ export default function ActionPanel3({
     isSaving = false,
     isLoading = false,
 }: ActionPanel3Props) {
+    const navigate = useNavigate();
     const [hide, setHide] = useState(false);
     const [expand, setExpand] = useState(false);
     const [hasStarted, setHasStarted] = useState(false);
@@ -135,7 +136,7 @@ export default function ActionPanel3({
                                 icon={<Home />}
                                 tooltip="Return home"
                                 shortcut={["H"]}
-                                onClick={() => navigateTo("/")}
+                                onClick={() => navigate("/")}
                             />
                         </div>
                     </div>

@@ -12,7 +12,7 @@ import { FlipDigit } from "./FlipDigit";
 import { useActionPanelTimer } from "../hooks/useActionPanelTimer";
 import type { GameStatus } from "../games/types";
 import { Home } from "./icons/Home";
-import { navigateTo } from "../utils/navigation";
+import { useNavigate } from "react-router";
 
 interface ActionPanel1Props {
     gameStatus?: GameStatus;
@@ -37,6 +37,7 @@ export default function ActionPanel1({
     onForward,
     isLoading = false,
 }: ActionPanel1Props) {
+    const navigate = useNavigate();
     const [hide, setHide] = useState(false);
     const [expand, setExpand] = useState(false);
     const [hasStarted, setHasStarted] = useState(false);
@@ -132,7 +133,7 @@ export default function ActionPanel1({
                                 icon={<Home />}
                                 tooltip="Return home"
                                 shortcut={["H"]}
-                                onClick={() => navigateTo("/")}
+                                onClick={() => navigate("/")}
                             />
                         </div>
                     </div>

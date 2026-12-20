@@ -16,7 +16,7 @@ import { NoSound } from "./icons/NoSound";
 import { DiamondLoader } from "./DiamondLoader";
 import { FlipDigit } from "./FlipDigit";
 import { Home } from "./icons/Home";
-import { navigateTo } from "../utils/navigation";
+import { useNavigate } from "react-router";
 
 interface ActionPanel2Props {
     gameStatus?: GameStatus;
@@ -55,6 +55,7 @@ export default function ActionPanel2({
     isSaving = false,
     isLoading = false,
 }: ActionPanel2Props) {
+    const navigate = useNavigate();
     const [hide, setHide] = useState(false);
     const [expand, setExpand] = useState(false);
     const [isConfigOpen, setIsConfigOpen] = useState(false);
@@ -148,7 +149,7 @@ export default function ActionPanel2({
                                 icon={<Home />}
                                 tooltip="Return home"
                                 shortcut={["H"]}
-                                onClick={() => navigateTo("/")}
+                                onClick={() => navigate("/")}
                             />
                         </div>
                     </div>

@@ -1,13 +1,7 @@
 import { MouseEvent, PointerEvent, useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { Header } from "../components/Header";
 import { SUPPORTED_GAMES, GameDefinition } from "../constants/games";
-import { navigateTo } from "../utils/navigation";
-
-function handleSpaNavigation(e: MouseEvent<HTMLAnchorElement>, href: string) {
-  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-  e.preventDefault();
-  navigateTo(href);
-}
 
 function GameCard({
   game,
@@ -31,7 +25,7 @@ function GameCard({
     }
   };
 
-  const handleOptionClick = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
+  const handleOptionClick = (e: MouseEvent<HTMLAnchorElement>) => {
     if (suppressNextTouchNavRef.current) {
       e.preventDefault();
       e.stopPropagation();
@@ -39,7 +33,6 @@ function GameCard({
       return;
     }
     e.stopPropagation();
-    handleSpaNavigation(e, href);
   };
 
   return (
@@ -72,22 +65,22 @@ function GameCard({
             isOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
           }`}
         >
-          <a
-            href={imitationHref}
-            onClick={(e) => handleOptionClick(e, imitationHref)}
+          <Link
+            to={imitationHref}
+            onClick={handleOptionClick}
             style={{ fontFamily: "'Press Start 2P', monospace" }}
             className="flex items-center justify-center bg-black/60 hover:bg-black/75 text-white text-[10px] sm:text-[10px] tracking-widest transition-colors cursor-pointer select-none px-2 text-center border-black/75"
           >
             IMMITATION
-          </a>
-          <a
-            href={reinforcementHref}
-            onClick={(e) => handleOptionClick(e, reinforcementHref)}
+          </Link>
+          <Link
+            to={reinforcementHref}
+            onClick={handleOptionClick}
             style={{ fontFamily: "'Press Start 2P', monospace" }}
             className="flex items-center justify-center bg-black/60 hover:bg-black/75 text-white text-[10px] sm:text-[10px] tracking-widest transition-colors cursor-pointer select-none px-2 text-center"
           >
             REINFORCEMENT
-          </a>
+          </Link>
         </div>
       </div>
     </div>

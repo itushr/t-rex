@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import type { GameStatus } from "../games/types";
 import { savePrivatePlayback } from "../services/privateApi";
 import { useDashboardStore } from "../stores/dashboardStore";
-import { navigateTo } from "../utils/navigation";
+import { useNavigate } from "react-router";
 
 export function useAutoplayPlaybackRecorder(
   gameStatus: GameStatus, autoplay: any, modelName = "local", isPrivate = false
 ) {
+  const navigate = useNavigate();
   const [isRecording, setIsRecording] = useState(false);
   const [isRecordingPaused, setIsRecordingPaused] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -48,9 +49,9 @@ export function useAutoplayPlaybackRecorder(
         const res = await savePrivatePlayback(modelName, steps);
         useDashboardStore.getState().invalidate();
         const playbackId = res.id || res.name;
-        navigateTo(`/visualize/playback/private/${playbackId}`);
+        navigate(`/visualize/playback/private/${playbackId}`);
       } else {
-        navigateTo("/visualize/playback/local");
+        navigate("/visualize/playback/local");
       }
     } catch (err) {
       console.error("Failed to save playback:", err);

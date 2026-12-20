@@ -6,11 +6,12 @@ import { ActionPanel } from "../components/ActionPanel";
 import { GameNotFound } from "../components/GameNotFound";
 import { useReinforcementSession } from "../game/useReinforcementSession";
 import { useDashboardStore } from "../stores/dashboardStore";
-import { navigateTo } from "../utils/navigation";
+import { useNavigate } from "react-router";
 import type { GameStatus } from "../games/types";
 import ActionPanel2 from "@/components/ActionPanel2";
 
 export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string }) {
+  const navigate = useNavigate();
   const def = useMemo(() => getGameDefinition(gameId), [gameId]);
   const [gameStatus, setGameStatus] = useState<GameStatus>("paused");
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -93,18 +94,18 @@ export function Reinforcement({ gameId = DEFAULT_GAME_ID }: { gameId?: string })
     try {
       await rl.saveModel();
       useDashboardStore.getState().invalidate();
-      navigateTo("/dashboard");
+      navigate("/dashboard");
     } catch (err: any) {
       alert(`Save failed: ${err.message}`);
     } finally {
       setIsSaving(false);
     }
-  }, [rl, isSaving]);
+  }, [rl, isSaving, navigate]);
 
   const handleVisualize = useCallback(() => {
     if (getModelVisualizerType(selectedModel) === "modal") setIsInspectOpen((v) => !v);
-    else navigateTo(`/visualize/model/${selectedModel}`);
-  }, [selectedModel]);
+    else navigate(`/visualize/model/${selectedModel}`);
+  }, [selectedModel, navigate]);
 
   if (!def) return <GameNotFound />;
   const GameComponent = def.gameComponent;

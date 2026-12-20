@@ -13,11 +13,12 @@ import {
   renameDashboardResource,
 } from "../services/privateApi";
 import { normalizeGameId } from "../constants/games";
-import { navigateTo } from "../utils/navigation";
+import { useNavigate } from "react-router";
 import Header from "../components/Header";
 import { Header2 } from "../components/Header2";
 
 export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
+  const navigate = useNavigate();
   const items = useDashboardStore((s) => (isLocal ? s.localItems : s.privateItems));
   const loaded = useDashboardStore((s) => (isLocal ? s.localLoaded : s.privateLoaded));
   const loadingMore = useDashboardStore((s) => s.loadingMore);
@@ -88,18 +89,18 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
       }
 
       if (actionId === "autoplay") {
-        navigateTo(`/try-web/autoplay/${gid}/${isLocal ? "local" : "private"}/${item.id}`);
+        navigate(`/try-web/autoplay/${gid}/${isLocal ? "local" : "private"}/${item.id}`);
         return;
       }
 
       if (actionId === "train-model") {
-        navigateTo(`/try-web/train/${gid}?gameplay=${item.id}`);
+        navigate(`/try-web/train/${gid}?gameplay=${item.id}`);
         return;
       }
 
       if (actionId === "visualize") {
         const vizMode = item.type === "model" ? "model" : "playback";
-        navigateTo(
+        navigate(
           isLocal ? `/visualizer/${vizMode}/local/${item.id}` : `/visualize/${vizMode}/private/${item.id}`
         );
         return;
@@ -133,7 +134,7 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
         return;
       }
     },
-    [isLocal]
+    [isLocal, navigate]
   );
 
   const bannerError =
@@ -178,7 +179,7 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
                       key={it.id}
                       model={it}
                       isLocal={isLocal}
-                      onClick={() => navigateTo(u)}
+                      onClick={() => navigate(u)}
                       onAction={(act) => handleCardAction(it, act)}
                     />
                   );
@@ -190,7 +191,7 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
                       key={it.id}
                       gameplay={it}
                       isLocal={isLocal}
-                      onClick={() => navigateTo(u)}
+                      onClick={() => navigate(u)}
                       onAction={(act) => handleCardAction(it, act)}
                     />
                   );
@@ -203,7 +204,7 @@ export function Dashboard({ isLocal = false }: { isLocal?: boolean }) {
                     key={it.id}
                     playback={it}
                     isLocal={isLocal}
-                    onClick={() => navigateTo(u)}
+                    onClick={() => navigate(u)}
                     onAction={(act) => handleCardAction(it, act)}
                   />
                 );

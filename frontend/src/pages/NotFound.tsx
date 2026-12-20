@@ -1,5 +1,4 @@
 import { Header } from "../components/Header";
-import { navigateTo } from "../utils/navigation";
 
 export function NotFound() {
   return (
