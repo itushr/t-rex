@@ -15,7 +15,7 @@ const Autoplay = lazy(() => import("./pages/Autoplay"));
 const Visualizer = lazy(() => import("./pages/Visualizer"));
 const Train = lazy(() => import("./pages/Train"));
 const PlayGame = lazy(() => import("./pages/PlayGame"));
-const Play = lazy(() => import("./pages/Play"));
+const Play = lazy(() => import("./modules/play/page"));
 const Trex = lazy(() => import("./pages/Trex"));
 
 function LoadingFallback() {
@@ -94,7 +94,7 @@ export function App() {
           <Route path="/" element={<Home />} />
           <Route path="/setup" element={<Setup />} />
           <Route path="/t-rex" element={<Trex />} />
-          <Route path="/play" element={<Play />} />
+          <Route path="/play/:gameId" element={<Play />} />
           <Route path="/playgame" element={<PlayGameRoute />} />
           <Route path="/playgame/:gameId" element={<PlayGameRoute />} />
           <Route path="/dashboard" element={<Dashboard isLocal={false} />} />
