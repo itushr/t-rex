@@ -41,7 +41,6 @@ impl TrexGame {
 
     pub fn headless() -> Self { Self::new(TrexSettings::headless(), None) }
     pub fn interactive() -> Self { Self::new(TrexSettings::interactive(), None) }
-    pub(crate) fn eff_speed(&self) -> f64 { self.current_speed * self.settings.core.speed }
 
     fn update_night_cycle(&mut self, dt: f64, score: u32) {
         if !self.settings.night_mode {
@@ -71,7 +70,7 @@ impl TrexGame {
     }
 
     pub(crate) fn step_playing(&mut self, dt: f64) {
-        let speed = self.eff_speed();
+        let speed = self.current_speed;
         if self.dino.jumping { self.dino.update_jump(dt); } else { self.dino.update_anim(dt); }
         self.running_time += dt;
         let has_obs = self.running_time > CLEAR_TIME;
@@ -87,7 +86,7 @@ impl TrexGame {
         }
         self.distance_ran += speed * dt;
         if self.current_speed < MAX_SPEED {
-            self.current_speed = (self.current_speed + ACCELERATION * dt * self.settings.core.speed).min(MAX_SPEED);
+            self.current_speed = (self.current_speed + ACCELERATION * dt).min(MAX_SPEED);
         }
         if let Some(m) = self.meter.update(dt, self.distance_ran) {
             if self.settings.core.sound { self.audio.play("reached"); }

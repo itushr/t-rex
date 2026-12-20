@@ -73,3 +73,23 @@ pub trait GameEngine {
     /// Only invoked when `core_settings().rendering` is `true`.
     fn build_render_commands(&mut self, viewport: &Viewport, is_hdpi: bool) -> Vec<RenderCommand>;
 }
+
+/// Maximum fixed substep (1/60s) used during time-scaled playback to preserve 1x physics.
+pub const FIXED_SUBSTEP: Seconds = 1.0 / 60.0;
+
+/// Advances `game` by `dt * core_settings().speed` using fixed sub-steps so jump arcs,
+/// gravity, animations, timers, and collisions remain identical to 1x simulation.
+pub fn step_time_scaled(game: &mut dyn GameEngine, dt: Seconds) {
+    const EPS: f64 = 1e-6;
+    let clamped = dt.clamp(0.0, 0.1);
+    let scale = game.core_settings().speed.clamp(0.1, 10.0);
+    let mut remaining = clamped * scale;
+    while remaining > EPS {
+        let slice = if remaining <= FIXED_SUBSTEP + EPS { remaining } else { FIXED_SUBSTEP };
+        game.step(slice);
+        remaining -= slice;
+        if !matches!(game.status(), GameStatus::Playing | GameStatus::Waiting) {
+            break;
+        }
+    }
+}

@@ -18,7 +18,7 @@ mod tests;
 pub use audio::{AudioCue, AudioQueue};
 pub use controls::{ControlDescriptor, ControlKind};
 pub use events::{EventField, EventQueue, EventValue, GameEvent};
-pub use game::GameEngine;
+pub use game::{FIXED_SUBSTEP, GameEngine, step_time_scaled};
 pub use observations::{ObservationEntry, ObservationMap, ObservationValue};
 pub use render::{RenderCommand, RenderTarget, SpriteScale, SpriteSource};
 pub use rng::GameRng;

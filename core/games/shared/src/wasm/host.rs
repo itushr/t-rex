@@ -1,4 +1,4 @@
-use crate::game::GameEngine;
+use crate::game::{GameEngine, step_time_scaled};
 use crate::render::RenderTarget;
 use crate::wasm::audio::AudioPlayer;
 use crate::wasm::canvas::Canvas2dRenderer;
@@ -56,9 +56,9 @@ impl WasmHost {
         self.renderer.execute(&cmds);
     }
 
-    /// Advances simulation by `dt_ms`, flushes events/audio, and renders if enabled.
+    /// Advances simulation by time-scaled `dt_ms`, flushes events/audio, and renders if enabled.
     pub fn step_ms(&mut self, dt_ms: f64) {
-        self.game.step((dt_ms / 1000.0).max(0.0));
+        step_time_scaled(self.game.as_mut(), (dt_ms / 1000.0).max(0.0));
         self.flush_side_effects();
         self.render_if_enabled();
     }

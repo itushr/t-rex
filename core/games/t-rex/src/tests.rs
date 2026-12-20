@@ -1,5 +1,5 @@
 use crate::{TrexGame, TrexSettings};
-use game_shared::{GameEngine, GameStatus, SettingValue};
+use game_shared::{GameEngine, GameStatus, SettingValue, step_time_scaled};
 
 #[test]
 fn headless_simulation_runs_without_rendering_and_emits_events() {
@@ -58,4 +58,29 @@ fn lifecycle_pause_resume_restart() {
     assert_eq!(game.status(), GameStatus::Playing);
     game.restart();
     assert_eq!(game.distance_ran, 0.0);
+}
+
+#[test]
+fn time_scaled_speed_preserves_exact_jump_and_run_physics() {
+    let mut g1 = TrexGame::new(TrexSettings::interactive(), Some(99));
+    let mut g3 = TrexGame::new(TrexSettings::interactive(), Some(99));
+    g3.set_setting("speed", SettingValue::Number(3.0)).unwrap();
+
+    g1.start();
+    g3.start();
+    g1.dispatch_control("jump", true).unwrap();
+    g3.dispatch_control("jump", true).unwrap();
+
+    for _ in 0..15 {
+        step_time_scaled(&mut g1, 1.0 / 60.0);
+    }
+    for _ in 0..5 {
+        step_time_scaled(&mut g3, 1.0 / 60.0);
+    }
+
+    assert!((g1.dino.y - g3.dino.y).abs() < 1e-9);
+    assert!((g1.dino.jump_velocity - g3.dino.jump_velocity).abs() < 1e-9);
+    assert_eq!(g1.dino.jumping, g3.dino.jumping);
+    assert!((g1.distance_ran - g3.distance_ran).abs() < 1e-9);
+    assert!((g1.current_speed - g3.current_speed).abs() < 1e-9);
 }

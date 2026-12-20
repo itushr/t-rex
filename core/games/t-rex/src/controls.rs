@@ -21,8 +21,7 @@ pub fn apply_control(game: &mut TrexGame, name: &str, active: bool) -> Result<()
             if !active { game.dino.end_jump(); return Ok(()); }
             if game.status == GameStatus::Waiting { game.start(); }
             if game.status == GameStatus::Playing && !game.dino.jumping && !game.dino.ducking {
-                let speed = game.eff_speed();
-                if game.dino.start_jump(speed) {
+                if game.dino.start_jump(game.current_speed) {
                     if game.settings.core.sound { game.audio.play("press"); }
                     game.events.push(GameEvent::new("jump", 1.0));
                 }

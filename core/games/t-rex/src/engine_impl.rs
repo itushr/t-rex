@@ -70,14 +70,14 @@ impl GameEngine for TrexGame {
 
     fn observations(&self) -> ObservationMap {
         build_observations(
-            &self.dino, &self.obstacles, self.eff_speed(), self.distance_ran,
+            &self.dino, &self.obstacles, self.current_speed, self.distance_ran,
             self.meter.current_score, self.meter.high_score, self.status == GameStatus::GameOver,
         )
     }
     fn observation_keys(&self) -> &'static [&'static str] { &NUMERIC_OBS_KEYS }
     fn observation_vector(&self) -> Vec<f32> {
         build_observation_vector(
-            &self.dino, &self.obstacles, self.eff_speed(), self.distance_ran,
+            &self.dino, &self.obstacles, self.current_speed, self.distance_ran,
             self.meter.current_score, self.meter.high_score, self.status == GameStatus::GameOver,
         )
     }
