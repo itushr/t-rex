@@ -1,7 +1,16 @@
 import { GAMES } from "../../consts/games";
 import type { PlayGameConfig, WasmGameInstance } from "./types";
 
+const wasmModules = import.meta.glob<Record<string, unknown>>("../../wasm/**/*.js");
 const initCache = new Map<string, Promise<Record<string, unknown>>>();
+
+function getWasmImporter(
+  config: PlayGameConfig
+): (() => Promise<Record<string, unknown>>) | null {
+  const rawPath = config.wasm?.path?.replace(/^\/+/, "");
+  if (!rawPath) return null;
+  return wasmModules[`../../wasm/${rawPath}`] ?? null;
+}
 
 export function resolveGame(rawId?: string): PlayGameConfig | undefined {
   const key = (rawId ?? "").trim().toLowerCase();
@@ -13,27 +22,39 @@ export function resolveGame(rawId?: string): PlayGameConfig | undefined {
   );
 }
 
-export async function loadGameInstance(config: PlayGameConfig): Promise<WasmGameInstance> {
-  let ready = initCache.get(config.id);
-  if (!ready) {
-    ready = config.wasm
-      .module()
-      .then(async (mod) => {
-        const init = mod.default;
-        if (typeof init === "function") await init();
-        return mod;
-      })
-      .catch((err) => {
-        initCache.delete(config.id);
-        throw err;
-      });
-    initCache.set(config.id, ready);
-  }
+export function hasGameWasm(config: PlayGameConfig | undefined): boolean {
+  if (!config) return false;
+  return getWasmImporter(config) !== null;
+}
 
-  const mod = await ready;
-  const create = mod[config.wasm.factory];
-  if (typeof create !== "function") {
-    throw new Error(`WASM factory "${config.wasm.factory}" not found for "${config.id}"`);
+export async function loadGameInstance(
+  config: PlayGameConfig
+): Promise<WasmGameInstance | null> {
+  const importer = getWasmImporter(config);
+  const factory = config.wasm?.factory;
+  if (!importer || !factory) return null;
+
+  try {
+    let ready = initCache.get(config.id);
+    if (!ready) {
+      ready = importer()
+        .then(async (mod) => {
+          const init = mod.default;
+          if (typeof init === "function") await init();
+          return mod;
+        })
+        .catch((err) => {
+          initCache.delete(config.id);
+          throw err;
+        });
+      initCache.set(config.id, ready);
+    }
+
+    const mod = await ready;
+    const create = mod[factory];
+    if (typeof create !== "function") return null;
+    return create() as WasmGameInstance;
+  } catch {
+    return null;
   }
-  return create() as WasmGameInstance;
 }

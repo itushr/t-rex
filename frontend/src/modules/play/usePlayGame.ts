@@ -1,15 +1,24 @@
-import { useEffect, useRef, type RefObject } from "react";
-import { loadGameInstance } from "./gameLoader";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { hasGameWasm, loadGameInstance } from "./gameLoader";
 import type { PlayGameConfig, WasmGameInstance } from "./types";
+
+export interface UsePlayGameResult {
+  gameRef: RefObject<WasmGameInstance | null>;
+  missing: boolean;
+}
 
 export function usePlayGame(
   config: PlayGameConfig | undefined,
   canvasRef: RefObject<HTMLCanvasElement | null>
-): RefObject<WasmGameInstance | null> {
+): UsePlayGameResult {
   const gameRef = useRef<WasmGameInstance | null>(null);
+  const [runtimeMissing, setRuntimeMissing] = useState(false);
+
+  const staticMissing = !hasGameWasm(config);
 
   useEffect(() => {
-    if (!config) return;
+    setRuntimeMissing(false);
+    if (!config || staticMissing) return;
 
     let cancelled = false;
     let rafId = 0;
@@ -17,54 +26,53 @@ export function usePlayGame(
     let removeResizeListener: (() => void) | null = null;
 
     async function mount() {
-      try {
-        const game = await loadGameInstance(config!);
-        if (cancelled) {
-          game.destroy();
-          return;
-        }
+      const game = await loadGameInstance(config!);
+      if (cancelled) {
+        game?.destroy();
+        return;
+      }
 
-        if (config!.settings) {
-          for (const [key, value] of Object.entries(config!.settings)) {
-            game.settings[key] = value;
-          }
-        }
+      if (!game) {
+        setRuntimeMissing(true);
+        return;
+      }
 
-        gameRef.current = game;
-
-        const canvas = canvasRef.current;
-        if (canvas) {
-          game.attachCanvas(canvas);
-          const syncSize = () => {
-            const rect = canvas.getBoundingClientRect();
-            if (rect.width > 0 && rect.height > 0) {
-              game.resize(rect.width, rect.height);
-            }
-          };
-          syncSize();
-
-          if (typeof ResizeObserver !== "undefined") {
-            resizeObserver = new ResizeObserver(syncSize);
-            resizeObserver.observe(canvas);
-          }
-          window.addEventListener("resize", syncSize);
-          removeResizeListener = () => window.removeEventListener("resize", syncSize);
-        }
-
-        let lastTime = performance.now();
-        const tick = (now: number) => {
-          if (cancelled) return;
-          const dt = Math.min(now - lastTime, 100);
-          lastTime = now;
-          game.lifecycle.step(dt);
-          rafId = requestAnimationFrame(tick);
-        };
-        rafId = requestAnimationFrame(tick);
-      } catch (err) {
-        if (!cancelled) {
-          console.error("Failed to initialize play game:", err);
+      if (config!.settings) {
+        for (const [key, value] of Object.entries(config!.settings)) {
+          game.settings[key] = value;
         }
       }
+
+      gameRef.current = game;
+
+      const canvas = canvasRef.current;
+      if (canvas) {
+        game.attachCanvas(canvas);
+        const syncSize = () => {
+          const rect = canvas.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            game.resize(rect.width, rect.height);
+          }
+        };
+        syncSize();
+
+        if (typeof ResizeObserver !== "undefined") {
+          resizeObserver = new ResizeObserver(syncSize);
+          resizeObserver.observe(canvas);
+        }
+        window.addEventListener("resize", syncSize);
+        removeResizeListener = () => window.removeEventListener("resize", syncSize);
+      }
+
+      let lastTime = performance.now();
+      const tick = (now: number) => {
+        if (cancelled) return;
+        const dt = Math.min(now - lastTime, 100);
+        lastTime = now;
+        game.lifecycle.step(dt);
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
     }
 
     void mount();
@@ -80,7 +88,7 @@ export function usePlayGame(
         document.body.classList.remove(config.canvas.invertClass);
       }
     };
-  }, [config, canvasRef]);
+  }, [config, staticMissing, canvasRef]);
 
-  return gameRef;
+  return { gameRef, missing: staticMissing || runtimeMissing };
 }

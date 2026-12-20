@@ -12,9 +12,9 @@ export function PlayPage() {
   const { gameId } = useParams();
   const config = resolveGame(gameId);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const gameRef = usePlayGame(config, canvasRef);
+  const { gameRef, missing } = usePlayGame(config, canvasRef);
 
-  if (!config) return <NotFound />;
+  if (!config || missing) return <NotFound />;
 
   return (
     <>

@@ -3,7 +3,7 @@ export const TREX_GAME = {
   name: "Chrome Dino T-Rex",
   aliases: ["trex", "dino"],
   wasm: {
-    module: () => import("../../wasm/t-rex/t-rex"),
+    path: "t-rex/t-rex.js",
     factory: "createTrexGame",
   },
   settings: {

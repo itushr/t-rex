@@ -73,14 +73,16 @@ export interface PlayCanvasConfig {
   readonly invertClass?: string;
 }
 
+export interface PlayWasmConfig {
+  readonly path: string;
+  readonly factory: string;
+}
+
 export interface PlayGameConfig {
   readonly id: string;
   readonly aliases?: readonly string[];
   readonly name: string;
-  readonly wasm: {
-    readonly module: () => Promise<Record<string, unknown>>;
-    readonly factory: string;
-  };
+  readonly wasm?: PlayWasmConfig | null;
   readonly settings?: Readonly<Record<string, boolean | number | string>>;
   readonly canvas?: PlayCanvasConfig;
   readonly controls: PlayControlsConfig;
