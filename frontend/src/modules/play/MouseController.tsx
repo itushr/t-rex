@@ -5,7 +5,7 @@ import type { MouseBinding, WasmGameInstance } from "./types";
 interface MouseControllerProps {
   gameRef: RefObject<WasmGameInstance | null>;
   surfaceRef: RefObject<HTMLElement | null>;
-  bindings?: MouseBinding[];
+  bindings?: readonly MouseBinding[];
 }
 
 export function MouseController({ gameRef, surfaceRef, bindings = [] }: MouseControllerProps) {
@@ -31,7 +31,7 @@ export function MouseController({ gameRef, surfaceRef, bindings = [] }: MouseCon
       if (!game) return;
 
       activeButtons.add(e.button);
-      dispatchInputPress(game, binding.target);
+      dispatchInputPress(game, binding);
     };
 
     const onMouseUp = (e: MouseEvent) => {
@@ -41,7 +41,7 @@ export function MouseController({ gameRef, surfaceRef, bindings = [] }: MouseCon
       const binding = buttonToBinding.get(e.button);
       const game = gameRef.current;
       if (!binding || !game) return;
-      dispatchInputRelease(game, binding.target);
+      dispatchInputRelease(game, binding);
     };
 
     const onContextMenu = (e: MouseEvent) => {

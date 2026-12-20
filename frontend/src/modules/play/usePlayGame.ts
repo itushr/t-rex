@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { loadGameInstance } from "./gameLoader";
 import type { PlayGameConfig, WasmGameInstance } from "./types";
 
 export function usePlayGame(
@@ -17,14 +18,14 @@ export function usePlayGame(
 
     async function mount() {
       try {
-        const game = await config!.load();
+        const game = await loadGameInstance(config!);
         if (cancelled) {
           game.destroy();
           return;
         }
 
-        if (config!.defaultSettings) {
-          for (const [key, value] of Object.entries(config!.defaultSettings)) {
+        if (config!.settings) {
+          for (const [key, value] of Object.entries(config!.settings)) {
             game.settings[key] = value;
           }
         }

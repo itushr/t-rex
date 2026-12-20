@@ -26,32 +26,24 @@ export interface WasmGameInstance {
   destroy: () => void;
 }
 
-export type InputTarget =
-  | {
-      type: "control";
-      control: string;
-      mode: "trigger" | "hold";
-      releaseControl?: string;
-      whenGameOver?: "restart";
-      whenPaused?: "resume";
-    }
-  | {
-      type: "lifecycle";
-      command: LifecycleCommand;
-      onlyWhenStatus?: GameLifecycleStatus[];
-    };
-
-export interface KeyboardBinding {
-  codes: string[];
-  target: InputTarget;
-  preventDefault?: boolean;
+export interface InputAction {
+  readonly control?: string;
+  readonly mode?: "trigger" | "hold";
+  readonly release?: string;
+  readonly onGameOver?: "restart";
+  readonly onPaused?: "resume";
+  readonly lifecycle?: LifecycleCommand;
+  readonly when?: readonly GameLifecycleStatus[];
 }
 
-export interface MouseBinding {
-  /** Standard MouseEvent.button values (0 = left, 1 = middle, 2 = right). */
-  buttons: number[];
-  target: InputTarget;
-  preventDefault?: boolean;
+export interface KeyboardBinding extends InputAction {
+  readonly codes: readonly string[];
+  readonly preventDefault?: boolean;
+}
+
+export interface MouseBinding extends InputAction {
+  readonly buttons: readonly number[];
+  readonly preventDefault?: boolean;
 }
 
 export type TouchGesture =
@@ -64,30 +56,32 @@ export type TouchGesture =
 
 export type TouchZone = "any" | "left" | "right" | "top" | "bottom";
 
-export interface TouchBinding {
-  gesture: TouchGesture;
-  zone?: TouchZone;
-  target: InputTarget;
+export interface TouchBinding extends InputAction {
+  readonly gesture: TouchGesture;
+  readonly zone?: TouchZone;
 }
 
 export interface PlayControlsConfig {
-  keyboard?: KeyboardBinding[];
-  mouse?: MouseBinding[];
-  touch?: TouchBinding[];
+  readonly keyboard?: readonly KeyboardBinding[];
+  readonly mouse?: readonly MouseBinding[];
+  readonly touch?: readonly TouchBinding[];
 }
 
 export interface PlayCanvasConfig {
-  background?: string;
-  pixelated?: boolean;
-  invertClass?: string;
+  readonly background?: string;
+  readonly pixelated?: boolean;
+  readonly invertClass?: string;
 }
 
 export interface PlayGameConfig {
-  id: string;
-  aliases?: string[];
-  name: string;
-  load: () => Promise<WasmGameInstance>;
-  defaultSettings?: Record<string, boolean | number | string>;
-  canvas?: PlayCanvasConfig;
-  controls: PlayControlsConfig;
+  readonly id: string;
+  readonly aliases?: readonly string[];
+  readonly name: string;
+  readonly wasm: {
+    readonly module: () => Promise<Record<string, unknown>>;
+    readonly factory: string;
+  };
+  readonly settings?: Readonly<Record<string, boolean | number | string>>;
+  readonly canvas?: PlayCanvasConfig;
+  readonly controls: PlayControlsConfig;
 }

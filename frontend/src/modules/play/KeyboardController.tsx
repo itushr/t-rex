@@ -4,7 +4,7 @@ import type { KeyboardBinding, WasmGameInstance } from "./types";
 
 interface KeyboardControllerProps {
   gameRef: RefObject<WasmGameInstance | null>;
-  bindings?: KeyboardBinding[];
+  bindings?: readonly KeyboardBinding[];
 }
 
 export function KeyboardController({ gameRef, bindings = [] }: KeyboardControllerProps) {
@@ -28,7 +28,7 @@ export function KeyboardController({ gameRef, bindings = [] }: KeyboardControlle
 
       const game = gameRef.current;
       if (!game) return;
-      dispatchInputPress(game, binding.target);
+      dispatchInputPress(game, binding);
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
@@ -37,7 +37,7 @@ export function KeyboardController({ gameRef, bindings = [] }: KeyboardControlle
 
       const game = gameRef.current;
       if (!game) return;
-      dispatchInputRelease(game, binding.target);
+      dispatchInputRelease(game, binding);
     };
 
     window.addEventListener("keydown", onKeyDown);

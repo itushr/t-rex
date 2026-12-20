@@ -1,37 +1,13 @@
-import type { PlayGameConfig, WasmGameInstance } from "../modules/play/types";
-
-function createWasmLoader<T extends { default: () => Promise<unknown> }>(
-  importer: () => Promise<T>,
-  factory: (mod: T) => WasmGameInstance
-): () => Promise<WasmGameInstance> {
-  let initPromise: Promise<T> | null = null;
-  return async () => {
-    if (!initPromise) {
-      initPromise = importer()
-        .then(async (mod) => {
-          await mod.default();
-          return mod;
-        })
-        .catch((err) => {
-          initPromise = null;
-          throw err;
-        });
-    }
-    const mod = await initPromise;
-    return factory(mod);
-  };
-}
-
-export const PLAY_GAMES: PlayGameConfig[] = [
-  {
+export const GAMES = {
+  "t-rex": {
     id: "t-rex",
-    aliases: ["trex", "dino"],
     name: "Chrome Dino T-Rex",
-    load: createWasmLoader(
-      () => import("../wasm/t-rex/t-rex"),
-      (mod) => mod.createTrexGame() as WasmGameInstance
-    ),
-    defaultSettings: {
+    aliases: ["trex", "dino"],
+    wasm: {
+      module: () => import("../wasm/t-rex/t-rex"),
+      factory: "createTrexGame",
+    },
+    settings: {
       rendering: true,
       sound: true,
       speed: 1.0,
@@ -48,98 +24,63 @@ export const PLAY_GAMES: PlayGameConfig[] = [
       keyboard: [
         {
           codes: ["Space", "ArrowUp", "KeyW"],
-          target: {
-            type: "control",
-            control: "jump",
-            mode: "trigger",
-            releaseControl: "releaseJump",
-            whenGameOver: "restart",
-            whenPaused: "resume",
-          },
+          control: "jump",
+          mode: "trigger",
+          release: "releaseJump",
+          onGameOver: "restart",
+          onPaused: "resume",
         },
         {
           codes: ["ArrowDown", "KeyS"],
-          target: {
-            type: "control",
-            control: "duck",
-            mode: "hold",
-          },
+          control: "duck",
+          mode: "hold",
         },
         {
           codes: ["Enter"],
-          target: {
-            type: "lifecycle",
-            command: "start",
-            onlyWhenStatus: ["waiting", "game_over"],
-          },
+          lifecycle: "start",
+          when: ["waiting", "game_over"],
         },
         {
           codes: ["KeyP"],
-          target: {
-            type: "lifecycle",
-            command: "togglePause",
-          },
+          lifecycle: "togglePause",
         },
         {
           codes: ["KeyR"],
-          target: {
-            type: "lifecycle",
-            command: "restart",
-          },
+          lifecycle: "restart",
         },
       ],
       mouse: [
         {
           buttons: [0],
-          target: {
-            type: "control",
-            control: "jump",
-            mode: "trigger",
-            releaseControl: "releaseJump",
-            whenGameOver: "restart",
-            whenPaused: "resume",
-          },
+          control: "jump",
+          mode: "trigger",
+          release: "releaseJump",
+          onGameOver: "restart",
+          onPaused: "resume",
         },
         {
           buttons: [2],
-          target: {
-            type: "control",
-            control: "duck",
-            mode: "hold",
-          },
+          control: "duck",
+          mode: "hold",
         },
       ],
       touch: [
         {
           gesture: "tap",
           zone: "any",
-          target: {
-            type: "control",
-            control: "jump",
-            mode: "trigger",
-            releaseControl: "releaseJump",
-            whenGameOver: "restart",
-            whenPaused: "resume",
-          },
+          control: "jump",
+          mode: "trigger",
+          release: "releaseJump",
+          onGameOver: "restart",
+          onPaused: "resume",
         },
         {
           gesture: "swipe-down",
           zone: "any",
-          target: {
-            type: "control",
-            control: "duck",
-            mode: "hold",
-          },
+          control: "duck",
+          mode: "hold",
         },
       ],
     },
   },
-];
-
-export function getPlayGame(rawId?: string): PlayGameConfig | undefined {
-  const key = (rawId ?? "").trim().toLowerCase();
-  if (!key) return undefined;
-  return PLAY_GAMES.find(
-    (g) => g.id === key || g.aliases?.some((alias) => alias.toLowerCase() === key)
-  );
-}
+} as const;

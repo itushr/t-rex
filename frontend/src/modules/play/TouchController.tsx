@@ -5,7 +5,7 @@ import type { TouchBinding, TouchGesture, TouchZone, WasmGameInstance } from "./
 interface TouchControllerProps {
   gameRef: RefObject<WasmGameInstance | null>;
   surfaceRef: RefObject<HTMLElement | null>;
-  bindings?: TouchBinding[];
+  bindings?: readonly TouchBinding[];
 }
 
 const SWIPE_THRESHOLD_PX = 28;
@@ -47,13 +47,13 @@ export function TouchController({ gameRef, surfaceRef, bindings = [] }: TouchCon
           (b) => (b.gesture === "tap" || b.gesture === "hold") && matchesZone(touch, rect, b.zone)
         );
         for (const binding of matched) {
-          dispatchInputPress(game, binding.target);
+          dispatchInputPress(game, binding);
         }
         tracked.set(touch.identifier, {
           startX: touch.clientX,
           startY: touch.clientY,
           swiped: false,
-          active: matched,
+          active: [...matched],
         });
       }
     };
@@ -86,7 +86,7 @@ export function TouchController({ gameRef, surfaceRef, bindings = [] }: TouchCon
           (b) => b.gesture === gesture && matchesZone(touch, rect, b.zone)
         );
         for (const binding of matched) {
-          dispatchInputPress(game, binding.target);
+          dispatchInputPress(game, binding);
           state.active.push(binding);
         }
       }
@@ -100,7 +100,7 @@ export function TouchController({ gameRef, surfaceRef, bindings = [] }: TouchCon
         tracked.delete(touch.identifier);
         if (game) {
           for (const binding of state.active) {
-            dispatchInputRelease(game, binding.target);
+            dispatchInputRelease(game, binding);
           }
         }
       }

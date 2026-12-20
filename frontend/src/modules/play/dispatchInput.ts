@@ -1,4 +1,4 @@
-import type { InputTarget, LifecycleCommand, WasmGameInstance } from "./types";
+import type { InputAction, LifecycleCommand, WasmGameInstance } from "./types";
 
 function runLifecycleCommand(game: WasmGameInstance, command: LifecycleCommand): void {
   const status = game.lifecycle.status();
@@ -22,37 +22,39 @@ function runLifecycleCommand(game: WasmGameInstance, command: LifecycleCommand):
   }
 }
 
-export function dispatchInputPress(game: WasmGameInstance, target: InputTarget): void {
+export function dispatchInputPress(game: WasmGameInstance, action: InputAction): void {
   const status = game.lifecycle.status();
 
-  if (target.type === "lifecycle") {
-    if (target.onlyWhenStatus && !target.onlyWhenStatus.includes(status)) return;
-    runLifecycleCommand(game, target.command);
+  if (action.lifecycle) {
+    if (action.when && !action.when.includes(status)) return;
+    runLifecycleCommand(game, action.lifecycle);
     return;
   }
 
-  if (status === "game_over" && target.whenGameOver === "restart") {
+  if (!action.control) return;
+
+  if (status === "game_over" && action.onGameOver === "restart") {
     game.lifecycle.restart();
     return;
   }
 
-  if (status === "paused" && target.whenPaused === "resume") {
+  if (status === "paused" && action.onPaused === "resume") {
     game.lifecycle.resume();
     return;
   }
 
-  game.controls.action(target.control, true);
+  game.controls.action(action.control, true);
 }
 
-export function dispatchInputRelease(game: WasmGameInstance, target: InputTarget): void {
-  if (target.type !== "control") return;
+export function dispatchInputRelease(game: WasmGameInstance, action: InputAction): void {
+  if (!action.control) return;
 
-  if (target.mode === "hold") {
-    game.controls.action(target.control, false);
+  if (action.mode === "hold") {
+    game.controls.action(action.control, false);
     return;
   }
 
-  if (target.releaseControl) {
-    game.controls.action(target.releaseControl, true);
+  if (action.release) {
+    game.controls.action(action.release, true);
   }
 }
