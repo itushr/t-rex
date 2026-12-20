@@ -1,3 +1,4 @@
+use crate::derived::DerivedContext;
 use crate::game::{GameEngine, step_time_scaled};
 use crate::render::RenderTarget;
 use crate::wasm::audio::AudioPlayer;
@@ -13,6 +14,7 @@ pub type SharedHost = Rc<RefCell<WasmHost>>;
 /// Holds runtime state for one WASM game instance and its JS closure handles.
 pub struct WasmHost {
     pub game: Box<dyn GameEngine>,
+    pub derived: DerivedContext,
     pub renderer: Canvas2dRenderer,
     pub audio: AudioPlayer,
     pub events: JsEventBus,
@@ -26,6 +28,7 @@ impl WasmHost {
     pub fn new(game: Box<dyn GameEngine>) -> SharedHost {
         Rc::new(RefCell::new(Self {
             game,
+            derived: DerivedContext::default(),
             renderer: Canvas2dRenderer::default(),
             audio: AudioPlayer::default(),
             events: JsEventBus::default(),

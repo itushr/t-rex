@@ -19,6 +19,61 @@ export const TREX_GAME = {
     pixelated: true,
     invertClass: "inverted",
   },
+  features: {
+    speed: "speed",
+    jumping: "jumping",
+    ducking: "ducking",
+    obstacle1_x: "obstacle1_x",
+    obstacle1_y: "obstacle1_y",
+    obstacle1_width: "obstacle1_width",
+    obstacle1_size: "obstacle1_size",
+    obstacle1_type: "obstacle1_type",
+    obstacle1_gap: "obstacle1_gap",
+    obstacle1_dist: "obstacle1_x < 0 ? -1 : max(0, obstacle1_x - dino_x)",
+    obstacle2_x: "obstacle2_x",
+    obstacle2_y: "obstacle2_y",
+    obstacle2_width: "obstacle2_width",
+    obstacle2_size: "obstacle2_size",
+    obstacle2_type: "obstacle2_type",
+    time_to_impact: "obstacle1_x < 0 || speed <= 0 ? -1 : obstacle1_dist / speed",
+  },
+  state: {
+    tti_bucket: {
+      discrete: [
+        { when: "obstacle1_x < 0", value: "none" },
+        { when: "time_to_impact < 0.15", value: "0-8" },
+        { when: "time_to_impact < 0.25", value: "9-14" },
+        { when: "time_to_impact < 0.35", value: "15-20" },
+        { when: "time_to_impact < 0.483", value: "21-28" },
+      ],
+      default: "29+",
+    },
+    obstacle_zone: {
+      discrete: [
+        { when: "obstacle1_x < 0", value: "none" },
+        { when: "obstacle1_type == 'PTERODACTYL' && obstacle1_y <= 1.1", value: "air_high" },
+        { when: "obstacle1_type == 'PTERODACTYL' && obstacle1_y <= 1.7", value: "air_mid" },
+        { when: "obstacle1_type == 'CACTUS_LARGE'", value: "ground_tall" },
+      ],
+      default: "ground_low",
+    },
+    obstacle_width: {
+      discrete: [
+        { when: "obstacle1_x < 0", value: "none" },
+        { when: "obstacle1_size >= 2", value: "wide" },
+      ],
+      default: "narrow",
+    },
+    next_gap: {
+      discrete: [
+        {
+          when: "obstacle1_x >= 0 && obstacle2_x >= 0 && speed > 0 && ((obstacle2_x - (obstacle1_x + obstacle1_width)) / speed) <= 0.583",
+          value: "tight",
+        },
+      ],
+      default: "clear",
+    },
+  },
   controls: {
     keyboard: [
       {

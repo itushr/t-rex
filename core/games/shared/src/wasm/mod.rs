@@ -4,6 +4,7 @@ pub mod convert;
 pub mod draw;
 pub mod events;
 pub mod facade;
+pub mod facade_derived;
 pub mod facade_parts;
 pub mod host;
 pub mod js_bind;

@@ -2,9 +2,35 @@ export type GameLifecycleStatus = "waiting" | "playing" | "paused" | "game_over"
 
 export type LifecycleCommand = "start" | "pause" | "resume" | "restart" | "togglePause";
 
+export type DerivedValue = number | boolean | string;
+
+export interface DerivedDiscreteCase {
+  readonly when: string;
+  readonly value: DerivedValue;
+}
+
+export interface DerivedDiscreteSpec {
+  readonly discrete: readonly DerivedDiscreteCase[];
+  readonly default: DerivedValue;
+}
+
+export type DerivedExprSpec = string | number | boolean | DerivedDiscreteSpec;
+export type DerivedSpecMap = Readonly<Record<string, DerivedExprSpec>>;
+
 export interface WasmGameInstance {
   id: string;
-  observations: Record<string, number | boolean | string>;
+  observations: Record<string, DerivedValue>;
+  observationKeys: () => string[];
+  observationVector: () => Float32Array;
+  setFeatures: (spec: DerivedSpecMap | string) => string | undefined;
+  features: Record<string, DerivedValue>;
+  featureKeys: () => string[];
+  featureVector: () => Float32Array;
+  setState: (spec: DerivedSpecMap | string) => string | undefined;
+  state: Record<string, DerivedValue>;
+  stateKeys: () => string[];
+  stateKey: () => string;
+  stateVector: () => Float32Array;
   settings: Record<string, boolean | number | string>;
   controls: {
     action: (name: string, active?: boolean) => void;
@@ -85,5 +111,7 @@ export interface PlayGameConfig {
   readonly wasm?: PlayWasmConfig | null;
   readonly settings?: Readonly<Record<string, boolean | number | string>>;
   readonly canvas?: PlayCanvasConfig;
+  readonly features?: DerivedSpecMap;
+  readonly state?: DerivedSpecMap;
   readonly controls: PlayControlsConfig;
 }

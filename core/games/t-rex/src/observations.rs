@@ -2,11 +2,11 @@ use crate::dino::Dino;
 use crate::obstacle::Obstacle;
 use game_shared::ObservationMap;
 
-pub const NUMERIC_OBS_KEYS: [&str; 24] = [
+pub const NUMERIC_OBS_KEYS: [&str; 23] = [
     "speed", "distance_ran", "score", "high_score", "dino_x", "dino_y", "dino_vy", "jumping",
     "ducking", "crashed", "obstacle1_x", "obstacle1_y", "obstacle1_width", "obstacle1_height",
     "obstacle1_size", "obstacle1_type_id", "obstacle1_gap", "obstacle2_x", "obstacle2_y",
-    "obstacle2_width", "obstacle2_height", "obstacle2_size", "obstacle2_type_id", "time_to_impact",
+    "obstacle2_width", "obstacle2_height", "obstacle2_size", "obstacle2_type_id",
 ];
 
 fn nearest_two(obstacles: &[Obstacle], dino_x: f64) -> (Option<&Obstacle>, Option<&Obstacle>) {
@@ -30,10 +30,9 @@ pub fn build_observations(
     dino: &Dino, obstacles: &[Obstacle], speed: f64, distance: f64, score: u32, high_score: u32, crashed: bool,
 ) -> ObservationMap {
     let (o1, o2) = nearest_two(obstacles, dino.x);
-    let tti = o1.filter(|_| speed > 0.0).map(|o| ((o.x - dino.x).max(0.0)) / speed).unwrap_or(-1.0);
     let a = obs_fields(o1);
     let b = obs_fields(o2);
-    let mut map = ObservationMap::with_capacity(26);
+    let mut map = ObservationMap::with_capacity(25);
     map.push_number("speed", speed);
     map.push_number("distance_ran", distance);
     map.push_number("score", score as f64);
@@ -59,7 +58,6 @@ pub fn build_observations(
     map.push_number("obstacle2_size", b.4);
     map.push_text("obstacle2_type", b.5);
     map.push_number("obstacle2_type_id", b.6);
-    map.push_number("time_to_impact", tti);
     map
 }
 
@@ -67,7 +65,6 @@ pub fn build_observation_vector(
     dino: &Dino, obstacles: &[Obstacle], speed: f64, distance: f64, score: u32, high_score: u32, crashed: bool,
 ) -> Vec<f32> {
     let (o1, o2) = nearest_two(obstacles, dino.x);
-    let tti = o1.filter(|_| speed > 0.0).map(|o| ((o.x - dino.x).max(0.0)) / speed).unwrap_or(-1.0);
     let a = obs_fields(o1);
     let b = obs_fields(o2);
     vec![
@@ -75,6 +72,6 @@ pub fn build_observation_vector(
         dino.x as f32, dino.y as f32, dino.jump_velocity as f32,
         f32::from(dino.jumping), f32::from(dino.ducking), f32::from(crashed),
         a.0 as f32, a.1 as f32, a.2 as f32, a.3 as f32, a.4 as f32, a.6 as f32, a.7 as f32,
-        b.0 as f32, b.1 as f32, b.2 as f32, b.3 as f32, b.4 as f32, b.6 as f32, tti as f32,
+        b.0 as f32, b.1 as f32, b.2 as f32, b.3 as f32, b.4 as f32, b.6 as f32,
     ]
 }

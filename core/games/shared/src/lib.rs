@@ -1,5 +1,6 @@
 pub mod audio;
 pub mod controls;
+pub mod derived;
 pub mod events;
 pub mod game;
 pub mod observations;
@@ -17,6 +18,7 @@ mod tests;
 
 pub use audio::{AudioCue, AudioQueue};
 pub use controls::{ControlDescriptor, ControlKind};
+pub use derived::{DerivedContext, ast::Value as DerivedValue, pipeline::DerivedPipeline};
 pub use events::{EventField, EventQueue, EventValue, GameEvent};
 pub use game::{FIXED_SUBSTEP, GameEngine, step_time_scaled};
 pub use observations::{ObservationEntry, ObservationMap, ObservationValue};

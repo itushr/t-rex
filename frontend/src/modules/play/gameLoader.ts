@@ -53,7 +53,17 @@ export async function loadGameInstance(
     const mod = await ready;
     const create = mod[factory];
     if (typeof create !== "function") return null;
-    return create() as WasmGameInstance;
+
+    const game = create() as WasmGameInstance;
+    if (config.features) {
+      const err = game.setFeatures(config.features);
+      if (err) console.error(`Invalid features spec for "${config.id}":`, err);
+    }
+    if (config.state) {
+      const err = game.setState(config.state);
+      if (err) console.error(`Invalid state spec for "${config.id}":`, err);
+    }
+    return game;
   } catch {
     return null;
   }
