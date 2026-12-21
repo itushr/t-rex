@@ -8,9 +8,9 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tracing::error;
 
+use crate::apis::train::handler::{execute_training, EngineTrainRequest};
 use crate::app::AppState;
 use crate::middleware::auth::AuthUser;
-use crate::modules::train::handler::{execute_training, EngineTrainRequest};
 use crate::utils::game::normalize_game_name;
 use crate::utils::model::normalize_train_model_type;
 use crate::utils::storage_key::make_r2_key;

@@ -1,9 +1,9 @@
+mod apis;
 mod app;
 mod brand;
 mod config;
 mod middleware;
 mod ml;
-mod modules;
 mod routes;
 mod storage;
 mod utils;
