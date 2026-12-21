@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from "react";
 import { dispatchInputPress, dispatchInputRelease } from "./dispatchInput";
-import type { MouseBinding, WasmGameInstance } from "./types";
+import type { WasmGameInstance } from "../../components/modules/gameTypes";
+import type { MouseBinding } from "../../components/modules/inputTypes";
 
 interface MouseControllerProps {
   gameRef: RefObject<WasmGameInstance | null>;

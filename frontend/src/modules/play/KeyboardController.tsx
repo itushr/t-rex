@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from "react";
 import { dispatchInputPress, dispatchInputRelease } from "./dispatchInput";
-import type { KeyboardBinding, WasmGameInstance } from "./types";
+import type { WasmGameInstance } from "../../components/modules/gameTypes";
+import type { KeyboardBinding } from "../../components/modules/inputTypes";
 
 interface KeyboardControllerProps {
   gameRef: RefObject<WasmGameInstance | null>;

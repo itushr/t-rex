@@ -16,6 +16,7 @@ const Visualizer = lazy(() => import("./pages/Visualizer"));
 const Train = lazy(() => import("./pages/Train"));
 const PlayGame = lazy(() => import("./pages/PlayGame"));
 const Play = lazy(() => import("./modules/play/page"));
+const ReinforcementLab = lazy(() => import("./modules/reinforcement/page"));
 const Trex = lazy(() => import("./pages/Trex"));
 
 function LoadingFallback() {
@@ -95,6 +96,8 @@ export function App() {
           <Route path="/setup" element={<Setup />} />
           <Route path="/t-rex" element={<Trex />} />
           <Route path="/play/:gameId" element={<Play />} />
+          <Route path="/lab/reinforcement" element={<ReinforcementLab />} />
+          <Route path="/lab/reinforecement" element={<ReinforcementLab />} />
           <Route path="/playgame" element={<PlayGameRoute />} />
           <Route path="/playgame/:gameId" element={<PlayGameRoute />} />
           <Route path="/dashboard" element={<Dashboard isLocal={false} />} />

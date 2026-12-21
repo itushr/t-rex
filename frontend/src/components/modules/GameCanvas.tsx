@@ -1,9 +1,9 @@
 import type { RefObject } from "react";
-import type { PlayCanvasConfig } from "./types";
+import type { ModuleCanvasConfig } from "./gameTypes";
 
 interface GameCanvasProps {
   canvasRef: RefObject<HTMLCanvasElement | null>;
-  config?: PlayCanvasConfig;
+  config?: ModuleCanvasConfig;
 }
 
 export function GameCanvas({ canvasRef, config }: GameCanvasProps) {

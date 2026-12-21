@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from "react";
+import type { WasmGameInstance } from "../../components/modules/gameTypes";
+import type { TouchBinding, TouchGesture, TouchZone } from "../../components/modules/inputTypes";
 import { dispatchInputPress, dispatchInputRelease } from "./dispatchInput";
-import type { TouchBinding, TouchGesture, TouchZone, WasmGameInstance } from "./types";
 
 interface TouchControllerProps {
   gameRef: RefObject<WasmGameInstance | null>;
@@ -14,47 +15,29 @@ function matchesZone(touch: Touch, rect: DOMRect, zone: TouchZone = "any"): bool
   if (zone === "any" || rect.width <= 0 || rect.height <= 0) return true;
   const rx = (touch.clientX - rect.left) / rect.width;
   const ry = (touch.clientY - rect.top) / rect.height;
-  switch (zone) {
-    case "left":
-      return rx < 0.5;
-    case "right":
-      return rx >= 0.5;
-    case "top":
-      return ry < 0.5;
-    case "bottom":
-      return ry >= 0.5;
-  }
+  if (zone === "left") return rx < 0.5;
+  if (zone === "right") return rx >= 0.5;
+  if (zone === "top") return ry < 0.5;
+  return ry >= 0.5;
 }
 
 export function TouchController({ gameRef, surfaceRef, bindings = [] }: TouchControllerProps) {
   useEffect(() => {
     const surface = surfaceRef.current;
     if (!surface || !bindings.length) return;
-
-    const tracked = new Map<
-      number,
-      { startX: number; startY: number; swiped: boolean; active: TouchBinding[] }
-    >();
+    const tracked = new Map<number, { startX: number; startY: number; swiped: boolean; active: TouchBinding[] }>();
 
     const onTouchStart = (e: TouchEvent) => {
       e.preventDefault();
       const game = gameRef.current;
       if (!game) return;
       const rect = surface.getBoundingClientRect();
-
       for (const touch of Array.from(e.changedTouches)) {
         const matched = bindings.filter(
           (b) => (b.gesture === "tap" || b.gesture === "hold") && matchesZone(touch, rect, b.zone)
         );
-        for (const binding of matched) {
-          dispatchInputPress(game, binding);
-        }
-        tracked.set(touch.identifier, {
-          startX: touch.clientX,
-          startY: touch.clientY,
-          swiped: false,
-          active: [...matched],
-        });
+        for (const binding of matched) dispatchInputPress(game, binding);
+        tracked.set(touch.identifier, { startX: touch.clientX, startY: touch.clientY, swiped: false, active: [...matched] });
       }
     };
 
@@ -63,28 +46,16 @@ export function TouchController({ gameRef, surfaceRef, bindings = [] }: TouchCon
       const game = gameRef.current;
       if (!game) return;
       const rect = surface.getBoundingClientRect();
-
       for (const touch of Array.from(e.changedTouches)) {
         const state = tracked.get(touch.identifier);
         if (!state || state.swiped) continue;
-
         const dx = touch.clientX - state.startX;
         const dy = touch.clientY - state.startY;
         if (Math.hypot(dx, dy) < SWIPE_THRESHOLD_PX) continue;
-
         const gesture: TouchGesture =
-          Math.abs(dx) > Math.abs(dy)
-            ? dx > 0
-              ? "swipe-right"
-              : "swipe-left"
-            : dy > 0
-              ? "swipe-down"
-              : "swipe-up";
-
+          Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "swipe-right" : "swipe-left") : dy > 0 ? "swipe-down" : "swipe-up";
         state.swiped = true;
-        const matched = bindings.filter(
-          (b) => b.gesture === gesture && matchesZone(touch, rect, b.zone)
-        );
+        const matched = bindings.filter((b) => b.gesture === gesture && matchesZone(touch, rect, b.zone));
         for (const binding of matched) {
           dispatchInputPress(game, binding);
           state.active.push(binding);
@@ -98,11 +69,7 @@ export function TouchController({ gameRef, surfaceRef, bindings = [] }: TouchCon
         const state = tracked.get(touch.identifier);
         if (!state) continue;
         tracked.delete(touch.identifier);
-        if (game) {
-          for (const binding of state.active) {
-            dispatchInputRelease(game, binding);
-          }
-        }
+        if (game) for (const binding of state.active) dispatchInputRelease(game, binding);
       }
     };
 

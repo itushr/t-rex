@@ -1,7 +1,6 @@
+import type { ModuleControlsConfig } from "./inputTypes";
+
 export type GameLifecycleStatus = "waiting" | "playing" | "paused" | "game_over";
-
-export type LifecycleCommand = "start" | "pause" | "resume" | "restart" | "togglePause";
-
 export type DerivedValue = number | boolean | string;
 
 export interface DerivedDiscreteCase {
@@ -68,67 +67,33 @@ export interface WasmGameInstance {
   destroy: () => void;
 }
 
-export interface InputAction {
-  readonly control?: string;
-  readonly mode?: "trigger" | "hold";
-  readonly release?: string;
-  readonly onGameOver?: "restart";
-  readonly onPaused?: "resume";
-  readonly lifecycle?: LifecycleCommand;
-  readonly when?: readonly GameLifecycleStatus[];
-}
-
-export interface KeyboardBinding extends InputAction {
-  readonly codes: readonly string[];
-  readonly preventDefault?: boolean;
-}
-
-export interface MouseBinding extends InputAction {
-  readonly buttons: readonly number[];
-  readonly preventDefault?: boolean;
-}
-
-export type TouchGesture =
-  | "tap"
-  | "hold"
-  | "swipe-up"
-  | "swipe-down"
-  | "swipe-left"
-  | "swipe-right";
-
-export type TouchZone = "any" | "left" | "right" | "top" | "bottom";
-
-export interface TouchBinding extends InputAction {
-  readonly gesture: TouchGesture;
-  readonly zone?: TouchZone;
-}
-
-export interface PlayControlsConfig {
-  readonly keyboard?: readonly KeyboardBinding[];
-  readonly mouse?: readonly MouseBinding[];
-  readonly touch?: readonly TouchBinding[];
-}
-
-export interface PlayCanvasConfig {
+export interface ModuleCanvasConfig {
   readonly background?: string;
   readonly pixelated?: boolean;
   readonly invertClass?: string;
 }
 
-export interface PlayWasmConfig {
+export interface ModuleWasmConfig {
   readonly path: string;
   readonly factory: string;
 }
 
-export interface PlayGameConfig {
+export interface ModuleGameRLConfig {
+  readonly tickMs?: number;
+  readonly restartDelayMs?: number;
+}
+
+export interface ModuleGameConfig {
   readonly id: string;
   readonly aliases?: readonly string[];
   readonly name: string;
-  readonly wasm?: PlayWasmConfig | null;
+  readonly wasm?: ModuleWasmConfig | null;
   readonly settings?: Readonly<Record<string, boolean | number | string>>;
-  readonly canvas?: PlayCanvasConfig;
+  readonly canvas?: ModuleCanvasConfig;
+  readonly actions?: readonly string[];
+  readonly rl?: ModuleGameRLConfig;
   readonly features?: DerivedSpecMap;
   readonly state?: DerivedSpecMap;
   readonly rewards?: RewardPolicySpec;
-  readonly controls: PlayControlsConfig;
+  readonly controls: ModuleControlsConfig;
 }

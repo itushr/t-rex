@@ -1,4 +1,5 @@
-import type { InputAction, LifecycleCommand, WasmGameInstance } from "./types";
+import type { WasmGameInstance } from "../../components/modules/gameTypes";
+import type { InputAction, LifecycleCommand } from "../../components/modules/inputTypes";
 
 function runLifecycleCommand(game: WasmGameInstance, command: LifecycleCommand): void {
   const status = game.lifecycle.status();

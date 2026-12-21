@@ -1,35 +1,39 @@
-import { GAMES } from "../../consts/games";
-import type { PlayGameConfig, WasmGameInstance } from "./types";
+import { MODELS } from "../../consts/models";
+import type { ModelLearningType, ModuleModelConfig, WasmRLAgentInstance } from "./modelTypes";
 
 const wasmModules = import.meta.glob<Record<string, unknown>>("../../wasm/**/*.js");
 const initCache = new Map<string, Promise<Record<string, unknown>>>();
 
 function getWasmImporter(
-  config: PlayGameConfig
+  config: ModuleModelConfig
 ): (() => Promise<Record<string, unknown>>) | null {
   const rawPath = config.wasm?.path?.replace(/^\/+/, "");
   if (!rawPath) return null;
   return wasmModules[`../../wasm/${rawPath}`] ?? null;
 }
 
-export function resolveGame(rawId?: string): PlayGameConfig | undefined {
+export function resolveModel(
+  rawId?: string | null,
+  type?: ModelLearningType
+): ModuleModelConfig | undefined {
   const key = (rawId ?? "").trim().toLowerCase();
   if (!key) return undefined;
-
-  const list = Object.values(GAMES) as readonly PlayGameConfig[];
-  return list.find(
-    (g) => g.id === key || g.aliases?.some((alias) => alias.toLowerCase() === key)
-  );
+  const list = Object.values(MODELS) as readonly ModuleModelConfig[];
+  return list.find((m) => {
+    if (type && m.type !== type) return false;
+    return m.id === key || m.aliases?.some((a) => a.toLowerCase() === key);
+  });
 }
 
-export function hasGameWasm(config: PlayGameConfig | undefined): boolean {
+export function hasModelWasm(config: ModuleModelConfig | undefined): boolean {
   if (!config) return false;
   return getWasmImporter(config) !== null;
 }
 
-export async function loadGameInstance(
-  config: PlayGameConfig
-): Promise<WasmGameInstance | null> {
+export async function loadRLModelInstance(
+  config: ModuleModelConfig,
+  options: Record<string, unknown> = {}
+): Promise<WasmRLAgentInstance | null> {
   const importer = getWasmImporter(config);
   const factory = config.wasm?.factory;
   if (!importer || !factory) return null;
@@ -54,20 +58,7 @@ export async function loadGameInstance(
     const create = mod[factory];
     if (typeof create !== "function") return null;
 
-    const game = create() as WasmGameInstance;
-    if (config.features) {
-      const err = game.setFeatures(config.features);
-      if (err) console.error(`Invalid features spec for "${config.id}":`, err);
-    }
-    if (config.state) {
-      const err = game.setState(config.state);
-      if (err) console.error(`Invalid state spec for "${config.id}":`, err);
-    }
-    if (config.rewards) {
-      const err = game.setRewards(config.rewards);
-      if (err) console.error(`Invalid rewards spec for "${config.id}":`, err);
-    }
-    return game;
+    return create({ ...(config.params ?? {}), ...options }) as WasmRLAgentInstance;
   } catch {
     return null;
   }

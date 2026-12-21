@@ -1,18 +1,18 @@
 import { useRef } from "react";
 import { useParams } from "react-router";
+import { GameCanvas } from "../../components/modules/GameCanvas";
+import { resolveGame } from "../../components/modules/gameLoader";
+import { useWasmGame } from "../../components/modules/useWasmGame";
 import { NotFound } from "../../pages/NotFound";
-import { GameCanvas } from "./GameCanvas";
-import { resolveGame } from "./gameLoader";
 import { KeyboardController } from "./KeyboardController";
 import { MouseController } from "./MouseController";
 import { TouchController } from "./TouchController";
-import { usePlayGame } from "./usePlayGame";
 
 export function PlayPage() {
   const { gameId } = useParams();
   const config = resolveGame(gameId);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const { gameRef, missing } = usePlayGame(config, canvasRef);
+  const { gameRef, missing } = useWasmGame(config, canvasRef);
 
   if (!config || missing) return <NotFound />;
 
