@@ -1,11 +1,14 @@
 import type { ModuleGameConfig } from "../../components/modules/gameTypes";
 import { getDefaultModelParams, isParamField } from "../../components/modules/modelLoader";
 import type { ModelParamPrimitive, ModuleModelConfig } from "../../components/modules/modelTypes";
+import { stateSpecToDrafts, type StateEntryDraft } from "./stateTypes";
+import { validateStateEntries } from "./stateValidation";
 
 export interface ReinforcementConfigState {
   modelId: string;
   params: Record<string, ModelParamPrimitive>;
   actions: string[];
+  states: StateEntryDraft[];
   gameSettings: Record<string, boolean | number | string>;
 }
 
@@ -17,6 +20,7 @@ export function buildDefaultReinforcementConfig(
     modelId: modelConfig?.id ?? "",
     params: getDefaultModelParams(modelConfig),
     actions: [...(gameConfig?.actions ?? [])],
+    states: stateSpecToDrafts(gameConfig?.state),
     gameSettings: { ...(gameConfig?.settings ?? {}) },
   };
 }
@@ -38,7 +42,8 @@ function checkNumber(
 export function validateReinforcementConfig(
   draft: ReinforcementConfigState,
   modelConfig: ModuleModelConfig | undefined,
-  gameConfig: ModuleGameConfig | undefined
+  gameConfig: ModuleGameConfig | undefined,
+  knownVars?: ReadonlySet<string>
 ): string | null {
   if (!modelConfig) return "Select a valid model";
   if ((gameConfig?.actions?.length ?? 0) > 0 && draft.actions.length === 0) {
@@ -59,6 +64,9 @@ export function validateReinforcementConfig(
     const err = checkNumber(meta?.label ?? key, draft.gameSettings[key], meta?.range, meta?.integer);
     if (err) return err;
   }
+
+  const stateErr = validateStateEntries(draft.states, knownVars).globalError;
+  if (stateErr) return stateErr;
 
   return null;
 }

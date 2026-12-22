@@ -33,7 +33,7 @@ export function ReinforcementPage() {
   const [isConfigOpen, setIsConfigOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  const { config, applyConfig, soundEnabled, toggleSound } = useReinforcementConfig({
+  const { config, applyConfig, soundEnabled, toggleSound, knownVars } = useReinforcementConfig({
     modelConfig, gameConfig, gameRef: game.gameRef, agentRef: model.agentRef,
     gameReady: game.ready, modelReady: model.ready, setSearchParams,
   });
@@ -86,7 +86,7 @@ export function ReinforcementPage() {
       />
       <ReinforcementConfigModal
         isOpen={isConfigOpen} onClose={() => setIsConfigOpen(false)} config={config}
-        onApply={applyConfig} modelConfig={modelConfig} gameConfig={gameConfig}
+        onApply={applyConfig} modelConfig={modelConfig} gameConfig={gameConfig} knownVars={knownVars}
       />
     </>
   );

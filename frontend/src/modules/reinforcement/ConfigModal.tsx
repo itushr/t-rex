@@ -13,15 +13,16 @@ interface ReinforcementConfigModalProps {
   isOpen: boolean;
   onClose: () => void;
   config: ReinforcementConfigState;
-  onApply: (next: ReinforcementConfigState) => void;
+  onApply: (next: ReinforcementConfigState) => string | null;
   modelConfig: ModuleModelConfig | undefined;
   gameConfig: ModuleGameConfig | undefined;
+  knownVars?: ReadonlySet<string>;
 }
 
 const BTN_CLS = "p-1.5 text-neutral-400 hover:text-white rounded-md hover:bg-neutral-800 transition-colors cursor-pointer";
 
 export function ReinforcementConfigModal({
-  isOpen, onClose, config, onApply, modelConfig, gameConfig,
+  isOpen, onClose, config, onApply, modelConfig, gameConfig, knownVars,
 }: ReinforcementConfigModalProps) {
   const [draft, setDraft] = useState<ReinforcementConfigState>(config);
   const [error, setError] = useState<string | null>(null);
@@ -44,8 +45,8 @@ export function ReinforcementConfigModal({
   };
 
   const optionTabs = useMemo(
-    () => buildReinforcementConfigTabs(draft, (n) => { setError(null); setDraft(n); }, handleSelectModel, modelConfig, gameConfig),
-    [draft, modelConfig, gameConfig]
+    () => buildReinforcementConfigTabs(draft, (n) => { setError(null); setDraft(n); }, handleSelectModel, modelConfig, gameConfig, knownVars),
+    [draft, modelConfig, gameConfig, knownVars]
   );
 
   useEffect(() => {
@@ -59,10 +60,11 @@ export function ReinforcementConfigModal({
     const activeModel = resolveModel(draft.modelId, "reinforcement") ?? modelConfig;
     const err = hasInvalid
       ? "Fix invalid values before applying"
-      : validateReinforcementConfig(draft, activeModel, gameConfig);
+      : validateReinforcementConfig(draft, activeModel, gameConfig, knownVars);
     if (err) return void setError(err);
+    const applyErr = onApply(draft);
+    if (applyErr) return void setError(applyErr);
     setError(null);
-    onApply(draft);
     onClose();
   };
 

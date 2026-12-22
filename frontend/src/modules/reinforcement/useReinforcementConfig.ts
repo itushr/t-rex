@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { SetURLSearchParams } from "react-router";
 import type { ModuleGameConfig, WasmGameInstance } from "../../components/modules/gameTypes";
 import type { ModuleModelConfig, WasmRLAgentInstance } from "../../components/modules/modelTypes";
 import { buildDefaultReinforcementConfig, type ReinforcementConfigState } from "./configTypes";
+import { draftsToStateSpec } from "./stateTypes";
 
 interface UseReinforcementConfigArgs {
   modelConfig: ModuleModelConfig | undefined;
@@ -41,6 +42,13 @@ export function useReinforcementConfig({
   }, [gameReady, gameRef, config.gameSettings]);
 
   useEffect(() => {
+    const game = gameRef.current;
+    if (!gameReady || !game) return;
+    const err = game.setState(draftsToStateSpec(config.states));
+    if (err) console.error("Failed to apply state spec:", err);
+  }, [gameReady, gameRef, config.states]);
+
+  useEffect(() => {
     const agent = agentRef.current;
     if (!modelReady || !agent) return;
     agent.updateConfig({
@@ -49,19 +57,32 @@ export function useReinforcementConfig({
     });
   }, [modelReady, agentRef, config.params, config.actions]);
 
+  const knownVars = useMemo(() => {
+    const vars = new Set<string>();
+    const game = gameRef.current;
+    if (gameReady && game) {
+      for (const k of Object.keys(game.observations)) vars.add(k);
+      for (const k of game.featureKeys()) vars.add(k);
+    }
+    for (const k of Object.keys(gameConfig?.features ?? {})) vars.add(k);
+    return vars;
+  }, [gameReady, gameRef, gameConfig?.features]);
+
   const applyConfig = useCallback(
-    (next: ReinforcementConfigState) => {
+    (next: ReinforcementConfigState): string | null => {
+      const game = gameRef.current;
+      if (gameReady && game) {
+        const stateErr = game.setState(draftsToStateSpec(next.states));
+        if (stateErr) return stateErr;
+      }
       if (next.modelId && next.modelId !== modelConfig?.id) {
         pendingModelOverrideRef.current = next;
-        setSearchParams((prev) => {
-          const updated = new URLSearchParams(prev);
-          updated.set("model", next.modelId);
-          return updated;
-        });
+        setSearchParams((prev) => { const u = new URLSearchParams(prev); u.set("model", next.modelId); return u; });
       }
       setConfig(next);
+      return null;
     },
-    [modelConfig?.id, setSearchParams]
+    [gameReady, gameRef, modelConfig?.id, setSearchParams]
   );
 
   const soundEnabled = Boolean(config.gameSettings.sound ?? true);
@@ -72,5 +93,5 @@ export function useReinforcementConfig({
     }));
   }, []);
 
-  return { config, applyConfig, soundEnabled, toggleSound };
+  return { config, applyConfig, soundEnabled, toggleSound, knownVars };
 }

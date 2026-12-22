@@ -1,16 +1,19 @@
+import { createElement } from "react";
 import type { ModuleGameConfig } from "../../components/modules/gameTypes";
 import { listModels, resolveModel } from "../../components/modules/modelLoader";
 import type { ModuleModelConfig } from "../../components/modules/modelTypes";
 import type { ModalOption, ModalTabDefinition } from "../../types/modalOptions";
 import { buildGameSettingOptions, buildModelParamOption } from "./buildConfigOptions";
 import type { ReinforcementConfigState } from "./configTypes";
+import { StatesTabEditor } from "./StatesTabEditor";
 
 export function buildReinforcementConfigTabs(
   draft: ReinforcementConfigState,
   onChange: (next: ReinforcementConfigState) => void,
   onSelectModel: (modelId: string) => void,
   fallbackModel: ModuleModelConfig | undefined,
-  gameConfig: ModuleGameConfig | undefined
+  gameConfig: ModuleGameConfig | undefined,
+  knownVars?: ReadonlySet<string>
 ): ModalTabDefinition[] {
   const rlModels = listModels("reinforcement");
   const activeModel = resolveModel(draft.modelId, "reinforcement") ?? fallbackModel;
@@ -51,11 +54,23 @@ export function buildReinforcementConfigTabs(
     },
   }));
 
+  const statesTabOption: ModalOption = {
+    id: "states-editor",
+    type: "custom",
+    content: {
+      node: createElement(StatesTabEditor, {
+        states: draft.states,
+        knownVars,
+        onChange: (states) => onChange({ ...draft, states }),
+      }),
+    },
+  };
+
   const tabs: ModalTabDefinition[] = [
     { id: "parameters", name: "Parameters", options: paramOptions },
     { id: "rewards", name: "Rewards", options: [] },
     { id: "actions", name: "Actions", options: actionOptions },
-    { id: "states", name: "States", options: [] },
+    { id: "states", name: "States", options: [statesTabOption] },
   ];
 
   const gameOptions = buildGameSettingOptions(gameConfig, draft, onChange);
