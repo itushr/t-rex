@@ -1,6 +1,8 @@
 import type { ModuleGameConfig } from "../../components/modules/gameTypes";
 import { getDefaultModelParams, isParamField } from "../../components/modules/modelLoader";
 import type { ModelParamPrimitive, ModuleModelConfig } from "../../components/modules/modelTypes";
+import { rewardPolicyToDrafts, type RewardRuleDraft } from "./rewardTypes";
+import { validateRewardRules } from "./rewardValidation";
 import { stateSpecToDrafts, type StateEntryDraft } from "./stateTypes";
 import { validateStateEntries } from "./stateValidation";
 
@@ -9,6 +11,7 @@ export interface ReinforcementConfigState {
   params: Record<string, ModelParamPrimitive>;
   actions: string[];
   states: StateEntryDraft[];
+  rewards: RewardRuleDraft[];
   gameSettings: Record<string, boolean | number | string>;
 }
 
@@ -21,8 +24,21 @@ export function buildDefaultReinforcementConfig(
     params: getDefaultModelParams(modelConfig),
     actions: [...(gameConfig?.actions ?? [])],
     states: stateSpecToDrafts(gameConfig?.state),
+    rewards: rewardPolicyToDrafts(gameConfig?.rewards),
     gameSettings: { ...(gameConfig?.settings ?? {}) },
   };
+}
+
+export function buildRewardVarScope(
+  baseVars: ReadonlySet<string> | undefined,
+  states: readonly StateEntryDraft[]
+): Set<string> | undefined {
+  if (!baseVars || baseVars.size === 0) return undefined;
+  const scoped = new Set(baseVars);
+  for (const s of states) {
+    if (s.enabled && s.key.trim()) scoped.add(s.key.trim());
+  }
+  return scoped;
 }
 
 function checkNumber(
@@ -46,9 +62,7 @@ export function validateReinforcementConfig(
   knownVars?: ReadonlySet<string>
 ): string | null {
   if (!modelConfig) return "Select a valid model";
-  if ((gameConfig?.actions?.length ?? 0) > 0 && draft.actions.length === 0) {
-    return "Select at least one action";
-  }
+  if ((gameConfig?.actions?.length ?? 0) > 0 && draft.actions.length === 0) return "Select at least one action";
 
   for (const [key, entry] of Object.entries(modelConfig.params ?? {})) {
     const field = isParamField(entry) ? entry : null;
@@ -68,5 +82,6 @@ export function validateReinforcementConfig(
   const stateErr = validateStateEntries(draft.states, knownVars).globalError;
   if (stateErr) return stateErr;
 
-  return null;
+  const rewardVars = buildRewardVarScope(knownVars, draft.states);
+  return validateRewardRules(draft.rewards, rewardVars).globalError;
 }

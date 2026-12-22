@@ -4,7 +4,8 @@ import { listModels, resolveModel } from "../../components/modules/modelLoader";
 import type { ModuleModelConfig } from "../../components/modules/modelTypes";
 import type { ModalOption, ModalTabDefinition } from "../../types/modalOptions";
 import { buildGameSettingOptions, buildModelParamOption } from "./buildConfigOptions";
-import type { ReinforcementConfigState } from "./configTypes";
+import { buildRewardVarScope, type ReinforcementConfigState } from "./configTypes";
+import { RewardsTabEditor } from "./RewardsTabEditor";
 import { StatesTabEditor } from "./StatesTabEditor";
 
 export function buildReinforcementConfigTabs(
@@ -54,6 +55,19 @@ export function buildReinforcementConfigTabs(
     },
   }));
 
+  const rewardVars = buildRewardVarScope(knownVars, draft.states);
+  const rewardsTabOption: ModalOption = {
+    id: "rewards-editor",
+    type: "custom",
+    content: {
+      node: createElement(RewardsTabEditor, {
+        rewards: draft.rewards,
+        knownVars: rewardVars,
+        onChange: (rewards) => onChange({ ...draft, rewards }),
+      }),
+    },
+  };
+
   const statesTabOption: ModalOption = {
     id: "states-editor",
     type: "custom",
@@ -68,14 +82,12 @@ export function buildReinforcementConfigTabs(
 
   const tabs: ModalTabDefinition[] = [
     { id: "parameters", name: "Parameters", options: paramOptions },
-    { id: "rewards", name: "Rewards", options: [] },
+    { id: "rewards", name: "Rewards", options: [rewardsTabOption] },
     { id: "actions", name: "Actions", options: actionOptions },
     { id: "states", name: "States", options: [statesTabOption] },
   ];
 
   const gameOptions = buildGameSettingOptions(gameConfig, draft, onChange);
-  if (gameOptions.length > 0) {
-    tabs.push({ id: "game", name: gameConfig?.name ?? "Game", options: gameOptions });
-  }
+  if (gameOptions.length > 0) tabs.push({ id: "game", name: gameConfig?.name ?? "Game", options: gameOptions });
   return tabs;
 }

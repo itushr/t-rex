@@ -3,6 +3,7 @@ import type { SetURLSearchParams } from "react-router";
 import type { ModuleGameConfig, WasmGameInstance } from "../../components/modules/gameTypes";
 import type { ModuleModelConfig, WasmRLAgentInstance } from "../../components/modules/modelTypes";
 import { buildDefaultReinforcementConfig, type ReinforcementConfigState } from "./configTypes";
+import { draftsToRewardPolicy } from "./rewardTypes";
 import { draftsToStateSpec } from "./stateTypes";
 
 interface UseReinforcementConfigArgs {
@@ -39,14 +40,11 @@ export function useReinforcementConfig({
     for (const [k, v] of Object.entries(config.gameSettings)) {
       if (k !== "rendering") game.settings[k] = v;
     }
-  }, [gameReady, gameRef, config.gameSettings]);
-
-  useEffect(() => {
-    const game = gameRef.current;
-    if (!gameReady || !game) return;
-    const err = game.setState(draftsToStateSpec(config.states));
-    if (err) console.error("Failed to apply state spec:", err);
-  }, [gameReady, gameRef, config.states]);
+    const stateErr = game.setState(draftsToStateSpec(config.states));
+    if (stateErr) console.error("Failed to apply state spec:", stateErr);
+    const rewardErr = game.setRewards(draftsToRewardPolicy(config.rewards));
+    if (rewardErr) console.error("Failed to apply rewards spec:", rewardErr);
+  }, [gameReady, gameRef, config.gameSettings, config.states, config.rewards]);
 
   useEffect(() => {
     const agent = agentRef.current;
@@ -74,6 +72,8 @@ export function useReinforcementConfig({
       if (gameReady && game) {
         const stateErr = game.setState(draftsToStateSpec(next.states));
         if (stateErr) return stateErr;
+        const rewardErr = game.setRewards(draftsToRewardPolicy(next.rewards));
+        if (rewardErr) { game.setState(draftsToStateSpec(config.states)); return rewardErr; }
       }
       if (next.modelId && next.modelId !== modelConfig?.id) {
         pendingModelOverrideRef.current = next;
@@ -82,7 +82,7 @@ export function useReinforcementConfig({
       setConfig(next);
       return null;
     },
-    [gameReady, gameRef, modelConfig?.id, setSearchParams]
+    [gameReady, gameRef, config.states, modelConfig?.id, setSearchParams]
   );
 
   const soundEnabled = Boolean(config.gameSettings.sound ?? true);
