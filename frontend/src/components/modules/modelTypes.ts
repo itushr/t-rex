@@ -1,6 +1,26 @@
 import type { ModuleWasmConfig } from "./gameTypes";
 
 export type ModelLearningType = "reinforcement" | "supervised" | "unsupervised";
+export type ModelParamPrimitive = boolean | number | string;
+
+export interface ModelParamChoice {
+  readonly value: string;
+  readonly desc: string;
+}
+
+export interface ModelParamField {
+  readonly default: ModelParamPrimitive;
+  readonly type: "number" | "toggle" | "select";
+  readonly label?: string;
+  readonly subtitle?: string;
+  readonly range?: readonly [number | undefined, number | undefined];
+  readonly step?: number | "any";
+  readonly integer?: boolean;
+  readonly options?: readonly ModelParamChoice[];
+}
+
+export type ModelParamEntry = ModelParamPrimitive | ModelParamField;
+export type ModelParamsSchema = Readonly<Record<string, ModelParamEntry>>;
 
 export interface ModuleModelSaveConfig {
   readonly modelType: string;
@@ -13,7 +33,7 @@ export interface ModuleModelConfig {
   readonly type: ModelLearningType;
   readonly aliases?: readonly string[];
   readonly wasm?: ModuleWasmConfig | null;
-  readonly params?: Readonly<Record<string, boolean | number | string>>;
+  readonly params?: ModelParamsSchema;
   readonly save?: ModuleModelSaveConfig;
 }
 

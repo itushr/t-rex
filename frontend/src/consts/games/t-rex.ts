@@ -4,6 +4,12 @@ export const TREX_GAME = {
   aliases: ["trex", "dino"],
   wasm: { path: "t-rex/t-rex.js", factory: "createTrexGame" },
   settings: { rendering: true, sound: true, speed: 1.0, cactus: true, bird: true, nightMode: true },
+  settingsMeta: {
+    speed: { label: "Game Speed", subtitle: "Simulation speed multiplier", range: [0.1, 10], step: 0.1 },
+    cactus: { label: "Cactus" },
+    bird: { label: "Bird" },
+    nightMode: { label: "Night Mode" },
+  },
   canvas: { background: "#f7f7f7", pixelated: true, invertClass: "inverted" },
   actions: ["stand", "jump", "duck"],
   rl: { tickMs: 50, restartDelayMs: 300 },

@@ -1,5 +1,12 @@
 import { MODELS } from "../../consts/models";
-import type { ModelLearningType, ModuleModelConfig, WasmRLAgentInstance } from "./modelTypes";
+import type {
+  ModelLearningType,
+  ModelParamEntry,
+  ModelParamField,
+  ModelParamPrimitive,
+  ModuleModelConfig,
+  WasmRLAgentInstance,
+} from "./modelTypes";
 
 const wasmModules = import.meta.glob<Record<string, unknown>>("../../wasm/**/*.js");
 const initCache = new Map<string, Promise<Record<string, unknown>>>();
@@ -12,17 +19,35 @@ function getWasmImporter(
   return wasmModules[`../../wasm/${rawPath}`] ?? null;
 }
 
+export function isParamField(entry: ModelParamEntry): entry is ModelParamField {
+  return typeof entry === "object" && entry !== null && "default" in entry;
+}
+
+export function getDefaultModelParams(
+  config: ModuleModelConfig | undefined
+): Record<string, ModelParamPrimitive> {
+  const out: Record<string, ModelParamPrimitive> = {};
+  if (!config?.params) return out;
+  for (const [key, entry] of Object.entries(config.params)) {
+    out[key] = isParamField(entry) ? entry.default : entry;
+  }
+  return out;
+}
+
+export function listModels(type?: ModelLearningType): ModuleModelConfig[] {
+  const list = Object.values(MODELS) as readonly ModuleModelConfig[];
+  return type ? list.filter((m) => m.type === type) : [...list];
+}
+
 export function resolveModel(
   rawId?: string | null,
   type?: ModelLearningType
 ): ModuleModelConfig | undefined {
   const key = (rawId ?? "").trim().toLowerCase();
   if (!key) return undefined;
-  const list = Object.values(MODELS) as readonly ModuleModelConfig[];
-  return list.find((m) => {
-    if (type && m.type !== type) return false;
-    return m.id === key || m.aliases?.some((a) => a.toLowerCase() === key);
-  });
+  return listModels(type).find(
+    (m) => m.id === key || m.aliases?.some((a) => a.toLowerCase() === key)
+  );
 }
 
 export function hasModelWasm(config: ModuleModelConfig | undefined): boolean {
@@ -58,7 +83,7 @@ export async function loadRLModelInstance(
     const create = mod[factory];
     if (typeof create !== "function") return null;
 
-    return create({ ...(config.params ?? {}), ...options }) as WasmRLAgentInstance;
+    return create({ ...getDefaultModelParams(config), ...options }) as WasmRLAgentInstance;
   } catch {
     return null;
   }

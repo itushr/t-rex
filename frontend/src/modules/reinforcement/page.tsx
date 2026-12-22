@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { GameCanvas } from "../../components/modules/GameCanvas";
 import { resolveGame } from "../../components/modules/gameLoader";
@@ -9,35 +9,37 @@ import { DEFAULTS } from "../../consts/defaults";
 import { NotFound } from "../../pages/NotFound";
 import { useDashboardStore } from "../../stores/dashboardStore";
 import { ReinforcementActionPanel } from "./ActionPanel";
+import { ReinforcementConfigModal } from "./ConfigModal";
 import { saveReinforcementModel } from "./saveReinforcementModel";
+import { useReinforcementConfig } from "./useReinforcementConfig";
 import { useReinforcementLoop } from "./useReinforcementLoop";
 
 const EMPTY_ACTIONS: readonly string[] = [];
 
 export function ReinforcementPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const gameConfig = resolveGame(searchParams.get("game"));
   const modelId = searchParams.get("model")?.trim() || DEFAULTS.reinforcementModel;
   const modelConfig = resolveModel(modelId, "reinforcement");
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const actions = useMemo(() => gameConfig?.actions ?? EMPTY_ACTIONS, [gameConfig]);
+  const defaultActions = useMemo(() => gameConfig?.actions ?? EMPTY_ACTIONS, [gameConfig]);
   const game = useWasmGame(gameConfig, canvasRef);
-  const model = useWasmRLModel(modelConfig, actions);
+  const model = useWasmRLModel(modelConfig, defaultActions);
   const isReady = game.ready && model.ready;
 
   const [repeat, setRepeat] = useState(true);
-  const [soundEnabled, setSoundEnabled] = useState(() => Boolean(gameConfig?.settings?.sound ?? true));
+  const [isConfigOpen, setIsConfigOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  useEffect(() => setSoundEnabled(Boolean(gameConfig?.settings?.sound ?? true)), [gameConfig]);
-  useEffect(() => {
-    if (game.gameRef.current) game.gameRef.current.settings.sound = soundEnabled;
-  }, [game.ready, game.gameRef, soundEnabled]);
+  const { config, applyConfig, soundEnabled, toggleSound } = useReinforcementConfig({
+    modelConfig, gameConfig, gameRef: game.gameRef, agentRef: model.agentRef,
+    gameReady: game.ready, modelReady: model.ready, setSearchParams,
+  });
 
   const { tries, restartEpisode } = useReinforcementLoop({
-    gameRef: game.gameRef, agentRef: model.agentRef, gameConfig, actions, repeat, ready: isReady,
+    gameRef: game.gameRef, agentRef: model.agentRef, gameConfig, actions: config.actions, repeat, ready: isReady,
   });
 
   const handleTogglePlayPause = useCallback(() => {
@@ -50,8 +52,8 @@ export function ReinforcementPage() {
     else { inst.resetReward(); inst.lifecycle.start(); }
   }, [game.gameRef, isReady, isSaving, restartEpisode]);
 
-  const handleToggleSound = useCallback(() => setSoundEnabled((prev) => !prev), []);
   const handleToggleRepeat = useCallback(() => setRepeat((prev) => !prev), []);
+  const handleToggleConfig = useCallback(() => setIsConfigOpen((prev) => !prev), []);
 
   const handleSaveModel = useCallback(async () => {
     if (!gameConfig || !modelConfig || !game.gameRef.current || !model.agentRef.current || isSaving) return;
@@ -59,7 +61,8 @@ export function ReinforcementPage() {
     setIsSaving(true);
     try {
       await saveReinforcementModel({
-        gameConfig, modelConfig, game: game.gameRef.current, agent: model.agentRef.current, actions, tries,
+        gameConfig, modelConfig, game: game.gameRef.current, agent: model.agentRef.current,
+        actions: config.actions, tries,
       });
       useDashboardStore.getState().invalidate();
       navigate("/dashboard");
@@ -68,7 +71,7 @@ export function ReinforcementPage() {
     } finally {
       setIsSaving(false);
     }
-  }, [gameConfig, modelConfig, game.gameRef, model.agentRef, actions, tries, isSaving, navigate]);
+  }, [gameConfig, modelConfig, game.gameRef, model.agentRef, config.actions, tries, isSaving, navigate]);
 
   if (!gameConfig || !modelConfig || game.missing || model.missing) return <NotFound />;
 
@@ -76,16 +79,14 @@ export function ReinforcementPage() {
     <>
       <GameCanvas canvasRef={canvasRef} config={gameConfig.canvas} />
       <ReinforcementActionPanel
-        status={game.status}
-        tries={tries}
-        repeat={repeat}
-        soundEnabled={soundEnabled}
-        isLoading={!isReady}
-        isSaving={isSaving}
-        onTogglePlayPause={handleTogglePlayPause}
-        onToggleRepeat={handleToggleRepeat}
-        onToggleSound={handleToggleSound}
-        onSaveModel={handleSaveModel}
+        status={game.status} tries={tries} repeat={repeat} soundEnabled={soundEnabled}
+        isLoading={!isReady} isSaving={isSaving} onTogglePlayPause={handleTogglePlayPause}
+        onToggleRepeat={handleToggleRepeat} onToggleSound={toggleSound}
+        onToggleConfig={handleToggleConfig} onSaveModel={handleSaveModel}
+      />
+      <ReinforcementConfigModal
+        isOpen={isConfigOpen} onClose={() => setIsConfigOpen(false)} config={config}
+        onApply={applyConfig} modelConfig={modelConfig} gameConfig={gameConfig}
       />
     </>
   );

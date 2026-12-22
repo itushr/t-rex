@@ -1,31 +1,17 @@
+import type { DerivedSpecMap, DerivedValue, RewardPolicySpec } from "./derivedTypes";
 import type { ModuleControlsConfig } from "./inputTypes";
 
+export type {
+  DerivedDiscreteCase,
+  DerivedDiscreteSpec,
+  DerivedExprSpec,
+  DerivedSpecMap,
+  DerivedValue,
+  RewardPolicySpec,
+  RewardRuleSpec,
+} from "./derivedTypes";
+
 export type GameLifecycleStatus = "waiting" | "playing" | "paused" | "game_over";
-export type DerivedValue = number | boolean | string;
-
-export interface DerivedDiscreteCase {
-  readonly when: string;
-  readonly value: DerivedValue;
-}
-
-export interface DerivedDiscreteSpec {
-  readonly discrete: readonly DerivedDiscreteCase[];
-  readonly default: DerivedValue;
-}
-
-export type DerivedExprSpec = string | number | boolean | DerivedDiscreteSpec;
-export type DerivedSpecMap = Readonly<Record<string, DerivedExprSpec>>;
-
-export interface RewardRuleSpec {
-  readonly event?: string;
-  readonly when?: string;
-  readonly points: number | string;
-  readonly enabled?: boolean;
-}
-
-export type RewardPolicySpec =
-  | readonly RewardRuleSpec[]
-  | Readonly<Record<string, number | string | RewardRuleSpec>>;
 
 export interface WasmGameInstance {
   id: string;
@@ -83,12 +69,21 @@ export interface ModuleGameRLConfig {
   readonly restartDelayMs?: number;
 }
 
+export interface ModuleSettingMeta {
+  readonly label?: string;
+  readonly subtitle?: string;
+  readonly range?: readonly [number | undefined, number | undefined];
+  readonly step?: number | "any";
+  readonly integer?: boolean;
+}
+
 export interface ModuleGameConfig {
   readonly id: string;
   readonly aliases?: readonly string[];
   readonly name: string;
   readonly wasm?: ModuleWasmConfig | null;
   readonly settings?: Readonly<Record<string, boolean | number | string>>;
+  readonly settingsMeta?: Readonly<Record<string, ModuleSettingMeta>>;
   readonly canvas?: ModuleCanvasConfig;
   readonly actions?: readonly string[];
   readonly rl?: ModuleGameRLConfig;
