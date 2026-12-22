@@ -1,5 +1,6 @@
-import { useState, useRef, useEffect } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { DropdownPortal } from "./DropdownPortal";
 
 export interface TabItem {
   id: string;
@@ -15,18 +16,11 @@ export function TabsDropdown({
 }) {
   const [open, setOpen] = useState(false);
   const active = tabs.find((t) => t.id === activeTab) ?? tabs[0];
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleOutside = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    if (open) window.addEventListener("pointerdown", handleOutside);
-    return () => window.removeEventListener("pointerdown", handleOutside);
-  }, [open]);
+  const triggerRef = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={triggerRef} className="relative">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -35,22 +29,21 @@ export function TabsDropdown({
         <span>{active?.label ?? "Tab"}</span>
         <ChevronDown className={`size-4 text-neutral-400 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
-      {open && (
-        <div className="absolute top-full left-0 mt-1 py-1 min-w-30 bg-[#0f0f11] border border-neutral-800 rounded-lg shadow-xl z-50">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => { onTabChange?.(t.id); setOpen(false); }}
-              className={`w-full text-left px-3 py-1.5 text-xs transition-colors cursor-pointer ${
-                t.id === active?.id ? "text-white font-medium bg-neutral-800" : "text-neutral-400 hover:text-white hover:bg-neutral-800/50"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      )}
+
+      <DropdownPortal open={open} anchorRef={triggerRef} align="left" role="listbox" ariaLabel="Tabs" onClose={close}>
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => { onTabChange?.(t.id); setOpen(false); }}
+            className={`w-full text-left px-3 py-1.5 text-xs transition-colors cursor-pointer whitespace-nowrap ${
+              t.id === active?.id ? "text-white font-medium bg-neutral-800" : "text-neutral-400 hover:text-white hover:bg-neutral-800/50"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </DropdownPortal>
     </div>
   );
 }

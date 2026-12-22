@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, Lock, Minus, Plus } from "lucide-react";
 import { Question } from "@/components/icons/Question";
 import { ActionPanelButton } from "./ActionPanleButton";
+import { DropdownPortal } from "./DropdownPortal";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Switch } from "@/components/ui/switch";
 import type {
@@ -73,28 +74,11 @@ function SelectOptionRow({ content }: { content: ModalSelectContent }) {
   const [open, setOpen] = useState(false);
   const [localValue, setLocalValue] = useState(content.default);
   const containerRef = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
 
   const currentValue = content.value !== undefined ? content.value : localValue;
   const activeChoice =
     content.options.find((opt) => opt.value === currentValue) ?? content.options[0];
-
-  useEffect(() => {
-    if (!open) return;
-    const handlePointerDown = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("pointerdown", handlePointerDown);
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("pointerdown", handlePointerDown);
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [open]);
 
   const handleSelect = (val: string) => {
     if (content.value === undefined) setLocalValue(val);
@@ -130,33 +114,34 @@ function SelectOptionRow({ content }: { content: ModalSelectContent }) {
           />
         </button>
 
-        {open && (
-          <div
-            role="listbox"
-            aria-label={content.title}
-            className="absolute top-full right-0 mt-1 py-1 min-w-30 bg-[#0f0f11] border border-neutral-800 rounded-lg shadow-xl z-50"
-          >
-            {content.options.map((opt) => {
-              const isSelected = opt.value === activeChoice?.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  onClick={() => handleSelect(opt.value)}
-                  className={`w-full text-left px-3 py-1.5 text-xs transition-colors cursor-pointer whitespace-nowrap ${
-                    isSelected
-                      ? "text-white font-medium bg-neutral-800"
-                      : "text-neutral-400 hover:text-white hover:bg-neutral-800/50"
-                  }`}
-                >
-                  {opt.desc}
-                </button>
-              );
-            })}
-          </div>
-        )}
+        <DropdownPortal
+          open={open}
+          anchorRef={containerRef}
+          align="right"
+          role="listbox"
+          ariaLabel={content.title}
+          onClose={close}
+        >
+          {content.options.map((opt) => {
+            const isSelected = opt.value === activeChoice?.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => handleSelect(opt.value)}
+                className={`w-full text-left px-3 py-1.5 text-xs transition-colors cursor-pointer whitespace-nowrap ${
+                  isSelected
+                    ? "text-white font-medium bg-neutral-800"
+                    : "text-neutral-400 hover:text-white hover:bg-neutral-800/50"
+                }`}
+              >
+                {opt.desc}
+              </button>
+            );
+          })}
+        </DropdownPortal>
       </div>
     </div>
   );
