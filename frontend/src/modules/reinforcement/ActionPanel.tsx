@@ -26,10 +26,9 @@ interface ReinforcementActionPanelProps {
   onToggleRepeat: () => void;
   onToggleSound: () => void;
   onToggleConfig: () => void;
+  onToggleVisualizer: () => void;
   onSaveModel: () => void;
 }
-
-const noop = () => {};
 
 export function ReinforcementActionPanel({
   status,
@@ -42,6 +41,7 @@ export function ReinforcementActionPanel({
   onToggleRepeat,
   onToggleSound,
   onToggleConfig,
+  onToggleVisualizer,
   onSaveModel,
 }: ReinforcementActionPanelProps) {
   const navigate = useNavigate();
@@ -80,7 +80,7 @@ export function ReinforcementActionPanel({
             <ActionPanelButton icon={repeat ? <Reload /> : <NoReload />} tooltip="Auto retry" shortcut={["R"]} onClick={onToggleRepeat} />
             <ActionPanelButton icon={soundEnabled ? <Sound size={34} /> : <NoSound size={34} />} tooltip={soundEnabled ? "Disable Sound" : "Enable Sound"} shortcut={["M"]} onClick={onToggleSound} />
             <ActionPanelButton icon={<Setting />} tooltip="Configuration" shortcut={["C"]} onClick={onToggleConfig} />
-            <ActionPanelButton icon={<Chip />} tooltip="Visualizer" shortcut={["V"]} onClick={noop} />
+            <ActionPanelButton icon={<Chip />} tooltip="Visualizer" shortcut={["V"]} onClick={onToggleVisualizer} />
             <ActionPanelButton icon={isSaving ? <DiamondLoader /> : <Next />} tooltip="Save model" shortcut={["S"]} onClick={isBusy ? undefined : onSaveModel} />
             <ActionPanelButton icon={<Home />} tooltip="Return home" shortcut={["H"]} onClick={() => navigate("/")} />
           </div>

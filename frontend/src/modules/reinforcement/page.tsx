@@ -13,6 +13,7 @@ import { ReinforcementConfigModal } from "./ConfigModal";
 import { saveReinforcementModel } from "./saveReinforcementModel";
 import { useReinforcementConfig } from "./useReinforcementConfig";
 import { useReinforcementLoop } from "./useReinforcementLoop";
+import { ReinforcementVisualizerModal } from "./VisualizerModal";
 
 const EMPTY_ACTIONS: readonly string[] = [];
 
@@ -30,7 +31,9 @@ export function ReinforcementPage() {
   const isReady = game.ready && model.ready;
 
   const [repeat, setRepeat] = useState(true);
+  const [pausePerPrediction, setPausePerPrediction] = useState(false);
   const [isConfigOpen, setIsConfigOpen] = useState(false);
+  const [isVisualizerOpen, setIsVisualizerOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const { config, applyConfig, soundEnabled, toggleSound, knownVars } = useReinforcementConfig({
@@ -38,8 +41,9 @@ export function ReinforcementPage() {
     gameReady: game.ready, modelReady: model.ready, setSearchParams,
   });
 
-  const { tries, restartEpisode } = useReinforcementLoop({
-    gameRef: game.gameRef, agentRef: model.agentRef, gameConfig, actions: config.actions, repeat, ready: isReady,
+  const { tries, scoreHistory, lastPredictionRef, restartEpisode } = useReinforcementLoop({
+    gameRef: game.gameRef, agentRef: model.agentRef, gameConfig, actions: config.actions,
+    repeat, pausePerPrediction, ready: isReady,
   });
 
   const handleTogglePlayPause = useCallback(() => {
@@ -52,25 +56,18 @@ export function ReinforcementPage() {
     else { inst.resetReward(); inst.lifecycle.start(); }
   }, [game.gameRef, isReady, isSaving, restartEpisode]);
 
-  const handleToggleRepeat = useCallback(() => setRepeat((prev) => !prev), []);
-  const handleToggleConfig = useCallback(() => setIsConfigOpen((prev) => !prev), []);
-
   const handleSaveModel = useCallback(async () => {
-    if (!gameConfig || !modelConfig || !game.gameRef.current || !model.agentRef.current || isSaving) return;
-    game.gameRef.current.lifecycle.pause();
+    const g = game.gameRef.current, a = model.agentRef.current;
+    if (!gameConfig || !modelConfig || !g || !a || isSaving) return;
+    g.lifecycle.pause();
     setIsSaving(true);
     try {
-      await saveReinforcementModel({
-        gameConfig, modelConfig, game: game.gameRef.current, agent: model.agentRef.current,
-        actions: config.actions, tries,
-      });
+      await saveReinforcementModel({ gameConfig, modelConfig, game: g, agent: a, actions: config.actions, tries });
       useDashboardStore.getState().invalidate();
       navigate("/dashboard");
     } catch (err) {
       alert(`Save failed: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setIsSaving(false);
-    }
+    } finally { setIsSaving(false); }
   }, [gameConfig, modelConfig, game.gameRef, model.agentRef, config.actions, tries, isSaving, navigate]);
 
   if (!gameConfig || !modelConfig || game.missing || model.missing) return <NotFound />;
@@ -81,12 +78,18 @@ export function ReinforcementPage() {
       <ReinforcementActionPanel
         status={game.status} tries={tries} repeat={repeat} soundEnabled={soundEnabled}
         isLoading={!isReady} isSaving={isSaving} onTogglePlayPause={handleTogglePlayPause}
-        onToggleRepeat={handleToggleRepeat} onToggleSound={toggleSound}
-        onToggleConfig={handleToggleConfig} onSaveModel={handleSaveModel}
+        onToggleRepeat={() => setRepeat((v) => !v)} onToggleSound={toggleSound}
+        onToggleConfig={() => setIsConfigOpen((v) => !v)}
+        onToggleVisualizer={() => setIsVisualizerOpen((v) => !v)} onSaveModel={handleSaveModel}
       />
       <ReinforcementConfigModal
         isOpen={isConfigOpen} onClose={() => setIsConfigOpen(false)} config={config}
         onApply={applyConfig} modelConfig={modelConfig} gameConfig={gameConfig} knownVars={knownVars}
+      />
+      <ReinforcementVisualizerModal
+        isOpen={isVisualizerOpen} onClose={() => setIsVisualizerOpen(false)} gameRef={game.gameRef}
+        scoreHistory={scoreHistory} lastPredictionRef={lastPredictionRef}
+        pausePerPrediction={pausePerPrediction} onTogglePausePerPrediction={setPausePerPrediction}
       />
     </>
   );
