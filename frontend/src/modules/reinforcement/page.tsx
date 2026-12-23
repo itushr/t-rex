@@ -64,13 +64,13 @@ export function ReinforcementPage() {
     g.lifecycle.pause();
     setIsSaving(true);
     try {
-      await saveReinforcementModel({ gameConfig, modelConfig, game: g, agent: a, actions: config.actions, tries });
+      await saveReinforcementModel({ gameConfig, modelConfig, game: g, agent: a, config, tries });
       useDashboardStore.getState().invalidate();
       navigate("/dashboard");
     } catch (err) {
       alert(`Save failed: ${err instanceof Error ? err.message : String(err)}`);
     } finally { setIsSaving(false); }
-  }, [gameConfig, modelConfig, game.gameRef, model.agentRef, config.actions, tries, isSaving, navigate]);
+  }, [gameConfig, modelConfig, game.gameRef, model.agentRef, config, tries, isSaving, navigate]);
 
   if (!gameConfig || !modelConfig || game.missing || model.missing) return <NotFound />;
 

@@ -36,6 +36,6 @@ export const Q_LEARNING_MODEL = {
   },
   save: {
     modelType: "q_learning",
-    endpoint: "/api/private/models/save-rl",
+    endpoint: "/api/models/save-rl",
   },
 } as const;

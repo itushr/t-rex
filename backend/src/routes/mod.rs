@@ -20,6 +20,7 @@ pub fn create_routes() -> Router<AppState> {
         .nest("/auth", apis::auth::routes())
         .nest("/dashboard", apis::dashboard::routes())
         .nest("/datasets", apis::datasets::routes())
+        .nest("/file", apis::file::routes())
         .nest("/gameplay", apis::gameplay::routes())
         .nest("/models", apis::models::routes());
 
