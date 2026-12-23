@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { ModuleGameConfig, WasmGameInstance } from "../../components/modules/gameTypes";
 import type { WasmRLAgentInstance } from "../../components/modules/modelTypes";
+import { startSpeedUpLoop } from "./rlBatchRunner";
+import { readEpisodeScore, runRLDecisionStep, type PrevStepState } from "./rlStep";
 import type { EpisodeScorePoint, StepPredictionSnapshot } from "./visualizerTypes";
 
 interface UseReinforcementLoopArgs {
@@ -9,22 +11,17 @@ interface UseReinforcementLoopArgs {
   gameConfig: ModuleGameConfig | undefined;
   actions: readonly string[];
   repeat: boolean;
+  speedUp: boolean;
   pausePerPrediction: boolean;
   ready: boolean;
 }
 
-function readEpisodeScore(game: WasmGameInstance, fallback: number): number {
-  const obsScore = game.observations.score;
-  if (typeof obsScore === "number" && Number.isFinite(obsScore)) return obsScore > 0 ? obsScore : fallback;
-  return Number.isFinite(game.totalReward) ? Number(game.totalReward.toFixed(2)) : fallback;
-}
-
 export function useReinforcementLoop({
-  gameRef, agentRef, gameConfig, actions, repeat, pausePerPrediction, ready,
+  gameRef, agentRef, gameConfig, actions, repeat, speedUp, pausePerPrediction, ready,
 }: UseReinforcementLoopArgs) {
   const [tries, setTries] = useState(1);
   const [scoreHistory, setScoreHistory] = useState<EpisodeScorePoint[]>([]);
-  const prevRef = useRef<{ state: string; action: string } | null>(null);
+  const prevRef = useRef<PrevStepState | null>(null);
   const lastPredictionRef = useRef<StepPredictionSnapshot | null>(null);
   const lastScoreRef = useRef(0);
   const endedRef = useRef(false);
@@ -58,16 +55,25 @@ export function useReinforcementLoop({
     const g0 = gameRef.current, a0 = agentRef.current;
     if (g0 && a0 && actions.length === 0) a0.updateConfig({ actions: g0.controls.validActions() });
 
+    if (speedUp) {
+      return startSpeedUpLoop({
+        gameRef, agentRef, actions, tickMs, prevRef, lastPredictionRef, lastScoreRef, endedRef, flagsRef,
+        onBatchCommit: (newTries, newScores) => {
+          if (newTries > 0) setTries((n) => n + newTries);
+          if (newScores.length > 0) setScoreHistory((p) => [...p, ...newScores.map((s, i) => ({ episode: p.length + i + 1, score: s }))]);
+        },
+      });
+    }
+
     const id = setInterval(() => {
       const g = gameRef.current, a = agentRef.current;
       if (!g || !a) return;
       const status = g.lifecycle.status();
-
       if (status === "game_over") {
         if (!endedRef.current) {
           endedRef.current = true;
-          const finalScore = readEpisodeScore(g, lastScoreRef.current);
-          setScoreHistory((prev) => [...prev, { episode: prev.length + 1, score: finalScore }]);
+          const score = readEpisodeScore(g, lastScoreRef.current);
+          setScoreHistory((p) => [...p, { episode: p.length + 1, score }]);
           a.endEpisode(g.consumeReward());
           prevRef.current = null;
         }
@@ -77,24 +83,10 @@ export function useReinforcementLoop({
       if (status !== "playing") return;
       endedRef.current = false;
       lastScoreRef.current = readEpisodeScore(g, lastScoreRef.current);
-
-      const currState = g.stateKey();
-      const rawValid = g.controls.validActions();
-      const filtered = actions.length > 0 ? rawValid.filter((x) => actions.includes(x)) : rawValid;
-      const validActions = filtered.length > 0 ? filtered : [...actions];
-
-      if (prevRef.current) {
-        a.recordStep({ state: prevRef.current.state, action: prevRef.current.action, reward: g.consumeReward(), nextState: currState, nextValidActions: validActions, done: false });
-        if (flagsRef.current.pausePerPrediction) { prevRef.current = null; g.lifecycle.pause(); return; }
-      }
-      const action = a.selectAction(currState, validActions);
-      lastPredictionRef.current = { stateKey: currState, predictedAction: a.getLastPredictedAction() ?? action, executedAction: action };
-      g.controls.action(action, true);
-      prevRef.current = { state: currState, action };
+      runRLDecisionStep(g, a, actions, prevRef, lastPredictionRef, flagsRef.current.pausePerPrediction);
     }, tickMs);
-
     return () => { clearInterval(id); clearTimer(); };
-  }, [ready, gameConfig, gameRef, agentRef, actions, restartEpisode, clearTimer]);
+  }, [ready, speedUp, gameConfig, gameRef, agentRef, actions, restartEpisode, clearTimer]);
 
   return { tries, scoreHistory, lastPredictionRef, restartEpisode };
 }

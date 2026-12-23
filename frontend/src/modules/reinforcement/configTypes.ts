@@ -8,6 +8,8 @@ import { validateStateEntries } from "./stateValidation";
 
 export interface ReinforcementConfigState {
   modelId: string;
+  speedUp: boolean;
+  rendering: boolean;
   params: Record<string, ModelParamPrimitive>;
   actions: string[];
   states: StateEntryDraft[];
@@ -21,6 +23,8 @@ export function buildDefaultReinforcementConfig(
 ): ReinforcementConfigState {
   return {
     modelId: modelConfig?.id ?? "",
+    speedUp: false,
+    rendering: Boolean(gameConfig?.settings?.rendering ?? true),
     params: getDefaultModelParams(modelConfig),
     actions: [...(gameConfig?.actions ?? [])],
     states: stateSpecToDrafts(gameConfig?.state),

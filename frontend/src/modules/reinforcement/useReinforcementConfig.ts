@@ -38,21 +38,22 @@ export function useReinforcementConfig({
     const game = gameRef.current;
     if (!gameReady || !game) return;
     for (const [k, v] of Object.entries(config.gameSettings)) {
-      if (k !== "rendering") game.settings[k] = v;
+      if (k !== "rendering" && k !== "sound") game.settings[k] = v;
     }
+    game.settings.rendering = config.rendering;
+    game.settings.sound = config.rendering && Boolean(config.gameSettings.sound ?? true);
+    if (!config.rendering && gameConfig?.canvas?.invertClass) document.body.classList.remove(gameConfig.canvas.invertClass);
+    else if (config.rendering) game.render();
     const stateErr = game.setState(draftsToStateSpec(config.states));
     if (stateErr) console.error("Failed to apply state spec:", stateErr);
     const rewardErr = game.setRewards(draftsToRewardPolicy(config.rewards));
     if (rewardErr) console.error("Failed to apply rewards spec:", rewardErr);
-  }, [gameReady, gameRef, config.gameSettings, config.states, config.rewards]);
+  }, [gameReady, gameRef, gameConfig?.canvas?.invertClass, config.rendering, config.gameSettings, config.states, config.rewards]);
 
   useEffect(() => {
     const agent = agentRef.current;
     if (!modelReady || !agent) return;
-    agent.updateConfig({
-      ...config.params,
-      ...(config.actions.length > 0 ? { actions: config.actions } : {}),
-    });
+    agent.updateConfig({ ...config.params, ...(config.actions.length > 0 ? { actions: config.actions } : {}) });
   }, [modelReady, agentRef, config.params, config.actions]);
 
   const knownVars = useMemo(() => {
@@ -85,7 +86,7 @@ export function useReinforcementConfig({
     [gameReady, gameRef, config.states, modelConfig?.id, setSearchParams]
   );
 
-  const soundEnabled = Boolean(config.gameSettings.sound ?? true);
+  const soundEnabled = config.rendering && Boolean(config.gameSettings.sound ?? true);
   const toggleSound = useCallback(() => {
     setConfig((prev) => ({
       ...prev,

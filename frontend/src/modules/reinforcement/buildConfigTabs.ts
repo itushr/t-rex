@@ -35,6 +35,17 @@ export function buildReinforcementConfigTabs(
     });
   }
 
+  paramOptions.push(
+    {
+      id: "speed-up", type: "toggle",
+      content: { title: "Speed Up", subtitle: "Run at maximum CPU speed while preserving exact 1x physics", default: false, value: draft.speedUp, onChange: (speedUp) => onChange({ ...draft, speedUp }) },
+    },
+    {
+      id: "rendering", type: "toggle",
+      content: { title: "Rendering", subtitle: "Turn off to skip rendering and sound for headless training", default: true, value: draft.rendering, onChange: (rendering) => onChange({ ...draft, rendering }) },
+    }
+  );
+
   for (const [key, entry] of Object.entries(activeModel?.params ?? {})) {
     paramOptions.push(buildModelParamOption(key, entry, draft, onChange));
   }
@@ -56,35 +67,19 @@ export function buildReinforcementConfigTabs(
   }));
 
   const rewardVars = buildRewardVarScope(knownVars, draft.states);
-  const rewardsTabOption: ModalOption = {
-    id: "rewards-editor",
-    type: "custom",
-    content: {
-      node: createElement(RewardsTabEditor, {
-        rewards: draft.rewards,
-        knownVars: rewardVars,
-        onChange: (rewards) => onChange({ ...draft, rewards }),
-      }),
-    },
-  };
-
-  const statesTabOption: ModalOption = {
-    id: "states-editor",
-    type: "custom",
-    content: {
-      node: createElement(StatesTabEditor, {
-        states: draft.states,
-        knownVars,
-        onChange: (states) => onChange({ ...draft, states }),
-      }),
-    },
-  };
-
   const tabs: ModalTabDefinition[] = [
     { id: "parameters", name: "Parameters", options: paramOptions },
-    { id: "rewards", name: "Rewards", options: [rewardsTabOption] },
+    {
+      id: "rewards",
+      name: "Rewards",
+      options: [{ id: "rewards-editor", type: "custom", content: { node: createElement(RewardsTabEditor, { rewards: draft.rewards, knownVars: rewardVars, onChange: (rewards) => onChange({ ...draft, rewards }) }) } }],
+    },
     { id: "actions", name: "Actions", options: actionOptions },
-    { id: "states", name: "States", options: [statesTabOption] },
+    {
+      id: "states",
+      name: "States",
+      options: [{ id: "states-editor", type: "custom", content: { node: createElement(StatesTabEditor, { states: draft.states, knownVars, onChange: (states) => onChange({ ...draft, states }) }) } }],
+    },
   ];
 
   const gameOptions = buildGameSettingOptions(gameConfig, draft, onChange);

@@ -11,7 +11,8 @@ export interface UseWasmGameResult {
 
 export function useWasmGame(
   config: ModuleGameConfig | undefined,
-  canvasRef: RefObject<HTMLCanvasElement | null>
+  canvasRef: RefObject<HTMLCanvasElement | null>,
+  externalSteppingRef?: RefObject<boolean>
 ): UseWasmGameResult {
   const gameRef = useRef<WasmGameInstance | null>(null);
   const [runtimeMissing, setRuntimeMissing] = useState(false);
@@ -72,7 +73,7 @@ export function useWasmGame(
         if (cancelled) return;
         const dt = Math.min(now - lastTime, 100);
         lastTime = now;
-        game.lifecycle.step(dt);
+        if (!externalSteppingRef?.current) game.lifecycle.step(dt);
         syncStatus(game.lifecycle.status());
         rafId = requestAnimationFrame(tick);
       };
@@ -89,7 +90,7 @@ export function useWasmGame(
       gameRef.current = null;
       if (config.canvas?.invertClass) document.body.classList.remove(config.canvas.invertClass);
     };
-  }, [config, staticMissing, canvasRef]);
+  }, [config, staticMissing, canvasRef, externalSteppingRef]);
 
   return { gameRef, missing: staticMissing || runtimeMissing, ready, status };
 }

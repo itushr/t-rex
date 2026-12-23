@@ -25,8 +25,9 @@ export function ReinforcementPage() {
   const modelConfig = resolveModel(modelId, "reinforcement");
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const speedUpRef = useRef(false);
   const defaultActions = useMemo(() => gameConfig?.actions ?? EMPTY_ACTIONS, [gameConfig]);
-  const game = useWasmGame(gameConfig, canvasRef);
+  const game = useWasmGame(gameConfig, canvasRef, speedUpRef);
   const model = useWasmRLModel(modelConfig, defaultActions);
   const isReady = game.ready && model.ready;
 
@@ -40,10 +41,11 @@ export function ReinforcementPage() {
     modelConfig, gameConfig, gameRef: game.gameRef, agentRef: model.agentRef,
     gameReady: game.ready, modelReady: model.ready, setSearchParams,
   });
+  speedUpRef.current = config.speedUp;
 
   const { tries, scoreHistory, lastPredictionRef, restartEpisode } = useReinforcementLoop({
     gameRef: game.gameRef, agentRef: model.agentRef, gameConfig, actions: config.actions,
-    repeat, pausePerPrediction, ready: isReady,
+    repeat, speedUp: config.speedUp, pausePerPrediction, ready: isReady,
   });
 
   const handleTogglePlayPause = useCallback(() => {
