@@ -12,7 +12,7 @@ export const TREX_GAME = {
   },
   canvas: { background: "#f7f7f7", pixelated: true, invertClass: "inverted" },
   actions: ["stand", "jump", "duck"],
-  rl: { tickMs: 50, restartDelayMs: 300 },
+  rl: { tickMs: 10, restartDelayMs: 300 },
   features: {
     speed: "speed",
     jumping: "jumping",
@@ -30,43 +30,48 @@ export const TREX_GAME = {
     obstacle2_size: "obstacle2_size",
     obstacle2_type: "obstacle2_type",
     time_to_impact: "obstacle1_x < 0 || speed <= 0 ? -1 : obstacle1_dist / speed",
+    next_gap: "(obstacle2_x - (obstacle1_x + obstacle1_width)) / speed"
   },
   state: {
     tti_bucket: {
       discrete: [
         { when: "obstacle1_x < 0", value: "none" },
-        { when: "time_to_impact < 0.15", value: "0-8" },
-        { when: "time_to_impact < 0.25", value: "9-14" },
-        { when: "time_to_impact < 0.35", value: "15-20" },
-        { when: "time_to_impact < 0.483", value: "21-28" },
+        { when: "time_to_impact < 0.15", value: "0.15-" },
+        // { when: "time_to_impact < 0.20", value: "0.20-" },
+        { when: "time_to_impact < 0.25", value: "0.25-" },
+        // { when: "time_to_impact < 0.30", value: "0.30-" },
+        { when: "time_to_impact < 0.35", value: "0.35-" },
+        { when: "time_to_impact < 0.45", value: "0.45-" },
       ],
-      default: "29+",
+      default: "45/+",
     },
+    jumping: "jumping",
+    // ducking: "ducking",
     obstacle_zone: {
       discrete: [
         { when: "obstacle1_x < 0", value: "none" },
         { when: "obstacle1_type == 'PTERODACTYL' && obstacle1_y <= 1.1", value: "air_high" },
-        { when: "obstacle1_type == 'PTERODACTYL' && obstacle1_y <= 1.7", value: "air_mid" },
-        { when: "obstacle1_type == 'CACTUS_LARGE'", value: "ground_tall" },
+        // { when: "obstacle1_type == 'PTERODACTYL' && obstacle1_y <= 1.7", value: "air_mid" },
+        // { when: "obstacle1_type == 'CACTUS_LARGE'", value: "ground_tall" },
       ],
       default: "ground_low",
     },
-    obstacle_width: {
-      discrete: [
-        { when: "obstacle1_x < 0", value: "none" },
-        { when: "obstacle1_size >= 2", value: "wide" },
-      ],
-      default: "narrow",
-    },
-    next_gap: {
-      discrete: [
-        {
-          when: "obstacle1_x >= 0 && obstacle2_x >= 0 && speed > 0 && ((obstacle2_x - (obstacle1_x + obstacle1_width)) / speed) <= 0.583",
-          value: "tight",
-        },
-      ],
-      default: "clear",
-    },
+    // obstacle_width: {
+    //   discrete: [
+    //     { when: "obstacle1_x < 0", value: "none" },
+    //     { when: "obstacle1_size >= 2", value: "wide" },
+    //   ],
+    //   default: "narrow",
+    // },
+    // next_gap: {
+    //   discrete: [
+    //     {
+    //       when: "obstacle1_x >= 0 && obstacle2_x >= 0 && speed > 0 && ((obstacle2_x - (obstacle1_x + obstacle1_width)) / speed) <= 0.583",
+    //       value: "tight",
+    //     },
+    //   ],
+    //   default: "clear",
+    // },
   },
   rewards: [
     { event: "game_over", points: -10.0 },
