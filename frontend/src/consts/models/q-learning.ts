@@ -17,6 +17,23 @@ export const Q_LEARNING_MODEL = {
     nStep: { default: 8, type: "number", label: "N-Step Horizon", subtitle: "Steps for multi-step return", range: [1, 64], step: 1, integer: true },
     dropDeadFrame: { default: true, type: "toggle", label: "Drop Dead Frame", subtitle: "Ignore terminal frame transition on crash" },
   },
+  visualizer: {
+    "q-table": {
+      tabName: "Q Table",
+      data: {
+        type: "table",
+        source: "getInspectData",
+        rowsPath: "entries",
+        keyColumn: { field: "stateKey", label: "State" },
+        valueColumns: { field: "values", highlightField: "bestAction" },
+        summary: {
+          states: "summary.totalStates",
+          "avg Q": "summary.averageMaxQ",
+          ε: "summary.epsilon",
+        },
+      },
+    },
+  },
   save: {
     modelType: "q_learning",
     endpoint: "/api/private/models/save-rl",

@@ -22,6 +22,22 @@ export interface ModelParamField {
 export type ModelParamEntry = ModelParamPrimitive | ModelParamField;
 export type ModelParamsSchema = Readonly<Record<string, ModelParamEntry>>;
 
+export interface ModelTableVisualizerData {
+  readonly type: "table";
+  readonly source: "getInspectData" | "serializePolicy";
+  readonly rowsPath?: string;
+  readonly keyColumn?: { readonly field: string; readonly label?: string };
+  readonly valueColumns?: { readonly field: string; readonly highlightField?: string };
+  readonly summary?: Readonly<Record<string, string>>;
+}
+
+export type ModelVisualizerData = ModelTableVisualizerData;
+
+export interface ModelVisualizerTabSpec {
+  readonly tabName: string;
+  readonly data: ModelVisualizerData;
+}
+
 export interface ModuleModelSaveConfig {
   readonly modelType: string;
   readonly endpoint: string;
@@ -34,6 +50,7 @@ export interface ModuleModelConfig {
   readonly aliases?: readonly string[];
   readonly wasm?: ModuleWasmConfig | null;
   readonly params?: ModelParamsSchema;
+  readonly visualizer?: Readonly<Record<string, ModelVisualizerTabSpec>>;
   readonly save?: ModuleModelSaveConfig;
 }
 

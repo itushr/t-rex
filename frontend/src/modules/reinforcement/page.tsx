@@ -89,8 +89,8 @@ export function ReinforcementPage() {
         onApply={applyConfig} modelConfig={modelConfig} gameConfig={gameConfig} knownVars={knownVars}
       />
       <ReinforcementVisualizerModal
-        isOpen={isVisualizerOpen} onClose={() => setIsVisualizerOpen(false)} gameRef={game.gameRef}
-        scoreHistory={scoreHistory} lastPredictionRef={lastPredictionRef}
+        isOpen={isVisualizerOpen} onClose={() => setIsVisualizerOpen(false)} gameRef={game.gameRef} agentRef={model.agentRef}
+        modelConfig={modelConfig} actions={config.actions} scoreHistory={scoreHistory} lastPredictionRef={lastPredictionRef}
         pausePerPrediction={pausePerPrediction} onTogglePausePerPrediction={setPausePerPrediction}
       />
     </>
