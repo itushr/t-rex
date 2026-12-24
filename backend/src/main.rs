@@ -4,6 +4,7 @@ mod brand;
 mod config;
 mod db;
 mod middleware;
+mod modules;
 mod routes;
 mod storage;
 mod utils;
