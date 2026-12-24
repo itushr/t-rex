@@ -7,7 +7,7 @@ import { useWasmGame } from "../../components/modules/useWasmGame";
 import { useWasmRLModel } from "../../components/modules/useWasmModel";
 import { DEFAULTS } from "../../consts/defaults";
 import { NotFound } from "../../pages/NotFound";
-import { useDashboardStore } from "../../stores/dashboardStore";
+import { useDashboardFilesStore } from "../dashboard/dashboardStore";
 import { ReinforcementActionPanel } from "./ActionPanel";
 import { ReinforcementConfigModal } from "./ConfigModal";
 import { saveReinforcementModel } from "./saveReinforcementModel";
@@ -65,7 +65,7 @@ export function ReinforcementPage() {
     setIsSaving(true);
     try {
       await saveReinforcementModel({ gameConfig, modelConfig, game: g, agent: a, config, tries });
-      useDashboardStore.getState().invalidate();
+      useDashboardFilesStore.getState().invalidate();
       navigate("/dashboard");
     } catch (err) {
       alert(`Save failed: ${err instanceof Error ? err.message : String(err)}`);

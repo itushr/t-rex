@@ -2,11 +2,11 @@ import { useEffect, lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes, useParams } from "react-router";
 import { DEFAULT_GAME_ID, normalizeGameId } from "./constants/games";
 import { Home } from "./pages/Home";
-import { Dashboard } from "./pages/Dashboard";
+import { DashboardPage } from "./modules/dashboard/page";
 import { Setup } from "./pages/Setup";
 import { TryWeb } from "./pages/TryWeb";
 import { NotFound } from "./pages/NotFound";
-import { useDashboardStore } from "./stores/dashboardStore";
+import { useDashboardFilesStore } from "./modules/dashboard/dashboardStore";
 import { useAuthStore } from "./stores/authStore";
 
 const Immitation = lazy(() => import("./pages/Immitation"));
@@ -81,7 +81,7 @@ export function App() {
     (async () => {
       const ok = await useAuthStore.getState().checkMe();
       if (!cancelled && ok) {
-        void useDashboardStore.getState().fetchFiles(false);
+        void useDashboardFilesStore.getState().fetchInitial(false);
       }
     })();
     return () => {
@@ -102,8 +102,7 @@ export function App() {
           <Route path="/lab/autoplay/:id" element={<AutoplayLab />} />
           <Route path="/playgame" element={<PlayGameRoute />} />
           <Route path="/playgame/:gameId" element={<PlayGameRoute />} />
-          <Route path="/dashboard" element={<Dashboard isLocal={false} />} />
-          <Route path="/dashboard/local" element={<Dashboard isLocal={true} />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/try-web" element={<TryWeb />} />
           <Route path="/try-web/immitation" element={<ImmitationRoute />} />
           <Route path="/try-web/immitation/:gameId" element={<ImmitationRoute />} />

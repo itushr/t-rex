@@ -1,4 +1,5 @@
-import { authFetch } from "../../services/guestAuth";
+import { apiUrl } from "../../config/api";
+import { authFetch, buildAuthHeaders } from "../../services/guestAuth";
 
 export interface DashboardFileResponse {
   id: string;
@@ -14,8 +15,23 @@ export interface DashboardFileResponse {
   expires_in: number;
 }
 
+export interface DashboardListItem {
+  id: string;
+  display_name: string;
+  game: string;
+  type: "dataset" | "model";
+  config: Record<string, unknown>;
+  timestamp: string;
+}
+
+export interface DashboardFilesPage {
+  files: DashboardListItem[];
+  next_cursor: string | null;
+  has_more: boolean;
+}
+
 export async function fetchDashboardFile(id: string): Promise<DashboardFileResponse> {
-  const res = await authFetch("/api/file/fetch", {
+  const res = await authFetch("/api/files/fetch", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ id }),
@@ -25,4 +41,34 @@ export async function fetchDashboardFile(id: string): Promise<DashboardFileRespo
     throw new Error(data?.detail || `Failed to fetch file (${res.status})`);
   }
   return data as DashboardFileResponse;
+}
+
+export async function fetchDashboardFilesList(
+  cursor?: string | null,
+  limit = 25,
+  type?: "dataset" | "model",
+  signal?: AbortSignal
+): Promise<DashboardFilesPage> {
+  const params = new URLSearchParams();
+  params.set("limit", String(limit));
+  if (cursor) params.set("cursor", cursor);
+  if (type) params.set("type", type);
+
+  const res = await fetch(apiUrl(`/api/files/list?${params.toString()}`), {
+    credentials: "include",
+    headers: buildAuthHeaders(),
+    signal,
+  });
+
+  if (res.status === 401) throw new Error("UNAUTHORIZED");
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.detail || `Failed to list files (${res.status})`);
+  }
+
+  return {
+    files: Array.isArray(data?.files) ? (data.files as DashboardListItem[]) : [],
+    next_cursor: typeof data?.next_cursor === "string" ? data.next_cursor : null,
+    has_more: Boolean(data?.has_more),
+  };
 }
