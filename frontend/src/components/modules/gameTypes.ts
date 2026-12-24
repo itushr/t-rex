@@ -1,10 +1,12 @@
-import type { DerivedSpecMap, DerivedValue, RewardPolicySpec } from "./derivedTypes";
+import type { DerivedSpecInput, DerivedSpecMap, DerivedValue, RewardPolicySpec } from "./derivedTypes";
 import type { ModuleControlsConfig } from "./inputTypes";
 
 export type {
   DerivedDiscreteCase,
   DerivedDiscreteSpec,
   DerivedExprSpec,
+  DerivedSpecEntry,
+  DerivedSpecInput,
   DerivedSpecMap,
   DerivedValue,
   RewardPolicySpec,
@@ -22,7 +24,7 @@ export interface WasmGameInstance {
   features: Record<string, DerivedValue>;
   featureKeys: () => string[];
   featureVector: () => Float32Array;
-  setState: (spec: DerivedSpecMap | string) => string | undefined;
+  setState: (spec: DerivedSpecInput | string) => string | undefined;
   state: Record<string, DerivedValue>;
   stateKeys: () => string[];
   stateKey: () => string;

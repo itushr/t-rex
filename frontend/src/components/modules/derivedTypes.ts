@@ -13,6 +13,13 @@ export interface DerivedDiscreteSpec {
 export type DerivedExprSpec = string | number | boolean | DerivedDiscreteSpec;
 export type DerivedSpecMap = Readonly<Record<string, DerivedExprSpec>>;
 
+export interface DerivedSpecEntry {
+  readonly name: string;
+  readonly expr: DerivedExprSpec;
+}
+
+export type DerivedSpecInput = DerivedSpecMap | readonly DerivedSpecEntry[];
+
 export interface RewardRuleSpec {
   readonly event?: string;
   readonly when?: string;

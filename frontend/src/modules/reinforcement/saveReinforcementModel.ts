@@ -4,7 +4,7 @@ import { authFetch } from "../../services/guestAuth";
 import { useAuthStore } from "../../stores/authStore";
 import type { ReinforcementConfigState } from "./configTypes";
 import { draftsToRewardPolicy } from "./rewardTypes";
-import { draftsToStateSpec } from "./stateTypes";
+import { draftsToOrderedStateSpec } from "./stateTypes";
 
 interface SaveReinforcementModelArgs {
   gameConfig: ModuleGameConfig;
@@ -43,7 +43,7 @@ export async function saveReinforcementModel({
         params: config.params,
         actions: [...config.actions],
         features,
-        states: draftsToStateSpec(config.states),
+        states: draftsToOrderedStateSpec(config.states),
         rewards: draftsToRewardPolicy(config.rewards),
         gameSettings: config.gameSettings,
         rl: gameConfig.rl ?? {},

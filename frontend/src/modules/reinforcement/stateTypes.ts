@@ -1,6 +1,7 @@
 import type {
   DerivedDiscreteSpec,
   DerivedExprSpec,
+  DerivedSpecEntry,
   DerivedSpecMap,
   DerivedValue,
 } from "../../components/modules/derivedTypes";
@@ -61,20 +62,26 @@ function parseLiteralValue(raw: string): DerivedValue {
   return trimmed;
 }
 
-export function draftsToStateSpec(states: readonly StateEntryDraft[]): DerivedSpecMap {
-  const out: Record<string, DerivedExprSpec> = {};
+export function draftsToOrderedStateSpec(states: readonly StateEntryDraft[]): DerivedSpecEntry[] {
+  const out: DerivedSpecEntry[] = [];
   for (const s of states) {
     if (!s.enabled) continue;
-    const key = s.key.trim();
-    if (!key) continue;
-    if (s.mode === "discrete") {
-      out[key] = {
-        discrete: s.cases.map((c) => ({ when: c.when.trim(), value: parseLiteralValue(c.value) })),
-        default: parseLiteralValue(s.defaultValue),
-      };
-    } else {
-      out[key] = s.expr.trim();
-    }
+    const name = s.key.trim();
+    if (!name) continue;
+    const expr: DerivedExprSpec =
+      s.mode === "discrete"
+        ? {
+            discrete: s.cases.map((c) => ({ when: c.when.trim(), value: parseLiteralValue(c.value) })),
+            default: parseLiteralValue(s.defaultValue),
+          }
+        : s.expr.trim();
+    out.push({ name, expr });
   }
+  return out;
+}
+
+export function draftsToStateSpec(states: readonly StateEntryDraft[]): DerivedSpecMap {
+  const out: Record<string, DerivedExprSpec> = {};
+  for (const { name, expr } of draftsToOrderedStateSpec(states)) out[name] = expr;
   return out;
 }
