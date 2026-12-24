@@ -5,16 +5,36 @@ import { Play } from "../../components/icons/Play";
 
 interface AutoplayActionPanelLeftProps {
   isPlaying: boolean;
-  score: number;
+  speed: number;
+  autoSpeed: boolean;
   onTogglePlayPause: () => void;
+  onToggleAutoSpeed: () => void;
+}
+
+function formatSpeedLabel(speed: number, autoSpeed: boolean): string {
+  if (autoSpeed) return "auto";
+  return `${Number(speed.toFixed(1))}x`;
 }
 
 export function AutoplayActionPanelLeft({
   isPlaying,
-  score,
+  speed,
+  autoSpeed,
   onTogglePlayPause,
+  onToggleAutoSpeed,
 }: AutoplayActionPanelLeftProps) {
-  const formattedScore = String(Math.max(0, Math.floor(score))).padStart(4, "0");
+  const speedText = formatSpeedLabel(speed, autoSpeed);
+
+  const speedDisplay = (
+    <div
+      className="font-pixel text-[21px] flex items-center tabular-nums lowercase"
+      style={{ fontFamily: "'Press Start 2P', monospace" }}
+    >
+      {speedText.split("").map((char, index) => (
+        <FlipDigit key={index} char={char} />
+      ))}
+    </div>
+  );
 
   return (
     <div className="flex items-center">
@@ -26,14 +46,12 @@ export function AutoplayActionPanelLeft({
           onClick={onTogglePlayPause}
         />
 
-        <div
-          className="font-pixel text-[21px] flex items-center tabular-nums"
-          style={{ fontFamily: "'Press Start 2P', monospace" }}
-        >
-          {formattedScore.split("").map((char, index) => (
-            <FlipDigit key={index} char={char} />
-          ))}
-        </div>
+        <ActionPanelButton
+          icon={speedDisplay}
+          tooltip={autoSpeed ? "Switch to fixed speed" : "Switch to auto (max CPU)"}
+          shortcut={["S"]}
+          onClick={onToggleAutoSpeed}
+        />
       </div>
     </div>
   );

@@ -9,8 +9,6 @@ import { AutoplayConfigModal } from "./ConfigModal";
 import { useAutoplayArtifact } from "./useAutoplayArtifact";
 import { useAutoplayLoop } from "./useAutoplayLoop";
 
-const SPEED_PRESETS = [1, 2, 3, 5] as const;
-
 export function AutoplayPage() {
   const { id } = useParams();
   const artifact = useAutoplayArtifact(id);
@@ -21,9 +19,13 @@ export function AutoplayPage() {
   const model = useWasmRLModel(artifact.modelConfig, artifact.savedActions);
   const [policyLoaded, setPolicyLoaded] = useState(false);
   const [gameSettings, setGameSettings] = useState<Record<string, boolean | number | string>>({});
+  const [autoSpeed, setAutoSpeed] = useState(false);
   const [isConfigOpen, setIsConfigOpen] = useState(false);
 
-  useEffect(() => setGameSettings(artifact.savedGameSettings), [artifact.savedGameSettings]);
+  useEffect(() => {
+    setGameSettings(artifact.savedGameSettings);
+    setAutoSpeed(false);
+  }, [artifact.savedGameSettings]);
 
   useEffect(() => {
     const inst = game.gameRef.current;
@@ -49,9 +51,9 @@ export function AutoplayPage() {
   const speed = Number(gameSettings.speed ?? 1) || 1;
   const soundEnabled = Boolean(gameSettings.sound ?? true);
 
-  const { score } = useAutoplayLoop({
+  useAutoplayLoop({
     gameRef: game.gameRef, agentRef: model.agentRef, actions: artifact.savedActions,
-    speed, tickMs: artifact.tickMs, ready: isReady,
+    speed, autoSpeed, tickMs: artifact.tickMs, ready: isReady,
   });
 
   const handleTogglePlayPause = useCallback(() => {
@@ -64,9 +66,13 @@ export function AutoplayPage() {
     else inst.lifecycle.start();
   }, [game.gameRef, isReady]);
 
-  const handleCycleSpeed = useCallback(() => {
-    setGameSettings((p) => ({ ...p, speed: SPEED_PRESETS.find((s) => s > (Number(p.speed ?? 1) || 1)) ?? SPEED_PRESETS[0] }));
+  const handleApplySettings = useCallback((next: Record<string, boolean | number | string>) => {
+    setGameSettings((prev) => {
+      if (next.speed !== prev.speed) setAutoSpeed(false);
+      return next;
+    });
   }, []);
+
   const handleToggleSound = useCallback(() => setGameSettings((p) => ({ ...p, sound: !Boolean(p.sound ?? true) })), []);
 
   if (artifact.loading) {
@@ -78,13 +84,14 @@ export function AutoplayPage() {
     <>
       <GameCanvas canvasRef={canvasRef} config={artifact.gameConfig?.canvas} />
       <AutoplayActionPanel
-        status={game.status} score={score} speed={speed} soundEnabled={soundEnabled}
-        isLoading={!isReady} onTogglePlayPause={handleTogglePlayPause} onCycleSpeed={handleCycleSpeed}
+        status={game.status} speed={speed} autoSpeed={autoSpeed} soundEnabled={soundEnabled}
+        isLoading={!isReady} onTogglePlayPause={handleTogglePlayPause}
+        onToggleAutoSpeed={() => setAutoSpeed((v) => !v)}
         onToggleConfig={() => setIsConfigOpen((v) => !v)} onToggleSound={handleToggleSound}
       />
       <AutoplayConfigModal
         isOpen={isConfigOpen} onClose={() => setIsConfigOpen(false)} gameConfig={artifact.gameConfig}
-        settings={gameSettings} savedDefaults={artifact.savedGameSettings} onApply={setGameSettings}
+        settings={gameSettings} savedDefaults={artifact.savedGameSettings} onApply={handleApplySettings}
       />
     </>
   );

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { ActionPanelButton } from "../../components/actionpanel/ActionPanleButton";
-import { FlipDigit } from "../../components/FlipDigit";
 import { Close } from "../../components/icons/Close";
 import { Home } from "../../components/icons/Home";
 import { NoSound } from "../../components/icons/NoSound";
@@ -13,30 +12,24 @@ import { AutoplayActionPanelLeft } from "./ActionPanelLeft";
 
 interface AutoplayActionPanelProps {
   status: GameLifecycleStatus;
-  score: number;
   speed: number;
+  autoSpeed: boolean;
   soundEnabled: boolean;
   isLoading: boolean;
   onTogglePlayPause: () => void;
-  onCycleSpeed: () => void;
+  onToggleAutoSpeed: () => void;
   onToggleConfig: () => void;
   onToggleSound: () => void;
 }
 
-function formatSpeed(speed: number): string {
-  const rounded = Number(speed.toFixed(1));
-  return `${rounded}X`;
-}
-
 export function AutoplayActionPanel({
-  status, score, speed, soundEnabled, isLoading,
-  onTogglePlayPause, onCycleSpeed, onToggleConfig, onToggleSound,
+  status, speed, autoSpeed, soundEnabled, isLoading,
+  onTogglePlayPause, onToggleAutoSpeed, onToggleConfig, onToggleSound,
 }: AutoplayActionPanelProps) {
   const navigate = useNavigate();
   const [hidden, setHidden] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const isPlaying = status === "playing";
-  const speedText = formatSpeed(speed);
 
   const handleStart = () => {
     if (isLoading) return;
@@ -53,22 +46,17 @@ export function AutoplayActionPanel({
     ? "rounded-r-[36px] rounded-l-[6px] [corner-shape:bevel_round_round_bevel]"
     : "rounded-[36px]";
 
-  const speedDisplay = (
-    <div
-      className="font-pixel text-[21px] flex items-center tabular-nums"
-      style={{ fontFamily: "'Press Start 2P', monospace" }}
-    >
-      {speedText.split("").map((char, index) => (
-        <FlipDigit key={index} char={char} />
-      ))}
-    </div>
-  );
-
   return (
     <div className={`bottom-10 w-full flex justify-center select-none z-20 ${hidden ? "hidden" : "fixed"}`}>
       <div className="flex justify-center bg-white rounded-[36px] p-px">
         {expanded && (
-          <AutoplayActionPanelLeft isPlaying={isPlaying} score={score} onTogglePlayPause={handlePlayPause} />
+          <AutoplayActionPanelLeft
+            isPlaying={isPlaying}
+            speed={speed}
+            autoSpeed={autoSpeed}
+            onTogglePlayPause={handlePlayPause}
+            onToggleAutoSpeed={onToggleAutoSpeed}
+          />
         )}
 
         <div className="flex items-center">
@@ -76,7 +64,6 @@ export function AutoplayActionPanel({
             {!expanded && (
               <ActionPanelButton icon={<Play />} tooltip="Start gameplay" shortcut={["P"]} onClick={handleStart} />
             )}
-            <ActionPanelButton icon={speedDisplay} tooltip="Playback speed" shortcut={["S"]} onClick={onCycleSpeed} />
             <ActionPanelButton icon={<Setting />} tooltip="Configuration" shortcut={["C"]} onClick={onToggleConfig} />
             <ActionPanelButton icon={soundEnabled ? <Sound size={34} /> : <NoSound size={34} />} tooltip={soundEnabled ? "Disable Sound" : "Enable Sound"} shortcut={["M"]} onClick={onToggleSound} />
             <ActionPanelButton icon={<Home />} tooltip="Return home" shortcut={["H"]} onClick={() => navigate("/")} />
