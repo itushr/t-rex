@@ -19,12 +19,12 @@ export function AutoplayPage() {
   const model = useWasmRLModel(artifact.modelConfig, artifact.savedActions);
   const [policyLoaded, setPolicyLoaded] = useState(false);
   const [gameSettings, setGameSettings] = useState<Record<string, boolean | number | string>>({});
-  const [autoSpeed, setAutoSpeed] = useState(false);
+  const [speedUp, setSpeedUp] = useState(false);
   const [isConfigOpen, setIsConfigOpen] = useState(false);
 
   useEffect(() => {
     setGameSettings(artifact.savedGameSettings);
-    setAutoSpeed(false);
+    setSpeedUp(false);
   }, [artifact.savedGameSettings]);
 
   useEffect(() => {
@@ -53,7 +53,7 @@ export function AutoplayPage() {
 
   useAutoplayLoop({
     gameRef: game.gameRef, agentRef: model.agentRef, actions: artifact.savedActions,
-    speed, autoSpeed, tickMs: artifact.tickMs, ready: isReady,
+    speed, autoSpeed: speedUp, tickMs: artifact.tickMs, ready: isReady,
   });
 
   const handleTogglePlayPause = useCallback(() => {
@@ -68,7 +68,7 @@ export function AutoplayPage() {
 
   const handleApplySettings = useCallback((next: Record<string, boolean | number | string>) => {
     setGameSettings((prev) => {
-      if (next.speed !== prev.speed) setAutoSpeed(false);
+      if (next.speed !== prev.speed) setSpeedUp(false);
       return next;
     });
   }, []);
@@ -84,9 +84,9 @@ export function AutoplayPage() {
     <>
       <GameCanvas canvasRef={canvasRef} config={artifact.gameConfig?.canvas} />
       <AutoplayActionPanel
-        status={game.status} speed={speed} autoSpeed={autoSpeed} soundEnabled={soundEnabled}
+        status={game.status} speed={speed} soundEnabled={soundEnabled}
         isLoading={!isReady} onTogglePlayPause={handleTogglePlayPause}
-        onToggleAutoSpeed={() => setAutoSpeed((v) => !v)}
+        onToggleSpeedUp={() => setSpeedUp((v) => !v)}
         onToggleConfig={() => setIsConfigOpen((v) => !v)} onToggleSound={handleToggleSound}
       />
       <AutoplayConfigModal

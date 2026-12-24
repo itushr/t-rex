@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { ActionPanelButton } from "../../components/actionpanel/ActionPanleButton";
 import { Close } from "../../components/icons/Close";
+import { Flash } from "../../components/icons/Flash";
 import { Home } from "../../components/icons/Home";
 import { NoSound } from "../../components/icons/NoSound";
 import { Play } from "../../components/icons/Play";
@@ -13,22 +14,21 @@ import { AutoplayActionPanelLeft } from "./ActionPanelLeft";
 interface AutoplayActionPanelProps {
   status: GameLifecycleStatus;
   speed: number;
-  autoSpeed: boolean;
   soundEnabled: boolean;
   isLoading: boolean;
   onTogglePlayPause: () => void;
-  onToggleAutoSpeed: () => void;
+  onToggleSpeedUp: () => void;
   onToggleConfig: () => void;
   onToggleSound: () => void;
 }
 
 export function AutoplayActionPanel({
-  status, speed, autoSpeed, soundEnabled, isLoading,
-  onTogglePlayPause, onToggleAutoSpeed, onToggleConfig, onToggleSound,
+  status, speed, soundEnabled, isLoading,
+  onTogglePlayPause, onToggleSpeedUp, onToggleConfig, onToggleSound,
 }: AutoplayActionPanelProps) {
   const navigate = useNavigate();
   const [hidden, setHidden] = useState(false);
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const isPlaying = status === "playing";
 
   const handleStart = () => {
@@ -53,9 +53,7 @@ export function AutoplayActionPanel({
           <AutoplayActionPanelLeft
             isPlaying={isPlaying}
             speed={speed}
-            autoSpeed={autoSpeed}
             onTogglePlayPause={handlePlayPause}
-            onToggleAutoSpeed={onToggleAutoSpeed}
           />
         )}
 
@@ -64,6 +62,7 @@ export function AutoplayActionPanel({
             {!expanded && (
               <ActionPanelButton icon={<Play />} tooltip="Start gameplay" shortcut={["P"]} onClick={handleStart} />
             )}
+            <ActionPanelButton icon={<Flash />} tooltip="Speed Up" shortcut={["S"]} onClick={onToggleSpeedUp} />
             <ActionPanelButton icon={<Setting />} tooltip="Configuration" shortcut={["C"]} onClick={onToggleConfig} />
             <ActionPanelButton icon={soundEnabled ? <Sound size={34} /> : <NoSound size={34} />} tooltip={soundEnabled ? "Disable Sound" : "Enable Sound"} shortcut={["M"]} onClick={onToggleSound} />
             <ActionPanelButton icon={<Home />} tooltip="Return home" shortcut={["H"]} onClick={() => navigate("/")} />
