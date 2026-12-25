@@ -3,6 +3,8 @@ resolver = "2"
 members = [
   "games/shared",
   "games/t-rex",
+  "models/immitation/shared",
+  "models/immitation/decision-tree",
   "models/reinforcement/shared",
   "models/reinforcement/q-learning",
 ]
