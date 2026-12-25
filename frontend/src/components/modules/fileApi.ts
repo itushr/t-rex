@@ -30,6 +30,32 @@ export interface DashboardFilesPage {
   has_more: boolean;
 }
 
+export interface ModelTestResult {
+  limiting: "time" | "episode";
+  scores: number[];
+}
+
+export async function testDashboardModel(
+  modelId: string,
+  gameId?: string,
+  signal?: AbortSignal
+): Promise<ModelTestResult> {
+  const res = await authFetch("/api/models/test", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model_id: modelId, game_id: gameId }),
+    signal,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.detail || `Failed to test model (${res.status})`);
+  }
+  return {
+    limiting: data?.limiting === "time" ? "time" : "episode",
+    scores: Array.isArray(data?.scores) ? (data.scores as number[]) : [],
+  };
+}
+
 export async function fetchDashboardFile(id: string): Promise<DashboardFileResponse> {
   const res = await authFetch("/api/files/fetch", {
     method: "POST",

@@ -1,9 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Header from "../../components/Header";
+import type { DashboardListItem } from "../../components/modules/fileApi";
 import { useAuthStore } from "../../stores/authStore";
 import { DashboardCard } from "./DashboardCard";
 import { useDashboardFilesStore } from "./dashboardStore";
 import { EmptyState } from "./EmptyState";
+import { ModelModal } from "./ModelModal";
 
 export function DashboardPage() {
   const items = useDashboardFilesStore((s) => s.items);
@@ -18,7 +20,16 @@ export function DashboardPage() {
   const authenticated = useAuthStore((s) => s.authenticated);
   const userId = useAuthStore((s) => s.userId);
 
+  const [selectedModel, setSelectedModel] = useState<DashboardListItem | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  const handleSelectModel = useCallback((item: DashboardListItem) => {
+    setSelectedModel(item);
+  }, []);
+
+  const handleCloseModal = useCallback(() => {
+    setSelectedModel(null);
+  }, []);
 
   useEffect(() => {
     if (authChecked) {
@@ -60,7 +71,11 @@ export function DashboardPage() {
           <>
             <main className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 auto-rows-25 grid-flow-row-dense gap-2">
               {items.map((item) => (
-                <DashboardCard key={item.id} item={item} />
+                <DashboardCard
+                  key={item.id}
+                  item={item}
+                  onSelectModel={handleSelectModel}
+                />
               ))}
             </main>
 
@@ -74,6 +89,8 @@ export function DashboardPage() {
           </>
         )}
       </div>
+
+      {selectedModel && <ModelModal item={selectedModel} onClose={handleCloseModal} />}
     </div>
   );
 }
