@@ -8,6 +8,7 @@ mod modules;
 mod routes;
 mod storage;
 mod utils;
+mod ws;
 
 use tokio::net::TcpListener;
 use tracing::info;

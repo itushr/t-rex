@@ -9,7 +9,7 @@ game-shared = { path = "../core/games/shared" }
 q-learning = { path = "../core/models/reinforcement/q-learning" }
 rl-shared = { path = "../core/models/reinforcement/shared" }
 t-rex = { path = "../core/games/t-rex" }
-axum = "0.8"
+axum = { version = "0.8", features = ["ws"] }
 base64 = "0.22"
 chrono = { version = "0.4.46", features = ["serde"] }
 csv = "1.3"

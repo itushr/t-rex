@@ -10,6 +10,7 @@ use tower_http::trace::TraceLayer;
 use crate::config::database::{create_pool, spawn_warmup};
 use crate::config::env::AppConfig;
 use crate::storage::r2::R2Client;
+use crate::ws::hub::WsHub;
 
 const MAX_BODY_BYTES: usize = 25 * 1024 * 1024;
 
@@ -18,6 +19,7 @@ pub struct AppState {
     pub config: AppConfig,
     pub db: Result<PgPool, String>,
     pub r2: Result<R2Client, String>,
+    pub ws_hub: WsHub,
 }
 
 impl AppState {
@@ -34,8 +36,9 @@ impl AppState {
                 .map_err(|e| format!("database pool init failed: {e}"))
         };
         let r2 = R2Client::from_env().map_err(|e| e.to_string());
+        let ws_hub = WsHub::new();
 
-        Self { config, db, r2 }
+        Self { config, db, r2, ws_hub }
     }
 
     pub fn db(&self) -> Result<&PgPool, &str> {
