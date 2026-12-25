@@ -16,6 +16,21 @@ interface UseImmitationRecorderArgs {
 
 const SAMPLE_INTERVAL_MS = 50;
 
+function readFeatureSnapshot(
+  game: WasmGameInstance
+): Record<string, boolean | number | string> | null {
+  const rawFeatures = game.features;
+  const features: Record<string, boolean | number | string> = {};
+  let count = 0;
+  for (const [k, v] of Object.entries(rawFeatures)) {
+    if (typeof v === "boolean" || typeof v === "number" || typeof v === "string") {
+      features[k] = v;
+      count++;
+    }
+  }
+  return count > 0 ? features : null;
+}
+
 export function useImmitationRecorder({
   gameRef,
   gameReady,
@@ -30,61 +45,74 @@ export function useImmitationRecorder({
   const activeRef = useRef(false);
   activeRef.current = isRecording && !isRecordingPaused;
 
-  const captureSample = useCallback((game: WasmGameInstance, explicitAction?: string) => {
-    const allowed = actionsRef.current;
-    const obs = game.observations;
-    let action = explicitAction;
-    if (!action) {
-      if (obs.ducking) action = "duck";
-      else action = "stand";
-    }
-    if (allowed.length > 0 && !allowed.includes(action)) {
-      return;
-    }
-
-    const rawFeatures = game.features;
-    const features: Record<string, boolean | number | string> = {};
-    for (const [k, v] of Object.entries(rawFeatures)) {
-      if (typeof v === "boolean" || typeof v === "number" || typeof v === "string") {
-        features[k] = v;
-      }
-    }
-    if (Object.keys(features).length === 0) return;
-    samplesRef.current.push({ features, action });
-  }, []);
-
   useEffect(() => {
     const game = gameRef.current;
     if (!gameReady || !game) return;
 
+    // Cached snapshots read safely outside WASM `onEvent` callbacks to avoid
+    // `RefCell` re-entrant borrow panics AND avoid post-jump `jumping: true` leakage.
+    let lastFeatures: Record<string, boolean | number | string> | null = null;
+    let lastGroundedFeatures: Record<string, boolean | number | string> | null = null;
+    let isPlaying = false;
     let pendingEventAction: string | null = null;
+
+    const pushSample = (
+      features: Record<string, boolean | number | string> | null,
+      action: string
+    ) => {
+      if (!features) return;
+      const allowed = actionsRef.current;
+      if (allowed.length > 0 && !allowed.includes(action)) return;
+      samplesRef.current.push({ features: { ...features }, action });
+    };
+
     const offJump = game.onEvent("jump", () => {
-      if (!activeRef.current || game.lifecycle.status() !== "playing") return;
+      if (!activeRef.current || !isPlaying) return;
+      const snap = lastGroundedFeatures ?? lastFeatures;
+      if (!snap) return;
+      // Ensure pre-jump state never leaks `jumping: true` as the predictor for jump.
+      const preJump = "jumping" in snap ? { ...snap, jumping: false } : snap;
       pendingEventAction = "jump";
-      captureSample(game, "jump");
+      pushSample(preJump, "jump");
     });
+
     const offDuck = game.onEvent("duck", () => {
-      if (!activeRef.current || game.lifecycle.status() !== "playing") return;
+      if (!activeRef.current || !isPlaying) return;
+      const snap = lastFeatures;
+      if (!snap) return;
       pendingEventAction = "duck";
-      captureSample(game, "duck");
+      pushSample(snap, "duck");
     });
 
     let rafId = 0;
     let lastSampleAt = 0;
 
     const loop = (now: number) => {
-      if (
-        activeRef.current &&
-        game.lifecycle.status() === "playing" &&
-        now - lastSampleAt >= SAMPLE_INTERVAL_MS
-      ) {
-        lastSampleAt = now;
-        if (pendingEventAction) {
-          pendingEventAction = null;
-        } else {
-          captureSample(game);
+      const playing = game.lifecycle.status() === "playing";
+      isPlaying = playing;
+
+      if (activeRef.current && playing) {
+        const obs = game.observations;
+        const snap = readFeatureSnapshot(game);
+        if (snap) {
+          lastFeatures = snap;
+          if (!obs.jumping) {
+            lastGroundedFeatures = snap;
+          }
+        }
+
+        if (now - lastSampleAt >= SAMPLE_INTERVAL_MS) {
+          lastSampleAt = now;
+          if (pendingEventAction) {
+            pendingEventAction = null;
+          } else if (obs.ducking) {
+            pushSample(snap, "duck");
+          } else if (!obs.jumping) {
+            pushSample(snap, "stand");
+          }
         }
       }
+
       rafId = requestAnimationFrame(loop);
     };
     rafId = requestAnimationFrame(loop);
@@ -94,7 +122,7 @@ export function useImmitationRecorder({
       offJump();
       offDuck();
     };
-  }, [gameReady, gameRef, captureSample]);
+  }, [gameReady, gameRef]);
 
   const getSamples = useCallback(() => samplesRef.current, []);
   const clearSamples = useCallback(() => {

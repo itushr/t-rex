@@ -10,6 +10,7 @@ import { useWasmModel } from "../../components/modules/useWasmModel";
 import { NotFound } from "../../pages/NotFound";
 import { AutoplayActionPanel } from "./ActionPanel";
 import { AutoplayConfigModal } from "./ConfigModal";
+import { OnnxImitationRunner } from "./onnxImitationRunner";
 import { useAutoplayArtifact } from "./useAutoplayArtifact";
 import { useAutoplayLoop } from "./useAutoplayLoop";
 
@@ -18,10 +19,15 @@ export function AutoplayPage() {
   const artifact = useAutoplayArtifact(id);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const externalSteppingRef = useRef(true);
+  const onnxRef = useRef<OnnxImitationRunner | null>(null);
+
+  const isOnnxModel = artifact.learningMode === "imitation" && artifact.artifactBytes !== null;
 
   const game = useWasmGame(artifact.gameConfig, canvasRef, externalSteppingRef);
-  const model = useWasmModel(artifact.modelConfig, artifact.savedActions);
+  const model = useWasmModel(isOnnxModel ? undefined : artifact.modelConfig, artifact.savedActions);
+
   const [artifactLoaded, setArtifactLoaded] = useState(false);
+  const [onnxFailed, setOnnxFailed] = useState(false);
   const [gameSettings, setGameSettings] = useState<Record<string, boolean | number | string>>({});
   const [speedUp, setSpeedUp] = useState(false);
   const [isConfigOpen, setIsConfigOpen] = useState(false);
@@ -48,7 +54,51 @@ export function AutoplayPage() {
     inst.settings.rendering = true;
   }, [game.ready, game.gameRef, artifact.savedFeatures, artifact.savedStates, gameSettings]);
 
+  // Load ONNX imitation artifact via onnxruntime-web
   useEffect(() => {
+    if (!isOnnxModel || !artifact.artifactBytes) return;
+    let cancelled = false;
+    setArtifactLoaded(false);
+    setOnnxFailed(false);
+
+    async function mountOnnx() {
+      try {
+        const runner = await OnnxImitationRunner.create(
+          artifact.artifactBytes!,
+          artifact.savedClasses,
+          artifact.savedEncoder,
+          artifact.savedFeatureNames
+        );
+        if (cancelled) {
+          void runner.dispose();
+          return;
+        }
+        onnxRef.current = runner;
+        setArtifactLoaded(true);
+      } catch (err) {
+        console.error("Failed to load ONNX model:", err);
+        if (!cancelled) setOnnxFailed(true);
+      }
+    }
+
+    void mountOnnx();
+    return () => {
+      cancelled = true;
+      const cur = onnxRef.current;
+      onnxRef.current = null;
+      if (cur) void cur.dispose();
+    };
+  }, [
+    isOnnxModel,
+    artifact.artifactBytes,
+    artifact.savedClasses,
+    artifact.savedEncoder,
+    artifact.savedFeatureNames,
+  ]);
+
+  // Load WASM JSON artifact (RL policies & legacy JSON imitation models)
+  useEffect(() => {
+    if (isOnnxModel) return;
     setArtifactLoaded(false);
     const inst = model.modelRef.current;
     if (!model.ready || !inst || !artifact.artifactJson) return;
@@ -70,6 +120,7 @@ export function AutoplayPage() {
     agent.updateConfig({ epsilonEnabled: false, epsilon: 0, actions: artifact.savedActions });
     setArtifactLoaded(true);
   }, [
+    isOnnxModel,
     model.ready,
     model.modelRef,
     artifact.learningMode,
@@ -77,13 +128,14 @@ export function AutoplayPage() {
     artifact.savedActions,
   ]);
 
-  const isReady = game.ready && model.ready && artifactLoaded;
+  const isReady = game.ready && (isOnnxModel ? artifactLoaded : model.ready && artifactLoaded);
   const speed = Number(gameSettings.speed ?? 1) || 1;
   const soundEnabled = Boolean(gameSettings.sound ?? true);
 
   useAutoplayLoop({
     gameRef: game.gameRef,
     modelRef: model.modelRef,
+    onnxRef,
     learningMode: artifact.learningMode,
     actions: artifact.savedActions,
     speed,
@@ -121,7 +173,9 @@ export function AutoplayPage() {
       </div>
     );
   }
-  if (artifact.notFound || game.missing || model.missing) return <NotFound />;
+  if (artifact.notFound || game.missing || onnxFailed || (!isOnnxModel && model.missing)) {
+    return <NotFound />;
+  }
 
   return (
     <>

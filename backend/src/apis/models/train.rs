@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 use tracing::error;
 use uuid::Uuid;
 
+use crate::apis::models::onnx_export::export_decision_tree_onnx;
 use crate::apis::models::save_rl_dto::normalize_slug;
 use crate::app::AppState;
 use crate::middleware::auth::{AuthUser, OptionalAuthUser};
@@ -719,12 +720,11 @@ async fn run_training_pipeline(
     );
 
     let model_id = generate_file_id();
-    let model_artifact = trained_clf.export_model_json();
-    let model_bytes = match serde_json::to_vec(&model_artifact) {
+    let model_bytes = match export_decision_tree_onnx(&trained_clf) {
         Ok(b) => b,
         Err(err) => {
             rollback_r2(&r2, &uploaded_r2_keys).await;
-            let msg = format!("Failed to serialize trained model: {err}");
+            let msg = format!("Failed to export trained model to ONNX: {err}");
             emit_step(
                 &state,
                 cid,
@@ -746,9 +746,9 @@ async fn run_training_pipeline(
         }
     };
 
-    let target_model_key = make_r2_key(&user_id, &game_id, "models", &format!("{model_id}.json"));
+    let target_model_key = make_r2_key(&user_id, &game_id, "models", &format!("{model_id}.onnx"));
     let model_r2_key = match r2
-        .put_bytes(&target_model_key, model_bytes, "application/json")
+        .put_bytes(&target_model_key, model_bytes, "application/octet-stream")
         .await
     {
         Ok(k) => {
@@ -805,9 +805,12 @@ async fn run_training_pipeline(
         "model": "decision-tree",
         "modelType": "decision_tree",
         "learningType": "imitation",
+        "format": "onnx",
         "datasetId": dataset_id,
         "datasetKey": dataset_r2_key,
         "params": trained_clf.config,
+        "classes": trained_clf.classes,
+        "encoder": trained_clf.encoder,
         "features": dataset.features,
         "featureSpecs": body.feature_specs,
         "actions": distinct_actions,
@@ -818,6 +821,7 @@ async fn run_training_pipeline(
             "depth": trained_clf.depth,
             "nodeCount": trained_clf.node_count,
             "leafCount": trained_clf.leaf_count,
+            "featureImportances": trained_clf.feature_importances,
         },
     });
 

@@ -54,13 +54,13 @@ export const DECISION_TREE_MODEL = {
       step: 0.001,
     },
     classWeight: {
-      default: "none",
+      default: "balanced",
       type: "select",
       label: "Class Weight",
       subtitle: "Balance class weights for imbalanced gameplay actions",
       options: [
-        { value: "none", desc: "Uniform (None)" },
         { value: "balanced", desc: "Balanced" },
+        { value: "none", desc: "Uniform (None)" },
       ],
     },
   },

@@ -5,6 +5,7 @@ import type {
   WasmModelInstance,
   WasmRLAgentInstance,
 } from "../../components/modules/modelTypes";
+import type { OnnxImitationRunner } from "./onnxImitationRunner";
 import type { AutoplayLearningMode } from "./useAutoplayArtifact";
 
 const FRAME_MS = 1000 / 60;
@@ -13,6 +14,7 @@ const BATCH_BUDGET_MS = 10;
 interface UseAutoplayLoopArgs {
   gameRef: RefObject<WasmGameInstance | null>;
   modelRef: RefObject<WasmModelInstance | null>;
+  onnxRef: RefObject<OnnxImitationRunner | null>;
   learningMode: AutoplayLearningMode;
   actions: readonly string[];
   speed: number;
@@ -40,15 +42,19 @@ function advanceTick1x(game: WasmGameInstance, tickMs: number): void {
   }
 }
 
-function dispatchPredictedAction(
+function resolveValidActions(g: WasmGameInstance, actions: readonly string[]): string[] {
+  const rawValid = g.controls.validActions();
+  const filtered = actions.length > 0 ? rawValid.filter((x) => actions.includes(x)) : rawValid;
+  return filtered.length > 0 ? filtered : [...actions];
+}
+
+function dispatchSyncAction(
   g: WasmGameInstance,
   m: WasmModelInstance,
   mode: AutoplayLearningMode,
   actions: readonly string[]
 ): void {
-  const rawValid = g.controls.validActions();
-  const filtered = actions.length > 0 ? rawValid.filter((x) => actions.includes(x)) : rawValid;
-  const valid = filtered.length > 0 ? filtered : [...actions];
+  const valid = resolveValidActions(g, actions);
 
   let action: string;
   if (mode === "imitation") {
@@ -56,18 +62,62 @@ function dispatchPredictedAction(
       ...g.observations,
       ...g.features,
     };
-    action = (m as WasmImitationModelInstance).predict(featureMap, valid);
+    const clf = m as WasmImitationModelInstance;
+    const detail = clf.predictDetail(featureMap, valid);
+    action = detail.action;
+    console.log("[autoplay]", {
+      mode,
+      format: "wasm",
+      action,
+      probabilities: detail.probabilities,
+      path: detail.path,
+      valid,
+      features: g.features,
+    });
   } else {
-    action = (m as WasmRLAgentInstance).predict(g.stateKey(), valid);
+    const stateKey = g.stateKey();
+    action = (m as WasmRLAgentInstance).predict(stateKey, valid);
+    console.log("[autoplay]", {
+      mode,
+      action,
+      stateKey,
+      valid,
+    });
   }
 
   if (action) g.controls.action(action, true);
 }
 
-/** Drives fixed-speed RAF or max-CPU `auto` autoplay with exact 1x physics for RL & imitation models. */
+async function dispatchOnnxAction(
+  g: WasmGameInstance,
+  runner: OnnxImitationRunner,
+  actions: readonly string[]
+): Promise<void> {
+  const valid = resolveValidActions(g, actions);
+  const features = g.features;
+  const featureMap: Record<string, boolean | number | string> = {
+    ...g.observations,
+    ...features,
+  };
+  const { action, probabilities } = await runner.predict(featureMap, valid);
+  console.log("[autoplay]", {
+    mode: "imitation",
+    format: "onnx",
+    action,
+    probabilities,
+    valid,
+    features,
+  });
+  if (action && g.lifecycle.status() === "playing") {
+    g.controls.action(action, true);
+  }
+}
+
+/** Drives fixed-speed RAF or max-CPU `auto` autoplay for RL (WASM) & imitation (ONNX / WASM) models. */
 export function useAutoplayLoop({
   gameRef,
   modelRef,
+  onnxRef,
   learningMode,
   actions,
   speed,
@@ -80,6 +130,85 @@ export function useAutoplayLoop({
 
   useEffect(() => {
     if (!ready) return;
+
+    const useOnnx = learningMode === "imitation" && onnxRef.current !== null;
+
+    if (useOnnx) {
+      let cancelled = false;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      let rafId = 0;
+
+      if (autoSpeed) {
+        const runOnnxBatch = async () => {
+          if (cancelled) return;
+          const g = gameRef.current;
+          const runner = onnxRef.current;
+          if (!g || !runner) {
+            timer = setTimeout(runOnnxBatch, 50);
+            return;
+          }
+          const start = performance.now();
+          let active = false;
+          while (
+            !cancelled &&
+            performance.now() - start < BATCH_BUDGET_MS &&
+            g.lifecycle.status() === "playing"
+          ) {
+            active = true;
+            await dispatchOnnxAction(g, runner, actions);
+            if (cancelled) return;
+            advanceTick1x(g, tickMs);
+          }
+          if (!cancelled) timer = setTimeout(runOnnxBatch, active ? 0 : 50);
+        };
+        timer = setTimeout(runOnnxBatch, 0);
+        return () => {
+          cancelled = true;
+          if (timer) clearTimeout(timer);
+        };
+      }
+
+      let lastTime = performance.now();
+      let decisionAccum = tickMs;
+      let predicting = false;
+
+      const tickOnnx = (now: number) => {
+        if (cancelled) return;
+        const dt = Math.min(now - lastTime, 100);
+        lastTime = now;
+        const g = gameRef.current;
+        const runner = onnxRef.current;
+        if (g && runner) {
+          const status = g.lifecycle.status();
+          if (status === "waiting") {
+            g.lifecycle.step(dt);
+          } else if (status === "playing") {
+            let rem = dt * Math.max(0.1, speedRef.current);
+            while (rem > 1e-3 && g.lifecycle.status() === "playing") {
+              if (decisionAccum >= tickMs && !predicting) {
+                decisionAccum -= tickMs;
+                predicting = true;
+                void dispatchOnnxAction(g, runner, actions).finally(() => {
+                  predicting = false;
+                });
+              }
+              const slice = Math.min(FRAME_MS, rem, Math.max(0.5, tickMs - decisionAccum));
+              stepOneFrame1x(g, slice);
+              rem -= slice;
+              decisionAccum += slice;
+            }
+          } else {
+            decisionAccum = tickMs;
+          }
+        }
+        rafId = requestAnimationFrame(tickOnnx);
+      };
+      rafId = requestAnimationFrame(tickOnnx);
+      return () => {
+        cancelled = true;
+        if (rafId) cancelAnimationFrame(rafId);
+      };
+    }
 
     if (autoSpeed) {
       let cancelled = false;
@@ -100,7 +229,7 @@ export function useAutoplayLoop({
           g.lifecycle.status() === "playing"
         ) {
           active = true;
-          dispatchPredictedAction(g, m, learningMode, actions);
+          dispatchSyncAction(g, m, learningMode, actions);
           advanceTick1x(g, tickMs);
         }
         if (!cancelled) timer = setTimeout(runBatch, active ? 0 : 50);
@@ -129,7 +258,7 @@ export function useAutoplayLoop({
           let rem = dt * Math.max(0.1, speedRef.current);
           while (rem > 1e-3 && g.lifecycle.status() === "playing") {
             if (decisionAccum >= tickMs) {
-              dispatchPredictedAction(g, m, learningMode, actions);
+              dispatchSyncAction(g, m, learningMode, actions);
               decisionAccum -= tickMs;
             }
             const slice = Math.min(FRAME_MS, rem, Math.max(0.5, tickMs - decisionAccum));
@@ -146,5 +275,5 @@ export function useAutoplayLoop({
       cancelled = true;
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [ready, autoSpeed, gameRef, modelRef, learningMode, actions, tickMs]);
+  }, [ready, autoSpeed, gameRef, modelRef, onnxRef, learningMode, actions, tickMs]);
 }

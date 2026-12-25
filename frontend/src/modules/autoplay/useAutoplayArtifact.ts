@@ -10,6 +10,7 @@ import { resolveGame } from "../../components/modules/gameLoader";
 import type { ModuleGameConfig } from "../../components/modules/gameTypes";
 import { resolveModel } from "../../components/modules/modelLoader";
 import type { ModuleModelConfig } from "../../components/modules/modelTypes";
+import type { FeatureEncoderConfig } from "./onnxImitationRunner";
 
 export type AutoplayLearningMode = "reinforcement" | "imitation";
 
@@ -21,6 +22,10 @@ export interface AutoplayArtifact {
   gameConfig: ModuleGameConfig | undefined;
   modelConfig: ModuleModelConfig | undefined;
   artifactJson: string | null;
+  artifactBytes: Uint8Array | null;
+  savedEncoder: FeatureEncoderConfig | null;
+  savedClasses: string[];
+  savedFeatureNames: string[];
   savedGameSettings: Record<string, boolean | number | string>;
   savedFeatures: DerivedSpecMap | undefined;
   savedStates: DerivedSpecInput | undefined;
@@ -36,6 +41,10 @@ const INITIAL_STATE: AutoplayArtifact = {
   gameConfig: undefined,
   modelConfig: undefined,
   artifactJson: null,
+  artifactBytes: null,
+  savedEncoder: null,
+  savedClasses: [],
+  savedFeatureNames: [],
   savedGameSettings: {},
   savedFeatures: undefined,
   savedStates: undefined,
@@ -59,6 +68,25 @@ function resolveSavedFeatures(
     }
   }
   return gameConfig.features;
+}
+
+function resolveSavedEncoder(cfg: Record<string, unknown>): FeatureEncoderConfig | null {
+  const raw = asObj(cfg.encoder);
+  if (!Array.isArray(raw.encoded_features) || raw.encoded_features.length === 0) return null;
+  const rawCategories = asObj(raw.categories);
+  const categories: Record<string, string[]> = {};
+  for (const [k, v] of Object.entries(rawCategories)) {
+    if (Array.isArray(v)) categories[k] = v.map(String);
+  }
+  return {
+    raw_features: Array.isArray(raw.raw_features) ? raw.raw_features.map(String) : [],
+    numeric_features: Array.isArray(raw.numeric_features) ? raw.numeric_features.map(String) : [],
+    categorical_features: Array.isArray(raw.categorical_features)
+      ? raw.categorical_features.map(String)
+      : [],
+    categories,
+    encoded_features: raw.encoded_features.map(String),
+  };
 }
 
 function resolveSavedStates(
@@ -112,9 +140,25 @@ export function useAutoplayArtifact(id?: string): AutoplayArtifact {
           return void (!cancelled && setState({ ...INITIAL_STATE, loading: false, notFound: true }));
         }
 
+        const learningMode: AutoplayLearningMode =
+          modelConfig.type === "supervised" || cfg.learningType === "imitation"
+            ? "imitation"
+            : "reinforcement";
+
+        const isOnnx =
+          learningMode === "imitation" &&
+          (cfg.format === "onnx" || file.key.toLowerCase().endsWith(".onnx"));
+
         const r2Res = await fetch(file.url);
         if (!r2Res.ok) throw new Error(`Model artifact fetch failed (${r2Res.status})`);
-        const artifactJson = await r2Res.text();
+
+        let artifactJson: string | null = null;
+        let artifactBytes: Uint8Array | null = null;
+        if (isOnnx) {
+          artifactBytes = new Uint8Array(await r2Res.arrayBuffer());
+        } else {
+          artifactJson = await r2Res.text();
+        }
 
         const rawGameSettings = asObj(cfg.gameSettings ?? cfg.gameConfig);
         const savedGameSettings: Record<string, boolean | number | string> = {
@@ -130,17 +174,20 @@ export function useAutoplayArtifact(id?: string): AutoplayArtifact {
         }
         savedGameSettings.rendering = true;
 
-        const learningMode: AutoplayLearningMode =
-          modelConfig.type === "supervised" || cfg.learningType === "imitation"
-            ? "imitation"
-            : "reinforcement";
-
         const savedFeatures = resolveSavedFeatures(cfg, gameConfig);
-        const savedStates = learningMode === "reinforcement" ? resolveSavedStates(cfg, gameConfig) : undefined;
+        const savedStates =
+          learningMode === "reinforcement" ? resolveSavedStates(cfg, gameConfig) : undefined;
         const savedActions =
           Array.isArray(cfg.actions) && cfg.actions.length > 0
             ? cfg.actions.map(String)
             : [...(gameConfig.actions ?? [])];
+        const savedClasses =
+          Array.isArray(cfg.classes) && cfg.classes.length > 0
+            ? cfg.classes.map(String)
+            : savedActions;
+        const savedFeatureNames = Array.isArray(cfg.features) ? cfg.features.map(String) : [];
+        const savedEncoder = resolveSavedEncoder(cfg);
+
         const rlCfg = asObj(cfg.rl);
         const tickMs =
           typeof rlCfg.tickMs === "number" && rlCfg.tickMs > 0
@@ -156,6 +203,10 @@ export function useAutoplayArtifact(id?: string): AutoplayArtifact {
             gameConfig,
             modelConfig,
             artifactJson,
+            artifactBytes,
+            savedEncoder,
+            savedClasses,
+            savedFeatureNames,
             savedGameSettings,
             savedFeatures,
             savedStates,
