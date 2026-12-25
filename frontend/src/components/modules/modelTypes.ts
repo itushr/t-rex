@@ -78,3 +78,35 @@ export interface WasmRLAgentInstance {
   reset: () => void;
   destroy: () => void;
 }
+
+export interface WasmImitationPrediction {
+  action: string;
+  probabilities: Record<string, number>;
+  path: number[];
+}
+
+export interface WasmImitationModelInstance {
+  id: string;
+  params: Record<string, boolean | number | string | string[]>;
+  isFitted: boolean;
+  actions: () => string[];
+  features: () => string[];
+  fit: (dataset: unknown) => Record<string, unknown>;
+  fitCsv: (csv: string, targetCol?: string) => Record<string, unknown>;
+  predict: (
+    features: Record<string, boolean | number | string> | Float32Array | number[],
+    validActions?: string[]
+  ) => string;
+  predictDetail: (
+    features: Record<string, boolean | number | string>,
+    validActions?: string[]
+  ) => WasmImitationPrediction;
+  updateConfig: (config: Record<string, unknown>) => void;
+  getInspectData: () => Record<string, unknown>;
+  serializeModel: () => Record<string, unknown>;
+  loadModel: (model: Record<string, unknown> | string) => string | undefined;
+  reset: () => void;
+  destroy: () => void;
+}
+
+export type WasmModelInstance = WasmRLAgentInstance | WasmImitationModelInstance;

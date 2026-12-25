@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { GameCanvas } from "../../components/modules/GameCanvas";
+import type {
+  WasmImitationModelInstance,
+  WasmRLAgentInstance,
+} from "../../components/modules/modelTypes";
 import { useWasmGame } from "../../components/modules/useWasmGame";
-import { useWasmRLModel } from "../../components/modules/useWasmModel";
+import { useWasmModel } from "../../components/modules/useWasmModel";
 import { NotFound } from "../../pages/NotFound";
 import { AutoplayActionPanel } from "./ActionPanel";
 import { AutoplayConfigModal } from "./ConfigModal";
@@ -16,8 +20,8 @@ export function AutoplayPage() {
   const externalSteppingRef = useRef(true);
 
   const game = useWasmGame(artifact.gameConfig, canvasRef, externalSteppingRef);
-  const model = useWasmRLModel(artifact.modelConfig, artifact.savedActions);
-  const [policyLoaded, setPolicyLoaded] = useState(false);
+  const model = useWasmModel(artifact.modelConfig, artifact.savedActions);
+  const [artifactLoaded, setArtifactLoaded] = useState(false);
   const [gameSettings, setGameSettings] = useState<Record<string, boolean | number | string>>({});
   const [speedUp, setSpeedUp] = useState(false);
   const [isConfigOpen, setIsConfigOpen] = useState(false);
@@ -30,30 +34,62 @@ export function AutoplayPage() {
   useEffect(() => {
     const inst = game.gameRef.current;
     if (!game.ready || !inst) return;
-    if (artifact.savedStates) inst.setState(artifact.savedStates);
+    if (artifact.savedFeatures) {
+      const featErr = inst.setFeatures(artifact.savedFeatures);
+      if (featErr) console.error("Failed to apply saved features:", featErr);
+    }
+    if (artifact.savedStates) {
+      const stateErr = inst.setState(artifact.savedStates);
+      if (stateErr) console.error("Failed to apply saved states:", stateErr);
+    }
     for (const [k, v] of Object.entries(gameSettings)) {
       if (k !== "rendering") inst.settings[k] = v;
     }
     inst.settings.rendering = true;
-  }, [game.ready, game.gameRef, artifact.savedStates, gameSettings]);
+  }, [game.ready, game.gameRef, artifact.savedFeatures, artifact.savedStates, gameSettings]);
 
   useEffect(() => {
-    setPolicyLoaded(false);
-    const agent = model.agentRef.current;
-    if (!model.ready || !agent || !artifact.policyJson) return;
-    const err = agent.loadPolicy(artifact.policyJson);
+    setArtifactLoaded(false);
+    const inst = model.modelRef.current;
+    if (!model.ready || !inst || !artifact.artifactJson) return;
+
+    if (artifact.learningMode === "imitation") {
+      const clf = inst as WasmImitationModelInstance;
+      const err = clf.loadModel(artifact.artifactJson);
+      if (err) {
+        console.error("Failed to load imitation model:", err);
+        return;
+      }
+      setArtifactLoaded(true);
+      return;
+    }
+
+    const agent = inst as WasmRLAgentInstance;
+    const err = agent.loadPolicy(artifact.artifactJson);
     if (err) console.error("Failed to load policy:", err);
     agent.updateConfig({ epsilonEnabled: false, epsilon: 0, actions: artifact.savedActions });
-    setPolicyLoaded(true);
-  }, [model.ready, model.agentRef, artifact.policyJson, artifact.savedActions]);
+    setArtifactLoaded(true);
+  }, [
+    model.ready,
+    model.modelRef,
+    artifact.learningMode,
+    artifact.artifactJson,
+    artifact.savedActions,
+  ]);
 
-  const isReady = game.ready && model.ready && policyLoaded;
+  const isReady = game.ready && model.ready && artifactLoaded;
   const speed = Number(gameSettings.speed ?? 1) || 1;
   const soundEnabled = Boolean(gameSettings.sound ?? true);
 
   useAutoplayLoop({
-    gameRef: game.gameRef, agentRef: model.agentRef, actions: artifact.savedActions,
-    speed, autoSpeed: speedUp, tickMs: artifact.tickMs, ready: isReady,
+    gameRef: game.gameRef,
+    modelRef: model.modelRef,
+    learningMode: artifact.learningMode,
+    actions: artifact.savedActions,
+    speed,
+    autoSpeed: speedUp,
+    tickMs: artifact.tickMs,
+    ready: isReady,
   });
 
   const handleTogglePlayPause = useCallback(() => {
@@ -73,10 +109,17 @@ export function AutoplayPage() {
     });
   }, []);
 
-  const handleToggleSound = useCallback(() => setGameSettings((p) => ({ ...p, sound: !Boolean(p.sound ?? true) })), []);
+  const handleToggleSound = useCallback(
+    () => setGameSettings((p) => ({ ...p, sound: !Boolean(p.sound ?? true) })),
+    []
+  );
 
   if (artifact.loading) {
-    return <div className="min-h-screen bg-background flex items-center justify-center"><div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" /></div>;
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
   }
   if (artifact.notFound || game.missing || model.missing) return <NotFound />;
 
@@ -84,14 +127,22 @@ export function AutoplayPage() {
     <>
       <GameCanvas canvasRef={canvasRef} config={artifact.gameConfig?.canvas} />
       <AutoplayActionPanel
-        status={game.status} speed={speed} soundEnabled={soundEnabled}
-        isLoading={!isReady} onTogglePlayPause={handleTogglePlayPause}
+        status={game.status}
+        speed={speed}
+        soundEnabled={soundEnabled}
+        isLoading={!isReady}
+        onTogglePlayPause={handleTogglePlayPause}
         onToggleSpeedUp={() => setSpeedUp((v) => !v)}
-        onToggleConfig={() => setIsConfigOpen((v) => !v)} onToggleSound={handleToggleSound}
+        onToggleConfig={() => setIsConfigOpen((v) => !v)}
+        onToggleSound={handleToggleSound}
       />
       <AutoplayConfigModal
-        isOpen={isConfigOpen} onClose={() => setIsConfigOpen(false)} gameConfig={artifact.gameConfig}
-        settings={gameSettings} savedDefaults={artifact.savedGameSettings} onApply={handleApplySettings}
+        isOpen={isConfigOpen}
+        onClose={() => setIsConfigOpen(false)}
+        gameConfig={artifact.gameConfig}
+        settings={gameSettings}
+        savedDefaults={artifact.savedGameSettings}
+        onApply={handleApplySettings}
       />
     </>
   );

@@ -1,13 +1,19 @@
 import { useEffect, useRef, type RefObject } from "react";
 import type { WasmGameInstance } from "../../components/modules/gameTypes";
-import type { WasmRLAgentInstance } from "../../components/modules/modelTypes";
+import type {
+  WasmImitationModelInstance,
+  WasmModelInstance,
+  WasmRLAgentInstance,
+} from "../../components/modules/modelTypes";
+import type { AutoplayLearningMode } from "./useAutoplayArtifact";
 
 const FRAME_MS = 1000 / 60;
 const BATCH_BUDGET_MS = 10;
 
 interface UseAutoplayLoopArgs {
   gameRef: RefObject<WasmGameInstance | null>;
-  agentRef: RefObject<WasmRLAgentInstance | null>;
+  modelRef: RefObject<WasmModelInstance | null>;
+  learningMode: AutoplayLearningMode;
   actions: readonly string[];
   speed: number;
   autoSpeed: boolean;
@@ -34,16 +40,40 @@ function advanceTick1x(game: WasmGameInstance, tickMs: number): void {
   }
 }
 
-function dispatchGreedyAction(g: WasmGameInstance, a: WasmRLAgentInstance, actions: readonly string[]): void {
+function dispatchPredictedAction(
+  g: WasmGameInstance,
+  m: WasmModelInstance,
+  mode: AutoplayLearningMode,
+  actions: readonly string[]
+): void {
   const rawValid = g.controls.validActions();
   const filtered = actions.length > 0 ? rawValid.filter((x) => actions.includes(x)) : rawValid;
-  const action = a.predict(g.stateKey(), filtered.length > 0 ? filtered : [...actions]);
+  const valid = filtered.length > 0 ? filtered : [...actions];
+
+  let action: string;
+  if (mode === "imitation") {
+    const featureMap: Record<string, boolean | number | string> = {
+      ...g.observations,
+      ...g.features,
+    };
+    action = (m as WasmImitationModelInstance).predict(featureMap, valid);
+  } else {
+    action = (m as WasmRLAgentInstance).predict(g.stateKey(), valid);
+  }
+
   if (action) g.controls.action(action, true);
 }
 
-/** Drives fixed-speed RAF or max-CPU `auto` autoplay with exact 1x physics & greedy cadence. */
+/** Drives fixed-speed RAF or max-CPU `auto` autoplay with exact 1x physics for RL & imitation models. */
 export function useAutoplayLoop({
-  gameRef, agentRef, actions, speed, autoSpeed, tickMs, ready,
+  gameRef,
+  modelRef,
+  learningMode,
+  actions,
+  speed,
+  autoSpeed,
+  tickMs,
+  ready,
 }: UseAutoplayLoopArgs): void {
   const speedRef = useRef(speed);
   speedRef.current = speed;
@@ -56,43 +86,65 @@ export function useAutoplayLoop({
       let timer: ReturnType<typeof setTimeout> | null = null;
       const runBatch = () => {
         if (cancelled) return;
-        const g = gameRef.current, a = agentRef.current;
-        if (!g || !a) { timer = setTimeout(runBatch, 50); return; }
+        const g = gameRef.current,
+          m = modelRef.current;
+        if (!g || !m) {
+          timer = setTimeout(runBatch, 50);
+          return;
+        }
         const start = performance.now();
         let active = false;
-        while (!cancelled && performance.now() - start < BATCH_BUDGET_MS && g.lifecycle.status() === "playing") {
+        while (
+          !cancelled &&
+          performance.now() - start < BATCH_BUDGET_MS &&
+          g.lifecycle.status() === "playing"
+        ) {
           active = true;
-          dispatchGreedyAction(g, a, actions);
+          dispatchPredictedAction(g, m, learningMode, actions);
           advanceTick1x(g, tickMs);
         }
         if (!cancelled) timer = setTimeout(runBatch, active ? 0 : 50);
       };
       timer = setTimeout(runBatch, 0);
-      return () => { cancelled = true; if (timer) clearTimeout(timer); };
+      return () => {
+        cancelled = true;
+        if (timer) clearTimeout(timer);
+      };
     }
 
-    let cancelled = false, rafId = 0, lastTime = performance.now(), decisionAccum = tickMs;
+    let cancelled = false,
+      rafId = 0,
+      lastTime = performance.now(),
+      decisionAccum = tickMs;
     const tick = (now: number) => {
       if (cancelled) return;
       const dt = Math.min(now - lastTime, 100);
       lastTime = now;
-      const g = gameRef.current, a = agentRef.current;
-      if (g && a) {
+      const g = gameRef.current,
+        m = modelRef.current;
+      if (g && m) {
         const status = g.lifecycle.status();
         if (status === "waiting") g.lifecycle.step(dt);
         else if (status === "playing") {
           let rem = dt * Math.max(0.1, speedRef.current);
           while (rem > 1e-3 && g.lifecycle.status() === "playing") {
-            if (decisionAccum >= tickMs) { dispatchGreedyAction(g, a, actions); decisionAccum -= tickMs; }
+            if (decisionAccum >= tickMs) {
+              dispatchPredictedAction(g, m, learningMode, actions);
+              decisionAccum -= tickMs;
+            }
             const slice = Math.min(FRAME_MS, rem, Math.max(0.5, tickMs - decisionAccum));
             stepOneFrame1x(g, slice);
-            rem -= slice; decisionAccum += slice;
+            rem -= slice;
+            decisionAccum += slice;
           }
         } else decisionAccum = tickMs;
       }
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
-    return () => { cancelled = true; if (rafId) cancelAnimationFrame(rafId); };
-  }, [ready, autoSpeed, gameRef, agentRef, actions, tickMs]);
+    return () => {
+      cancelled = true;
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [ready, autoSpeed, gameRef, modelRef, learningMode, actions, tickMs]);
 }

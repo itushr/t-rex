@@ -5,6 +5,8 @@ import type {
   ModelParamField,
   ModelParamPrimitive,
   ModuleModelConfig,
+  WasmImitationModelInstance,
+  WasmModelInstance,
   WasmRLAgentInstance,
 } from "./modelTypes";
 
@@ -55,10 +57,10 @@ export function hasModelWasm(config: ModuleModelConfig | undefined): boolean {
   return getWasmImporter(config) !== null;
 }
 
-export async function loadRLModelInstance(
+async function loadWasmModelInstance<T>(
   config: ModuleModelConfig,
   options: Record<string, unknown> = {}
-): Promise<WasmRLAgentInstance | null> {
+): Promise<T | null> {
   const importer = getWasmImporter(config);
   const factory = config.wasm?.factory;
   if (!importer || !factory) return null;
@@ -83,8 +85,29 @@ export async function loadRLModelInstance(
     const create = mod[factory];
     if (typeof create !== "function") return null;
 
-    return create({ ...getDefaultModelParams(config), ...options }) as WasmRLAgentInstance;
+    return create({ ...getDefaultModelParams(config), ...options }) as T;
   } catch {
     return null;
   }
+}
+
+export async function loadRLModelInstance(
+  config: ModuleModelConfig,
+  options: Record<string, unknown> = {}
+): Promise<WasmRLAgentInstance | null> {
+  return loadWasmModelInstance<WasmRLAgentInstance>(config, options);
+}
+
+export async function loadImitationModelInstance(
+  config: ModuleModelConfig,
+  options: Record<string, unknown> = {}
+): Promise<WasmImitationModelInstance | null> {
+  return loadWasmModelInstance<WasmImitationModelInstance>(config, options);
+}
+
+export async function loadModelInstance(
+  config: ModuleModelConfig,
+  options: Record<string, unknown> = {}
+): Promise<WasmModelInstance | null> {
+  return loadWasmModelInstance<WasmModelInstance>(config, options);
 }
