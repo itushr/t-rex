@@ -139,6 +139,8 @@ export function ImmitationPage() {
         phase={train.phase}
         aborting={train.aborting}
         summaryNote={train.summaryNote}
+        elapsedMs={train.elapsedMs}
+        algoName={train.algoName}
         onAbort={train.abort}
         onClose={train.close}
         onTry={handleTry}

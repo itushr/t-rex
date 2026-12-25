@@ -1,5 +1,6 @@
-import { Check, X } from "lucide-react";
+import { useMemo, type CSSProperties } from "react";
 import { Button } from "../../components/ui/button";
+import { Thinking, type ThinkingRow } from "../../components/ui/thinking";
 import type { TrainPhase, TrainStepState } from "./useImmitationTrain";
 
 interface TrainModalProps {
@@ -8,11 +9,166 @@ interface TrainModalProps {
   phase: TrainPhase;
   aborting: boolean;
   summaryNote: string | null;
+  elapsedMs: number;
+  algoName: string;
   onAbort: () => void;
   onClose: () => void;
   onTry?: () => void;
   onTest?: () => void;
 }
+
+const STEP_IDS: Record<number, string> = {
+  1: "extract",
+  2: "dataset",
+  3: "init",
+  4: "train",
+  5: "eval",
+  6: "save",
+};
+
+function doneTitleForStep(step: TrainStepState, algoName: string): string {
+  switch (step.step) {
+    case 1:
+      return "Extracted gameplay features";
+    case 2:
+      return "Built training dataset";
+    case 3:
+      return "Initialized model environment";
+    case 4:
+      return step.title.startsWith("Training ")
+        ? `Trained ${step.title.slice("Training ".length)}`
+        : `Trained ${algoName}`;
+    case 5:
+      return "Evaluated trained model";
+    case 6:
+      return "Saved trained model";
+    default:
+      return step.title;
+  }
+}
+
+function buildThinkingModel(
+  steps: TrainStepState[],
+  phase: TrainPhase,
+  elapsedMs: number,
+  algoName: string
+): { rows: ThinkingRow[]; t: number; total: number } {
+  const rows: ThinkingRow[] = [];
+  let pendingMergeFrom: string | null = null;
+
+  for (const step of steps) {
+    if (step.status === "pending") continue;
+
+    const id = STEP_IDS[step.step] ?? `step-${step.step}`;
+    const isSaveStep = step.step === 6;
+
+    const node: ThinkingRow["node"] =
+      step.step === 1
+        ? "search"
+        : pendingMergeFrom
+          ? "merge"
+          : "dot";
+
+    const saveChips =
+      isSaveStep && step.status === "done" && step.lines.length > 0
+        ? step.lines.map((line) => ({ label: line, icon: "file" as const }))
+        : undefined;
+
+    rows.push({
+      id,
+      lane: 0,
+      node,
+      into: pendingMergeFrom ?? undefined,
+      active: step.title,
+      done: doneTitleForStep(step, algoName),
+      ms: 1,
+      chips: saveChips,
+    });
+    pendingMergeFrom = null;
+
+    if (!isSaveStep && step.lines.length > 0) {
+      step.lines.forEach((line, i) => {
+        const branchId = `${id}-b${i}`;
+        rows.push({
+          id: branchId,
+          lane: 1,
+          node: i === 0 ? "fork" : "dot",
+          from: i === 0 ? id : undefined,
+          active: line,
+          done: line,
+          ms: 1,
+        });
+        pendingMergeFrom = branchId;
+      });
+    }
+
+    if ((step.status === "error" || step.status === "aborted") && step.error) {
+      rows.push({
+        id: `${id}-dead`,
+        lane: 1,
+        node: "fork",
+        from: id,
+        dead: true,
+        active: step.error,
+        done: step.error,
+        ms: 1,
+      });
+      pendingMergeFrom = null;
+    }
+  }
+
+  if (rows.length === 0) {
+    rows.push({
+      id: "extract",
+      lane: 0,
+      node: "search",
+      active: "Extracting gameplay features",
+      done: "Extracted gameplay features",
+      ms: 10_000,
+    });
+  }
+
+  const count = rows.length;
+  const safeElapsed = Math.max(elapsedMs, count + 10);
+
+  if (phase === "running") {
+    const lastIdx = count - 1;
+    rows[lastIdx] = {
+      ...rows[lastIdx],
+      ms: Math.max(safeElapsed + 60_000, 60_000),
+    };
+    return {
+      rows,
+      t: safeElapsed,
+      total: lastIdx + rows[lastIdx].ms,
+    };
+  }
+
+  if (phase === "completed") {
+    return {
+      rows,
+      t: Math.max(safeElapsed, count + 1000),
+      total: count,
+    };
+  }
+
+  // Error or aborted: settle every row (including dead-end branch) without showing finish checkmark.
+  return {
+    rows,
+    t: safeElapsed,
+    total: safeElapsed + 60_000,
+  };
+}
+
+const THINKING_THEME_STYLE = {
+  "--halo": "var(--background)",
+  "--bg-primary": "var(--card)",
+  "--border": "var(--border)",
+  "--text-primary": "var(--foreground)",
+  "--text-secondary": "var(--muted-foreground)",
+  "--blue-500": "var(--foreground)",
+  "--blue-600": "var(--foreground)",
+} as CSSProperties;
 
 export function TrainModal({
   isOpen,
@@ -20,11 +176,18 @@ export function TrainModal({
   phase,
   aborting,
   summaryNote,
+  elapsedMs,
+  algoName,
   onAbort,
   onClose,
   onTry,
   onTest,
 }: TrainModalProps) {
+  const model = useMemo(
+    () => buildThinkingModel(steps, phase, elapsedMs, algoName),
+    [steps, phase, elapsedMs, algoName]
+  );
+
   if (!isOpen) return null;
 
   const isRunning = phase === "running";
@@ -37,131 +200,20 @@ export function TrainModal({
       aria-modal="true"
       aria-label="Model training progress"
     >
-      <div className="w-full max-w-md flex flex-col gap-9 animate-in zoom-in-95 duration-150">
-        {/* Vertical rail thinking timeline directly on the blurred backdrop (no enclosing box) */}
-        <ol className="flex flex-col">
-          {steps.map((step, idx) => {
-            const isLast = idx === steps.length - 1 && phase === "running";
-            const hasDetails = step.lines.length > 0 || Boolean(step.error);
+      <div className="w-full max-w-[560px] flex flex-col gap-7">
+        <Thinking
+          rows={model.rows}
+          t={model.t}
+          total={model.total}
+          startDelayMs={0}
+          liveHead
+          doneVerb="Trained"
+          doneLabel="Finished training"
+          doneNote={summaryNote ?? ""}
+          style={THINKING_THEME_STYLE}
+        />
 
-            return (
-              <li key={step.step} className="relative flex gap-4 pb-5 last:pb-0">
-                {/* Continuous thin rail */}
-                {!isLast && (
-                  <span
-                    aria-hidden="true"
-                    className={`absolute left-[7.5px] top-4 bottom-0 w-px transition-colors ${
-                      step.status === "done" ? "bg-foreground/30" : "bg-foreground/12"
-                    }`}
-                  />
-                )}
-
-                {/* Minimalistic monochrome step marker (no blue) */}
-                <span className="relative z-10 mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center">
-                  {step.status === "done" ? (
-                    <span className="flex size-4 items-center justify-center rounded-full bg-background border border-foreground/35 text-foreground">
-                      <Check className="size-2.5" strokeWidth={2.4} />
-                    </span>
-                  ) : step.status === "running" ? (
-                    <span className="flex size-3.5 items-center justify-center rounded-full border border-foreground/70 bg-background">
-                      <span className="size-1.5 rounded-full bg-foreground animate-pulse" />
-                    </span>
-                  ) : step.status === "error" ? (
-                    <span className="flex size-4 items-center justify-center rounded-full bg-background border border-destructive/50 text-destructive">
-                      <X className="size-2.5" strokeWidth={2.4} />
-                    </span>
-                  ) : step.status === "aborted" ? (
-                    <span className="flex size-4 items-center justify-center rounded-full bg-background border border-foreground/20 text-muted-foreground">
-                      <X className="size-2.5" strokeWidth={2.2} />
-                    </span>
-                  ) : (
-                    <span className="size-1.5 rounded-full bg-foreground/25" />
-                  )}
-                </span>
-
-                {/* Step content */}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline gap-2.5">
-                    <span
-                      className={`font-mono text-[11px] tabular-nums ${
-                        step.status === "pending"
-                          ? "text-muted-foreground/50"
-                          : step.status === "error"
-                            ? "text-destructive/80"
-                            : "text-muted-foreground"
-                      }`}
-                    >
-                      {step.code}
-                    </span>
-                    <span
-                      className={`text-sm leading-snug transition-colors ${
-                        step.status === "done" || step.status === "running"
-                          ? "text-foreground font-medium"
-                          : step.status === "error"
-                            ? "text-destructive font-medium"
-                            : "text-muted-foreground/75"
-                      }`}
-                    >
-                      {step.title}
-                    </span>
-                  </div>
-
-                  {hasDetails && (
-                    <div className="mt-1.5 ml-6 flex flex-col gap-0.5 pl-3 border-l border-foreground/15">
-                      {step.lines.map((line, i) => (
-                        <p
-                          key={i}
-                          className="text-xs font-mono text-muted-foreground leading-relaxed truncate"
-                          title={line}
-                        >
-                          {line}
-                        </p>
-                      ))}
-                      {step.error && (
-                        <p className="text-xs font-mono text-destructive leading-relaxed">
-                          {step.error}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-
-          {phase !== "running" && (
-            <li className="relative flex items-center gap-4 pt-1">
-              <span className="relative z-10 flex h-4 w-4 shrink-0 items-center justify-center">
-                {isCompleted ? (
-                  <span className="flex size-4 items-center justify-center rounded-full bg-foreground text-background">
-                    <Check className="size-2.5" strokeWidth={2.8} />
-                  </span>
-                ) : (
-                  <span className="flex size-4 items-center justify-center rounded-full bg-foreground/15 text-foreground">
-                    <X className="size-2.5" strokeWidth={2.4} />
-                  </span>
-                )}
-              </span>
-              <div className="flex items-baseline gap-2.5 min-w-0">
-                <span className="text-sm font-medium text-foreground">
-                  {isCompleted
-                    ? "Finished training"
-                    : phase === "aborted"
-                      ? "Training aborted"
-                      : "Training stopped"}
-                </span>
-                {summaryNote && (
-                  <span className="text-xs text-muted-foreground font-mono truncate">
-                    {summaryNote}
-                  </span>
-                )}
-              </div>
-            </li>
-          )}
-        </ol>
-
-        {/* Three action buttons directly below */}
-        <div className="flex items-center gap-2.5 pl-8">
+        <div className="flex items-center gap-2.5 pl-10">
           <Button
             type="button"
             variant="default"
@@ -188,7 +240,7 @@ export function TrainModal({
             size="lg"
             disabled={aborting}
             onClick={isRunning ? onAbort : onClose}
-            className="cursor-pointer text-muted-foreground hover:text-foreground"
+            className="cursor-pointer"
           >
             {isRunning ? (aborting ? "Aborting..." : "Abort") : "Abort"}
           </Button>
