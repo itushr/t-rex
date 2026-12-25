@@ -61,7 +61,12 @@ async fn handle_socket(mut socket: WebSocket, state: AppState, user_id: Option<S
                 };
                 match frame {
                     Message::Text(text) => {
-                        if let Some(reply) = dispatch_client_text(&text) {
+                        if let Some(reply) = dispatch_client_text(
+                            &state,
+                            &connection_id,
+                            user_id.as_deref(),
+                            &text,
+                        ) {
                             if send_json(&mut socket, &reply).await.is_err() {
                                 break;
                             }
@@ -89,7 +94,12 @@ async fn handle_socket(mut socket: WebSocket, state: AppState, user_id: Option<S
     debug!(%connection_id, "ws client disconnected");
 }
 
-fn dispatch_client_text(raw: &str) -> Option<ServerMessage> {
+fn dispatch_client_text(
+    state: &AppState,
+    connection_id: &str,
+    user_id: Option<&str>,
+    raw: &str,
+) -> Option<ServerMessage> {
     let msg: ClientMessage = match serde_json::from_str(raw) {
         Ok(m) => m,
         Err(_) => return Some(ServerMessage::error(None, "Invalid JSON message")),
@@ -97,6 +107,25 @@ fn dispatch_client_text(raw: &str) -> Option<ServerMessage> {
 
     match msg.msg_type.as_str() {
         "ping" => Some(ServerMessage::pong(msg.id)),
+        "train.abort" => {
+            let job_id = msg
+                .payload
+                .get("job_id")
+                .and_then(serde_json::Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
+            let Some(job_id) = job_id else {
+                return Some(ServerMessage::error(msg.id, "job_id is required"));
+            };
+            let ok = state
+                .train_jobs
+                .cancel(job_id, user_id, Some(connection_id));
+            Some(ServerMessage::reply(
+                "train.abort.ack",
+                msg.id,
+                serde_json::json!({ "ok": ok, "job_id": job_id }),
+            ))
+        }
         other => Some(ServerMessage::error(
             msg.id,
             format!("Unsupported message type '{other}'"),
@@ -109,4 +138,59 @@ async fn send_json(socket: &mut WebSocket, msg: &ServerMessage) -> Result<(), ax
         r#"{"type":"error","payload":{"detail":"Failed to serialize message"}}"#.to_string()
     });
     socket.send(Message::Text(text.into())).await
+}
+
+#[cfg(test)]
+mod tests {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    use crate::app::AppState;
+    use crate::config::env::AppConfig;
+    use crate::ws::hub::WsHub;
+    use crate::apis::models::train_jobs::TrainJobRegistry;
+
+    #[tokio::test]
+    async fn api_ws_upgrades_with_101() {
+        let state = AppState {
+            config: AppConfig {
+                port: 0,
+                database_url: String::new(),
+                jwt_secret: "test-secret".into(),
+                cors_origins: vec![],
+            },
+            db: Err("test".into()),
+            r2: Err("test".into()),
+            ws_hub: WsHub::new(),
+            train_jobs: TrainJobRegistry::new(),
+        };
+        let app = crate::routes::create_routes().with_state(state);
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        let server = tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+        let req = format!(
+            "GET /api/ws HTTP/1.1\r\n\
+             Host: {addr}\r\n\
+             Upgrade: websocket\r\n\
+             Connection: Upgrade\r\n\
+             Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\
+             Sec-WebSocket-Version: 13\r\n\r\n"
+        );
+        stream.write_all(req.as_bytes()).await.unwrap();
+
+        let mut buf = [0u8; 512];
+        let n = stream.read(&mut buf).await.unwrap();
+        let head = String::from_utf8_lossy(&buf[..n]);
+        assert!(
+            head.starts_with("HTTP/1.1 101"),
+            "Expected HTTP 101 Switching Protocols, got:\n{head}"
+        );
+
+        server.abort();
+    }
 }

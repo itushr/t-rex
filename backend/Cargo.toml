@@ -5,7 +5,9 @@ edition = "2024"
 default-run = "backend"
 
 [dependencies]
+decision-tree = { path = "../core/models/immitation/decision-tree" }
 game-shared = { path = "../core/games/shared" }
+immitation-shared = { path = "../core/models/immitation/shared" }
 q-learning = { path = "../core/models/reinforcement/q-learning" }
 rl-shared = { path = "../core/models/reinforcement/shared" }
 t-rex = { path = "../core/games/t-rex" }

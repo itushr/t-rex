@@ -7,6 +7,7 @@ use sqlx::PgPool;
 use tower_http::cors::{AllowHeaders, AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
 
+use crate::apis::models::train_jobs::TrainJobRegistry;
 use crate::config::database::{create_pool, spawn_warmup};
 use crate::config::env::AppConfig;
 use crate::storage::r2::R2Client;
@@ -20,6 +21,7 @@ pub struct AppState {
     pub db: Result<PgPool, String>,
     pub r2: Result<R2Client, String>,
     pub ws_hub: WsHub,
+    pub train_jobs: TrainJobRegistry,
 }
 
 impl AppState {
@@ -37,8 +39,9 @@ impl AppState {
         };
         let r2 = R2Client::from_env().map_err(|e| e.to_string());
         let ws_hub = WsHub::new();
+        let train_jobs = TrainJobRegistry::new();
 
-        Self { config, db, r2, ws_hub }
+        Self { config, db, r2, ws_hub, train_jobs }
     }
 
     pub fn db(&self) -> Result<&PgPool, &str> {

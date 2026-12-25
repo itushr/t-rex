@@ -11,7 +11,10 @@ import { MouseController } from "../play/MouseController";
 import { TouchController } from "../play/TouchController";
 import { ImmitationActionPanel } from "./ActionPanel";
 import { ImmitationConfigModal } from "./ConfigModal";
+import { TrainModal } from "./TrainModal";
 import { useImmitationConfig } from "./useImmitationConfig";
+import { useImmitationRecorder } from "./useImmitationRecorder";
+import { useImmitationTrain } from "./useImmitationTrain";
 
 const EMPTY_BINDINGS = [] as const;
 
@@ -35,6 +38,16 @@ export function ImmitationPage() {
     gameReady: game.ready,
     setSearchParams,
   });
+
+  const { getSamples } = useImmitationRecorder({
+    gameRef: game.gameRef,
+    gameReady: game.ready,
+    isRecording,
+    isRecordingPaused,
+    actions: config.actions,
+  });
+
+  const train = useImmitationTrain();
 
   const handleTogglePlayPause = useCallback(() => {
     const inst = game.gameRef.current;
@@ -60,27 +73,46 @@ export function ImmitationPage() {
     setIsRecordingPaused((prev) => !prev);
   }, [game.gameRef, game.ready, isRecording]);
 
-  // Intentionally a no-op for now.
-  const handleForward = useCallback(() => {}, []);
+  const handleForward = useCallback(() => {
+    if (!gameConfig || !modelConfig) return;
+    const inst = game.gameRef.current;
+    if (inst && inst.lifecycle.status() === "playing") {
+      inst.lifecycle.pause();
+    }
+    setIsRecordingPaused(true);
+    setIsConfigOpen(false);
+    void train.start({
+      gameConfig,
+      modelConfig,
+      config,
+      samples: [...getSamples()],
+    });
+  }, [config, game.gameRef, gameConfig, getSamples, modelConfig, train]);
+
+  // Intentionally no-ops for now.
+  const handleTry = useCallback(() => {}, []);
+  const handleTest = useCallback(() => {}, []);
 
   if (!gameConfig || !modelConfig || game.missing) return <NotFound />;
+
+  const inputDisabled = isConfigOpen || train.isOpen;
 
   return (
     <>
       <GameCanvas canvasRef={canvasRef} config={gameConfig.canvas} />
       <KeyboardController
         gameRef={game.gameRef}
-        bindings={isConfigOpen ? EMPTY_BINDINGS : gameConfig.controls.keyboard}
+        bindings={inputDisabled ? EMPTY_BINDINGS : gameConfig.controls.keyboard}
       />
       <MouseController
         gameRef={game.gameRef}
         surfaceRef={canvasRef}
-        bindings={isConfigOpen ? EMPTY_BINDINGS : gameConfig.controls.mouse}
+        bindings={inputDisabled ? EMPTY_BINDINGS : gameConfig.controls.mouse}
       />
       <TouchController
         gameRef={game.gameRef}
         surfaceRef={canvasRef}
-        bindings={isConfigOpen ? EMPTY_BINDINGS : gameConfig.controls.touch}
+        bindings={inputDisabled ? EMPTY_BINDINGS : gameConfig.controls.touch}
       />
       <ImmitationActionPanel
         status={game.status}
@@ -100,6 +132,17 @@ export function ImmitationPage() {
         modelConfig={modelConfig}
         gameConfig={gameConfig}
         knownVars={knownVars}
+      />
+      <TrainModal
+        isOpen={train.isOpen}
+        steps={train.steps}
+        phase={train.phase}
+        aborting={train.aborting}
+        summaryNote={train.summaryNote}
+        onAbort={train.abort}
+        onClose={train.close}
+        onTry={handleTry}
+        onTest={handleTest}
       />
     </>
   );

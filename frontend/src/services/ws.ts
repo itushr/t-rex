@@ -33,6 +33,7 @@ interface PendingRequest {
 export class WsClient {
   private socket: WebSocket | null = null;
   private status: WsStatus = "disconnected";
+  private connectionId: string | null = null;
   private connectPromise: Promise<void> | null = null;
   private listeners = new Map<string, Set<WsMessageHandler<any>>>();
   private statusListeners = new Set<WsStatusListener>();
@@ -41,6 +42,10 @@ export class WsClient {
 
   getStatus(): WsStatus {
     return this.status;
+  }
+
+  getConnectionId(): string | null {
+    return this.connectionId;
   }
 
   isConnected(): boolean {
@@ -79,6 +84,16 @@ export class WsClient {
       }, timeoutMs);
 
       ws.onopen = () => {
+        if (this.socket !== ws) {
+          // Disconnect was called while still connecting; close cleanly now that it's open.
+          clearTimeout(timer);
+          try {
+            ws.close(1000, "Client disconnect");
+          } catch {
+            // ignore
+          }
+          return;
+        }
         if (settled) return;
         settled = true;
         clearTimeout(timer);
@@ -96,6 +111,16 @@ export class WsClient {
           return;
         }
         if (!parsed || typeof parsed.type !== "string") return;
+
+        if (
+          parsed.type === "connected" &&
+          parsed.payload &&
+          typeof parsed.payload === "object" &&
+          "connection_id" in parsed.payload &&
+          typeof (parsed.payload as { connection_id?: unknown }).connection_id === "string"
+        ) {
+          this.connectionId = (parsed.payload as { connection_id: string }).connection_id;
+        }
 
         if (parsed.id && this.pending.has(parsed.id)) {
           const entry = this.pending.get(parsed.id)!;
@@ -137,6 +162,7 @@ export class WsClient {
         }
         if (this.socket === ws) {
           this.socket = null;
+          this.connectionId = null;
           this.setStatus("disconnected");
           this.rejectAllPending("WebSocket disconnected");
         }
@@ -149,17 +175,21 @@ export class WsClient {
   disconnect(code = 1000, reason = "Client disconnect"): void {
     const ws = this.socket;
     this.socket = null;
+    this.connectionId = null;
     this.connectPromise = null;
     this.setStatus("disconnected");
     this.rejectAllPending("WebSocket disconnected");
 
-    if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+    if (!ws) return;
+    if (ws.readyState === WebSocket.OPEN) {
       try {
         ws.close(code, reason);
       } catch {
         // ignore close errors
       }
     }
+    // If ws.readyState === WebSocket.CONNECTING, ws.onopen sees `this.socket !== ws`
+    // and closes gracefully once the handshake completes without console errors.
   }
 
   send(type: string, payload: unknown = {}, id?: string): boolean {
