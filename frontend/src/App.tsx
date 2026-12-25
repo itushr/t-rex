@@ -16,6 +16,7 @@ const Visualizer = lazy(() => import("./pages/Visualizer"));
 const Train = lazy(() => import("./pages/Train"));
 const PlayGame = lazy(() => import("./pages/PlayGame"));
 const Play = lazy(() => import("./modules/play/page"));
+const ImmitationLab = lazy(() => import("./modules/immitation/page"));
 const ReinforcementLab = lazy(() => import("./modules/reinforcement/page"));
 const AutoplayLab = lazy(() => import("./modules/autoplay/page"));
 const Trex = lazy(() => import("./pages/Trex"));
@@ -97,6 +98,8 @@ export function App() {
           <Route path="/setup" element={<Setup />} />
           <Route path="/t-rex" element={<Trex />} />
           <Route path="/play/:gameId" element={<Play />} />
+          <Route path="/lab/immitation" element={<ImmitationLab />} />
+          <Route path="/lab/imitation" element={<ImmitationLab />} />
           <Route path="/lab/reinforcement" element={<ReinforcementLab />} />
           <Route path="/lab/reinforecement" element={<ReinforcementLab />} />
           <Route path="/lab/autoplay/:id" element={<AutoplayLab />} />

@@ -1,0 +1,71 @@
+export const DECISION_TREE_MODEL = {
+  id: "decision-tree",
+  name: "Decision Tree",
+  type: "supervised",
+  aliases: ["decision_tree", "decisiontree", "dt", "cart"],
+  wasm: {
+    path: "decision-tree/decision-tree.js",
+    factory: "createDecisionTreeClassifier",
+  },
+  params: {
+    criterion: {
+      default: "gini",
+      type: "select",
+      label: "Split Criterion",
+      subtitle: "Impurity measure used to evaluate splits",
+      options: [
+        { value: "gini", desc: "Gini Impurity" },
+        { value: "entropy", desc: "Entropy (Information Gain)" },
+      ],
+    },
+    maxDepth: {
+      default: 8,
+      type: "number",
+      label: "Max Depth",
+      subtitle: "Maximum depth of the decision tree (0 = unlimited)",
+      range: [0, 32],
+      step: 1,
+      integer: true,
+    },
+    minSamplesSplit: {
+      default: 2,
+      type: "number",
+      label: "Min Samples Split",
+      subtitle: "Minimum samples required to split an internal node",
+      range: [2, 1000],
+      step: 1,
+      integer: true,
+    },
+    minSamplesLeaf: {
+      default: 1,
+      type: "number",
+      label: "Min Samples Leaf",
+      subtitle: "Minimum samples required at a leaf node",
+      range: [1, 1000],
+      step: 1,
+      integer: true,
+    },
+    minImpurityDecrease: {
+      default: 0.0,
+      type: "number",
+      label: "Min Impurity Decrease",
+      subtitle: "Minimum weighted impurity decrease needed to split",
+      range: [0, 1],
+      step: 0.001,
+    },
+    classWeight: {
+      default: "none",
+      type: "select",
+      label: "Class Weight",
+      subtitle: "Balance class weights for imbalanced gameplay actions",
+      options: [
+        { value: "none", desc: "Uniform (None)" },
+        { value: "balanced", desc: "Balanced" },
+      ],
+    },
+  },
+  save: {
+    modelType: "decision_tree",
+    endpoint: "/api/models/save-imitation",
+  },
+} as const;
