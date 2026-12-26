@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { SetURLSearchParams } from "react-router";
+import { getGameVariables } from "../../components/modules/gameLoader";
 import type { ModuleGameConfig, WasmGameInstance } from "../../components/modules/gameTypes";
 import type { ModuleModelConfig, WasmRLAgentInstance } from "../../components/modules/modelTypes";
 import { buildDefaultReinforcementConfig, type ReinforcementConfigState } from "./configTypes";
@@ -44,11 +45,16 @@ export function useReinforcementConfig({
     game.settings.sound = config.rendering && Boolean(config.gameSettings.sound ?? true);
     if (!config.rendering && gameConfig?.canvas?.invertClass) document.body.classList.remove(gameConfig.canvas.invertClass);
     else if (config.rendering) game.render();
+    const variables = getGameVariables(gameConfig);
+    if (variables) {
+      const varErr = game.setVariables(variables);
+      if (varErr) console.error("Failed to apply variables spec:", varErr);
+    }
     const stateErr = game.setState(draftsToStateSpec(config.states));
     if (stateErr) console.error("Failed to apply state spec:", stateErr);
     const rewardErr = game.setRewards(draftsToRewardPolicy(config.rewards));
     if (rewardErr) console.error("Failed to apply rewards spec:", rewardErr);
-  }, [gameReady, gameRef, gameConfig?.canvas?.invertClass, config.rendering, config.gameSettings, config.states, config.rewards]);
+  }, [gameReady, gameRef, gameConfig, config.rendering, config.gameSettings, config.states, config.rewards]);
 
   useEffect(() => {
     const agent = agentRef.current;
@@ -61,11 +67,11 @@ export function useReinforcementConfig({
     const game = gameRef.current;
     if (gameReady && game) {
       for (const k of Object.keys(game.observations)) vars.add(k);
-      for (const k of game.featureKeys()) vars.add(k);
+      for (const k of game.variableKeys()) vars.add(k);
     }
-    for (const k of Object.keys(gameConfig?.features ?? {})) vars.add(k);
+    for (const k of Object.keys(getGameVariables(gameConfig) ?? {})) vars.add(k);
     return vars;
-  }, [gameReady, gameRef, gameConfig?.features]);
+  }, [gameReady, gameRef, gameConfig]);
 
   const applyConfig = useCallback(
     (next: ReinforcementConfigState): string | null => {

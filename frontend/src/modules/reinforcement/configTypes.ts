@@ -1,3 +1,4 @@
+import { getGameRLRewards, getGameRLState } from "../../components/modules/gameLoader";
 import type { ModuleGameConfig } from "../../components/modules/gameTypes";
 import { getDefaultModelParams, isParamField } from "../../components/modules/modelLoader";
 import type { ModelParamPrimitive, ModuleModelConfig } from "../../components/modules/modelTypes";
@@ -27,8 +28,8 @@ export function buildDefaultReinforcementConfig(
     rendering: Boolean(gameConfig?.settings?.rendering ?? true),
     params: getDefaultModelParams(modelConfig),
     actions: [...(gameConfig?.actions ?? [])],
-    states: stateSpecToDrafts(gameConfig?.state),
-    rewards: rewardPolicyToDrafts(gameConfig?.rewards),
+    states: stateSpecToDrafts(getGameRLState(gameConfig, modelConfig?.stateType)),
+    rewards: rewardPolicyToDrafts(getGameRLRewards(gameConfig)),
     gameSettings: { ...(gameConfig?.settings ?? {}) },
   };
 }

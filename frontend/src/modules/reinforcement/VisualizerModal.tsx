@@ -28,7 +28,7 @@ function readSnapshot(game: WasmGameInstance | null, prediction: StepPredictionS
   try {
     return {
       stateKey: game.stateKey(), totalReward: game.totalReward,
-      state: { ...game.state }, features: { ...game.features }, observations: { ...game.observations }, prediction,
+      state: { ...game.state }, variables: { ...game.variables }, observations: { ...game.observations }, prediction,
     };
   } catch { return null; }
 }
@@ -38,7 +38,7 @@ export function ReinforcementVisualizerModal({
   scoreHistory, lastPredictionRef, pausePerPrediction, onTogglePausePerPrediction,
 }: ReinforcementVisualizerModalProps) {
   const [activeTab, setActiveTab] = useState("score-graph");
-  const [sourceMode, setSourceMode] = useState<FeatureSourceMode>("features");
+  const [sourceMode, setSourceMode] = useState<FeatureSourceMode>("variables");
   const [snapshot, setSnapshot] = useState<GameStateSnapshot | null>(null);
   const activeModal = useModalStore((s) => s.activeModal);
   const setActiveModal = useModalStore((s) => s.setActiveModal);

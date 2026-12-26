@@ -6,8 +6,13 @@ import type {
   DerivedSpecMap,
 } from "../../components/modules/derivedTypes";
 import { fetchDashboardFile, type DashboardFileResponse } from "../../components/modules/fileApi";
-import { resolveGame } from "../../components/modules/gameLoader";
-import type { ModuleGameConfig } from "../../components/modules/gameTypes";
+import {
+  getGameImitationFeatures,
+  getGameRLState,
+  getGameVariables,
+  resolveGame,
+} from "../../components/modules/gameLoader";
+import type { ModuleGameConfig, RLStateType } from "../../components/modules/gameTypes";
 import { resolveModel } from "../../components/modules/modelLoader";
 import type { ModuleModelConfig } from "../../components/modules/modelTypes";
 import type { DqnStateEncoderConfig } from "./onnxDqnRunner";
@@ -29,6 +34,7 @@ export interface AutoplayArtifact {
   savedClasses: string[];
   savedFeatureNames: string[];
   savedGameSettings: Record<string, boolean | number | string>;
+  savedVariables: DerivedSpecMap | undefined;
   savedFeatures: DerivedSpecMap | undefined;
   savedStates: DerivedSpecInput | undefined;
   savedActions: string[];
@@ -49,6 +55,7 @@ const INITIAL_STATE: AutoplayArtifact = {
   savedClasses: [],
   savedFeatureNames: [],
   savedGameSettings: {},
+  savedVariables: undefined,
   savedFeatures: undefined,
   savedStates: undefined,
   savedActions: [],
@@ -57,6 +64,20 @@ const INITIAL_STATE: AutoplayArtifact = {
 
 function asObj(v: unknown): Record<string, unknown> {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+}
+
+function resolveSavedVariables(
+  cfg: Record<string, unknown>,
+  gameConfig: ModuleGameConfig
+): DerivedSpecMap | undefined {
+  const raw = cfg.variables ?? cfg.variableSpecs ?? cfg.variable_specs;
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const entries = Object.entries(raw as Record<string, unknown>);
+    if (entries.length > 0) {
+      return raw as DerivedSpecMap;
+    }
+  }
+  return getGameVariables(gameConfig);
 }
 
 function resolveSavedFeatures(
@@ -70,7 +91,7 @@ function resolveSavedFeatures(
       return raw as DerivedSpecMap;
     }
   }
-  return gameConfig.features;
+  return getGameImitationFeatures(gameConfig);
 }
 
 function resolveSavedEncoder(cfg: Record<string, unknown>): FeatureEncoderConfig | null {
@@ -123,11 +144,13 @@ function resolveSavedStateEncoder(cfg: Record<string, unknown>): DqnStateEncoder
 
 function resolveSavedStates(
   cfg: Record<string, unknown>,
-  gameConfig: ModuleGameConfig
+  gameConfig: ModuleGameConfig,
+  stateType: RLStateType
 ): DerivedSpecInput | undefined {
+  const defaultState = getGameRLState(gameConfig, stateType);
   const raw = cfg.states;
   if (Array.isArray(raw)) return raw as DerivedSpecEntry[];
-  if (!raw || typeof raw !== "object") return gameConfig.state;
+  if (!raw || typeof raw !== "object") return defaultState;
 
   const map = raw as Record<string, DerivedExprSpec>;
   const order: string[] = [];
@@ -136,7 +159,7 @@ function resolveSavedStates(
       if (typeof k === "string" && k in map && !order.includes(k)) order.push(k);
     }
   }
-  for (const k of Object.keys(gameConfig.state ?? {})) {
+  for (const k of Object.keys(defaultState ?? {})) {
     if (k in map && !order.includes(k)) order.push(k);
   }
   for (const k of Object.keys(map)) {
@@ -205,9 +228,18 @@ export function useAutoplayArtifact(id?: string): AutoplayArtifact {
         }
         savedGameSettings.rendering = true;
 
+        const stateType: RLStateType =
+          cfg.stateType === "numeric" || cfg.state_type === "numeric"
+            ? "numeric"
+            : cfg.stateType === "discrete" || cfg.state_type === "discrete"
+              ? "discrete"
+              : (modelConfig.stateType ?? "discrete");
+        const savedVariables = resolveSavedVariables(cfg, gameConfig);
         const savedFeatures = resolveSavedFeatures(cfg, gameConfig);
         const savedStates =
-          learningMode === "reinforcement" ? resolveSavedStates(cfg, gameConfig) : undefined;
+          learningMode === "reinforcement"
+            ? resolveSavedStates(cfg, gameConfig, stateType)
+            : undefined;
         const savedActions =
           Array.isArray(cfg.actions) && cfg.actions.length > 0
             ? cfg.actions.map(String)
@@ -241,6 +273,7 @@ export function useAutoplayArtifact(id?: string): AutoplayArtifact {
             savedClasses,
             savedFeatureNames,
             savedGameSettings,
+            savedVariables,
             savedFeatures,
             savedStates,
             savedActions,

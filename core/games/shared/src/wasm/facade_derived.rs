@@ -32,9 +32,28 @@ fn js_to_json_str(val: &JsValue) -> Result<String, String> {
         .ok_or_else(|| "Failed to serialize spec to JSON".into())
 }
 
-/// Attaches `setFeatures`/`features`/`featureKeys`/`featureVector` and
+/// Attaches `setVariables`/`variables`/`variableKeys`/`variableVector`,
+/// `setFeatures`/`features`/`featureKeys`/`featureVector`, and
 /// `setState`/`state`/`stateKeys`/`stateKey`/`stateVector` onto the JS game facade.
 pub fn attach_derived_api(host: &SharedHost, root: &Object) {
+    let h = host.clone();
+    def_fn1(host, root, "setVariables", move |v| match js_to_json_str(&v).and_then(|j| h.borrow_mut().derived.set_variables_json(&j)) {
+        Ok(()) => JsValue::UNDEFINED,
+        Err(e) => JsValue::from_str(&e),
+    });
+    let h = host.clone();
+    def_prop(host, root, "variables", move || {
+        let m = h.borrow();
+        pairs_to_js(&m.derived.eval_variables(&m.game.observations()))
+    }, None);
+    let h = host.clone();
+    def_fn0(host, root, "variableKeys", move || keys_to_js(&h.borrow().derived.variables.keys()));
+    let h = host.clone();
+    def_fn0(host, root, "variableVector", move || {
+        let m = h.borrow();
+        obs_vec_to_js(&m.derived.eval_variable_vector(&m.game.observations()))
+    });
+
     let h = host.clone();
     def_fn1(host, root, "setFeatures", move |v| match js_to_json_str(&v).and_then(|j| h.borrow_mut().derived.set_features_json(&j)) {
         Ok(()) => JsValue::UNDEFINED,

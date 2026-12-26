@@ -1,4 +1,4 @@
-import type { ModuleWasmConfig } from "./gameTypes";
+import type { ModuleWasmConfig, RLStateType } from "./gameTypes";
 
 export type ModelLearningType = "reinforcement" | "supervised" | "unsupervised";
 export type ModelParamPrimitive = boolean | number | string;
@@ -47,6 +47,7 @@ export interface ModuleModelConfig {
   readonly id: string;
   readonly name: string;
   readonly type: ModelLearningType;
+  readonly stateType?: RLStateType;
   readonly aliases?: readonly string[];
   readonly wasm?: ModuleWasmConfig | null;
   readonly params?: ModelParamsSchema;

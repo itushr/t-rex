@@ -14,12 +14,17 @@ export type {
 } from "./derivedTypes";
 
 export type GameLifecycleStatus = "waiting" | "playing" | "paused" | "game_over";
+export type RLStateType = "discrete" | "numeric";
 
 export interface WasmGameInstance {
   id: string;
   observations: Record<string, DerivedValue>;
   observationKeys: () => string[];
   observationVector: () => Float32Array;
+  setVariables: (spec: DerivedSpecMap | string) => string | undefined;
+  variables: Record<string, DerivedValue>;
+  variableKeys: () => string[];
+  variableVector: () => Float32Array;
   setFeatures: (spec: DerivedSpecMap | string) => string | undefined;
   features: Record<string, DerivedValue>;
   featureKeys: () => string[];
@@ -79,6 +84,21 @@ export interface ModuleSettingMeta {
   readonly integer?: boolean;
 }
 
+export interface ModuleGameRLStateConfig {
+  readonly discrete?: DerivedSpecMap;
+  readonly numeric?: DerivedSpecMap;
+}
+
+export interface ModuleGameInputsConfig {
+  readonly imitation?: {
+    readonly features?: DerivedSpecMap;
+  };
+  readonly reinforcement?: {
+    readonly state?: ModuleGameRLStateConfig;
+    readonly rewards?: RewardPolicySpec;
+  };
+}
+
 export interface ModuleGameConfig {
   readonly id: string;
   readonly aliases?: readonly string[];
@@ -90,8 +110,7 @@ export interface ModuleGameConfig {
   readonly canvas?: ModuleCanvasConfig;
   readonly actions?: readonly string[];
   readonly rl?: ModuleGameRLConfig;
-  readonly features?: DerivedSpecMap;
-  readonly state?: DerivedSpecMap;
-  readonly rewards?: RewardPolicySpec;
+  readonly variables?: DerivedSpecMap;
+  readonly inputs?: ModuleGameInputsConfig;
   readonly controls: ModuleControlsConfig;
 }

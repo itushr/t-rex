@@ -6,8 +6,10 @@ pub struct GameBlueprint {
     pub canonical_id: &'static str,
     pub default_actions: &'static [&'static str],
     pub default_tick_ms: f64,
+    pub default_variables_json: &'static str,
     pub default_features_json: &'static str,
     pub default_state_json: &'static str,
+    pub default_numeric_state_json: &'static str,
     pub default_state_order: &'static [&'static str],
 }
 
@@ -37,10 +39,10 @@ const TREX_DEFAULT_STATE_JSON: &str = r#"[
     "expr": {
       "discrete": [
         { "when": "obstacle1_x < 0", "value": "none" },
-        { "when": "time_to_impact < 0.15", "value": "0.15-" },
-        { "when": "time_to_impact < 0.25", "value": "0.25-" },
-        { "when": "time_to_impact < 0.35", "value": "0.35-" },
-        { "when": "time_to_impact < 0.45", "value": "0.45-" }
+        { "when": "speed > 0 && (max(0, obstacle1_x - dino_x) / speed) < 0.15", "value": "0.15-" },
+        { "when": "speed > 0 && (max(0, obstacle1_x - dino_x) / speed) < 0.25", "value": "0.25-" },
+        { "when": "speed > 0 && (max(0, obstacle1_x - dino_x) / speed) < 0.35", "value": "0.35-" },
+        { "when": "speed > 0 && (max(0, obstacle1_x - dino_x) / speed) < 0.45", "value": "0.45-" }
       ],
       "default": "45/+"
     }
@@ -58,12 +60,26 @@ const TREX_DEFAULT_STATE_JSON: &str = r#"[
   }
 ]"#;
 
+const TREX_DEFAULT_NUMERIC_STATE_JSON: &str = r#"[
+  { "name": "time_to_impact", "expr": "obstacle1_x < 0 || speed <= 0 ? -1 : max(0, obstacle1_x - dino_x) / speed" },
+  { "name": "obstacle1_y", "expr": "obstacle1_y" },
+  { "name": "obstacle1_width", "expr": "obstacle1_width" },
+  { "name": "obstacle1_type_id", "expr": "obstacle1_type_id" },
+  { "name": "speed", "expr": "speed" },
+  { "name": "dino_y", "expr": "dino_y" },
+  { "name": "jumping", "expr": "jumping" },
+  { "name": "ducking", "expr": "ducking" },
+  { "name": "next_gap", "expr": "obstacle1_x < 0 || obstacle2_x < 0 || speed <= 0 ? -1 : (obstacle2_x - (obstacle1_x + obstacle1_width)) / speed" }
+]"#;
+
 const TREX_BLUEPRINT: GameBlueprint = GameBlueprint {
     canonical_id: "t-rex",
     default_actions: &["stand", "jump", "duck"],
     default_tick_ms: 10.0,
+    default_variables_json: "{}",
     default_features_json: TREX_FEATURES_JSON,
     default_state_json: TREX_DEFAULT_STATE_JSON,
+    default_numeric_state_json: TREX_DEFAULT_NUMERIC_STATE_JSON,
     default_state_order: &["tti_bucket", "jumping", "obstacle_zone"],
 };
 

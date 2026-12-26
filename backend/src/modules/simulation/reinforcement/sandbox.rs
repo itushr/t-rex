@@ -269,25 +269,51 @@ fn build_feature_map(derived: &DerivedContext, obs: &ObservationMap) -> FeatureM
     map
 }
 
+fn normalize_spec_entries(raw: &Value, err_label: &str) -> Result<Vec<Value>, String> {
+    if let Some(arr) = raw.as_array() {
+        if arr.len() > MAX_STATE_ENTRIES {
+            return Err(format!("{err_label} exceeds maximum entry count"));
+        }
+        return Ok(arr.clone());
+    }
+    if let Some(map) = raw.as_object() {
+        if map.len() > MAX_STATE_ENTRIES {
+            return Err(format!("{err_label} exceeds maximum entry count"));
+        }
+        return Ok(map
+            .iter()
+            .map(|(name, expr)| json!({ "name": name, "expr": expr }))
+            .collect());
+    }
+    Ok(Vec::new())
+}
+
 fn build_derived_context(
     config: &Value,
     blueprint: &GameBlueprint,
 ) -> Result<DerivedContext, String> {
     let mut ctx = DerivedContext::default();
-    if let Some(raw_feats) = config.get("featureSpecs").or_else(|| config.get("feature_specs")) {
-        let normalized_feats: Vec<Value> = if let Some(arr) = raw_feats.as_array() {
-            arr.clone()
-        } else if let Some(map) = raw_feats.as_object() {
-            if map.len() > MAX_STATE_ENTRIES {
-                return Err("Feature specification exceeds maximum entry count".into());
-            }
-            map.iter()
-                .map(|(name, expr)| json!({ "name": name, "expr": expr }))
-                .collect()
-        } else {
-            Vec::new()
-        };
 
+    // 1. Shared variables (evaluated before both imitation features and RL state).
+    if let Some(raw_vars) = config
+        .get("variables")
+        .or_else(|| config.get("variableSpecs"))
+        .or_else(|| config.get("variable_specs"))
+    {
+        let normalized_vars = normalize_spec_entries(raw_vars, "Variable specification")?;
+        if !normalized_vars.is_empty() {
+            validate_states_spec(&normalized_vars)?;
+            let var_json = serde_json::to_string(&normalized_vars)
+                .map_err(|e| format!("Failed to serialize variables: {e}"))?;
+            ctx.set_variables_json(&var_json)?;
+        }
+    } else if blueprint.default_variables_json != "{}" {
+        ctx.set_variables_json(blueprint.default_variables_json)?;
+    }
+
+    // 2. Imitation features.
+    if let Some(raw_feats) = config.get("featureSpecs").or_else(|| config.get("feature_specs")) {
+        let normalized_feats = normalize_spec_entries(raw_feats, "Feature specification")?;
         if !normalized_feats.is_empty() {
             validate_states_spec(&normalized_feats)?;
             let feat_json = serde_json::to_string(&normalized_feats)
@@ -300,8 +326,26 @@ fn build_derived_context(
         ctx.set_features_json(blueprint.default_features_json)?;
     }
 
+    // 3. Reinforcement learning state.
     let Some(raw_states) = config.get("states") else {
-        ctx.set_state_json(blueprint.default_state_json)?;
+        let use_numeric = config
+            .get("stateType")
+            .or_else(|| config.get("state_type"))
+            .and_then(Value::as_str)
+            .map(|s| s.eq_ignore_ascii_case("numeric"))
+            .unwrap_or_else(|| {
+                config
+                    .get("model")
+                    .or_else(|| config.get("modelType"))
+                    .and_then(Value::as_str)
+                    .map(|m| m.eq_ignore_ascii_case("dqn"))
+                    .unwrap_or(false)
+            });
+        ctx.set_state_json(if use_numeric {
+            blueprint.default_numeric_state_json
+        } else {
+            blueprint.default_state_json
+        })?;
         return Ok(ctx);
     };
 

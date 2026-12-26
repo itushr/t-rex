@@ -1,3 +1,4 @@
+import { getGameImitationFeatures } from "../../components/modules/gameLoader";
 import type { ModuleGameConfig } from "../../components/modules/gameTypes";
 import { getDefaultModelParams, isParamField } from "../../components/modules/modelLoader";
 import type { ModelParamPrimitive, ModuleModelConfig } from "../../components/modules/modelTypes";
@@ -23,7 +24,7 @@ export function buildDefaultImmitationConfig(
     modelId: modelConfig?.id ?? "",
     params: getDefaultModelParams(modelConfig),
     actions: [...(gameConfig?.actions ?? [])],
-    features: featureSpecToDrafts(gameConfig?.features),
+    features: featureSpecToDrafts(getGameImitationFeatures(gameConfig)),
     gameSettings: { ...(gameConfig?.settings ?? {}) },
   };
 }

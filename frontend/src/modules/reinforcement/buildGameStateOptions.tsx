@@ -2,7 +2,7 @@ import type { DerivedValue } from "../../components/modules/derivedTypes";
 import type { ModalOption } from "../../types/modalOptions";
 import type { GameStateSnapshot } from "./visualizerTypes";
 
-export type FeatureSourceMode = "features" | "observations";
+export type FeatureSourceMode = "variables" | "observations";
 
 function formatVal(v: DerivedValue | null | undefined): string {
   if (v === null || v === undefined) return "—";
@@ -45,9 +45,10 @@ export function buildGameStateOptions({
 }: BuildGameStateOptionsArgs): ModalOption[] {
   const pred = snapshot?.prediction;
   const stateEntries = snapshot ? mapToRows("st", snapshot.state) : [];
+  const hasVariables = Boolean(snapshot && Object.keys(snapshot.variables).length > 0);
   const dataSource =
-    sourceMode === "features" && snapshot && Object.keys(snapshot.features).length > 0
-      ? snapshot.features
+    sourceMode === "variables" && hasVariables
+      ? snapshot!.variables
       : (snapshot?.observations ?? {});
   const dataEntries = mapToRows("src", dataSource);
 
@@ -86,11 +87,13 @@ export function buildGameStateOptions({
       id: "inputs-group",
       type: "group",
       content: {
-        name: sourceMode === "features" ? "Features" : "Observations",
-        actions: [
-          { label: "Features", onClick: () => onChangeSourceMode("features"), variant: sourceMode === "features" ? "primary" : "secondary" },
-          { label: "Raw", onClick: () => onChangeSourceMode("observations"), variant: sourceMode === "observations" ? "primary" : "secondary" },
-        ],
+        name: sourceMode === "variables" && hasVariables ? "Variables" : "Observations",
+        actions: hasVariables
+          ? [
+              { label: "Variables", onClick: () => onChangeSourceMode("variables"), variant: sourceMode === "variables" ? "primary" : "secondary" },
+              { label: "Raw", onClick: () => onChangeSourceMode("observations"), variant: sourceMode === "observations" ? "primary" : "secondary" },
+            ]
+          : undefined,
         content: dataEntries,
       },
     });

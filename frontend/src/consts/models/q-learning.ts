@@ -2,6 +2,7 @@ export const Q_LEARNING_MODEL = {
   id: "q-learning",
   name: "Q-Learning",
   type: "reinforcement",
+  stateType: "discrete",
   aliases: ["q_learning", "qlearning", "q-table", "q_table"],
   wasm: {
     path: "q-learning/q-learning.js",

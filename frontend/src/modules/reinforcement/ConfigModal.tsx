@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, RotateCcw, X } from "lucide-react";
 import { ActionPanelModal } from "../../components/actionpanel/ActionPanelModal";
+import { getGameRLState } from "../../components/modules/gameLoader";
 import type { ModuleGameConfig } from "../../components/modules/gameTypes";
 import { getDefaultModelParams, resolveModel } from "../../components/modules/modelLoader";
 import type { ModuleModelConfig } from "../../components/modules/modelTypes";
@@ -8,6 +9,7 @@ import { useModalStore } from "../../stores/modalStore";
 import { getModalTabId } from "../../types/modalOptions";
 import { buildReinforcementConfigTabs } from "./buildConfigTabs";
 import { buildDefaultReinforcementConfig, validateReinforcementConfig, type ReinforcementConfigState } from "./configTypes";
+import { stateSpecToDrafts } from "./stateTypes";
 
 interface ReinforcementConfigModalProps {
   isOpen: boolean;
@@ -41,7 +43,21 @@ export function ReinforcementConfigModal({
   const handleSelectModel = (nextModelId: string) => {
     const nextModel = resolveModel(nextModelId, "reinforcement");
     setError(null);
-    setDraft((prev) => ({ ...prev, modelId: nextModel?.id ?? nextModelId, params: getDefaultModelParams(nextModel) }));
+    setDraft((prev) => {
+      const prevModel = resolveModel(prev.modelId, "reinforcement") ?? modelConfig;
+      const prevStateType = prevModel?.stateType ?? "discrete";
+      const nextStateType = nextModel?.stateType ?? "discrete";
+      const nextStates =
+        nextStateType !== prevStateType
+          ? stateSpecToDrafts(getGameRLState(gameConfig, nextStateType))
+          : prev.states;
+      return {
+        ...prev,
+        modelId: nextModel?.id ?? nextModelId,
+        params: getDefaultModelParams(nextModel),
+        states: nextStates,
+      };
+    });
   };
 
   const optionTabs = useMemo(

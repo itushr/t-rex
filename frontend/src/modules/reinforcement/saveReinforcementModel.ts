@@ -1,3 +1,4 @@
+import { getGameVariables } from "../../components/modules/gameLoader";
 import type { ModuleGameConfig, WasmGameInstance } from "../../components/modules/gameTypes";
 import type { ModuleModelConfig, WasmRLAgentInstance } from "../../components/modules/modelTypes";
 import { authFetch } from "../../services/guestAuth";
@@ -25,7 +26,8 @@ export async function saveReinforcementModel({
   }
   const policy = agent.serializePolicy();
   const stateKeys = game.stateKeys();
-  const features = stateKeys.length > 0 ? stateKeys : game.featureKeys();
+  const features = stateKeys.length > 0 ? stateKeys : game.variableKeys();
+  const variables = getGameVariables(gameConfig) ?? {};
 
   const res = await authFetch(modelConfig.save.endpoint, {
     method: "POST",
@@ -37,11 +39,14 @@ export async function saveReinforcementModel({
       display_name: displayName,
       list,
       policy,
+      variables,
       config: {
         model: modelConfig.id,
         modelType: modelConfig.save.modelType,
+        stateType: modelConfig.stateType ?? "discrete",
         params: config.params,
         actions: [...config.actions],
+        variables,
         features,
         states: draftsToOrderedStateSpec(config.states),
         rewards: draftsToRewardPolicy(config.rewards),

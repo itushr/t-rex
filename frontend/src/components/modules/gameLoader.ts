@@ -1,5 +1,6 @@
 import { GAMES } from "../../consts/games";
-import type { ModuleGameConfig, WasmGameInstance } from "./gameTypes";
+import type { DerivedSpecMap, RewardPolicySpec } from "./derivedTypes";
+import type { ModuleGameConfig, RLStateType, WasmGameInstance } from "./gameTypes";
 
 const wasmModules = import.meta.glob<Record<string, unknown>>("../../wasm/**/*.js");
 const initCache = new Map<string, Promise<Record<string, unknown>>>();
@@ -22,6 +23,33 @@ export function resolveGame(rawId?: string | null): ModuleGameConfig | undefined
   return listGames().find(
     (g) => g.id === key || g.aliases?.some((alias) => alias.toLowerCase() === key)
   );
+}
+
+export function getGameVariables(config: ModuleGameConfig | undefined): DerivedSpecMap | undefined {
+  return config?.variables;
+}
+
+export function getGameImitationFeatures(
+  config: ModuleGameConfig | undefined
+): DerivedSpecMap | undefined {
+  return config?.inputs?.imitation?.features;
+}
+
+export function getGameRLState(
+  config: ModuleGameConfig | undefined,
+  stateType: RLStateType = "discrete"
+): DerivedSpecMap | undefined {
+  const states = config?.inputs?.reinforcement?.state;
+  if (!states) return undefined;
+  return stateType === "numeric"
+    ? (states.numeric ?? states.discrete)
+    : (states.discrete ?? states.numeric);
+}
+
+export function getGameRLRewards(
+  config: ModuleGameConfig | undefined
+): RewardPolicySpec | undefined {
+  return config?.inputs?.reinforcement?.rewards;
 }
 
 export function hasGameWasm(config: ModuleGameConfig | undefined): boolean {
@@ -57,16 +85,24 @@ export async function loadGameInstance(
     if (typeof create !== "function") return null;
 
     const game = create() as WasmGameInstance;
-    if (config.features) {
-      const err = game.setFeatures(config.features);
+    const variables = getGameVariables(config);
+    if (variables && Object.keys(variables).length > 0) {
+      const err = game.setVariables(variables);
+      if (err) console.error(`Invalid variables spec for "${config.id}":`, err);
+    }
+    const features = getGameImitationFeatures(config);
+    if (features && Object.keys(features).length > 0) {
+      const err = game.setFeatures(features);
       if (err) console.error(`Invalid features spec for "${config.id}":`, err);
     }
-    if (config.state) {
-      const err = game.setState(config.state);
+    const state = getGameRLState(config, "discrete");
+    if (state && Object.keys(state).length > 0) {
+      const err = game.setState(state);
       if (err) console.error(`Invalid state spec for "${config.id}":`, err);
     }
-    if (config.rewards) {
-      const err = game.setRewards(config.rewards);
+    const rewards = getGameRLRewards(config);
+    if (rewards) {
+      const err = game.setRewards(rewards);
       if (err) console.error(`Invalid rewards spec for "${config.id}":`, err);
     }
     return game;

@@ -16,6 +16,7 @@ pub struct SaveRlModelBody {
     pub game_config: Option<Value>,
     pub model_config: Option<Value>,
     pub states: Option<Value>,
+    pub variables: Option<Value>,
     pub rewards: Option<Value>,
     pub actions: Option<Vec<String>>,
     pub features: Option<Vec<String>>,
@@ -39,6 +40,7 @@ pub fn build_rl_config(body: &SaveRlModelBody, model_id: &str) -> Value {
     if let Some(v) = &body.game_config { map.entry("gameConfig").or_insert_with(|| v.clone()); }
     if let Some(v) = &body.model_config { map.entry("modelConfig").or_insert_with(|| v.clone()); }
     if let Some(v) = &body.states { map.entry("states").or_insert_with(|| v.clone()); }
+    if let Some(v) = &body.variables { map.entry("variables").or_insert_with(|| v.clone()); }
     if let Some(v) = &body.rewards { map.entry("rewards").or_insert_with(|| v.clone()); }
     if let Some(v) = &body.actions { map.entry("actions").or_insert_with(|| json!(v)); }
     if let Some(v) = &body.features { map.entry("features").or_insert_with(|| json!(v)); }

@@ -42,6 +42,10 @@ export function AutoplayPage() {
   useEffect(() => {
     const inst = game.gameRef.current;
     if (!game.ready || !inst) return;
+    if (artifact.savedVariables && Object.keys(artifact.savedVariables).length > 0) {
+      const varErr = inst.setVariables(artifact.savedVariables);
+      if (varErr) console.error("Failed to apply saved variables:", varErr);
+    }
     if (artifact.savedFeatures) {
       const featErr = inst.setFeatures(artifact.savedFeatures);
       if (featErr) console.error("Failed to apply saved features:", featErr);
@@ -54,7 +58,14 @@ export function AutoplayPage() {
       if (k !== "rendering") inst.settings[k] = v;
     }
     inst.settings.rendering = true;
-  }, [game.ready, game.gameRef, artifact.savedFeatures, artifact.savedStates, gameSettings]);
+  }, [
+    game.ready,
+    game.gameRef,
+    artifact.savedVariables,
+    artifact.savedFeatures,
+    artifact.savedStates,
+    gameSettings,
+  ]);
 
   // Load ONNX artifact via onnxruntime-web (Decision Tree, Random Forest, and DQN)
   useEffect(() => {

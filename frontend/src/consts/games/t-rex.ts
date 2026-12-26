@@ -14,73 +14,72 @@ export const TREX_GAME = {
   canvas: { background: "#f7f7f7", pixelated: true, invertClass: "inverted" },
   actions: ["stand", "jump", "duck"],
   rl: { tickMs: 10, restartDelayMs: 300 },
-  features: {
-    speed: "speed",
-    jumping: "jumping",
-    ducking: "ducking",
-    obstacle1_x: "obstacle1_x",
-    obstacle1_y: "obstacle1_y",
-    obstacle1_width: "obstacle1_width",
-    obstacle1_size: "obstacle1_size",
-    obstacle1_type: "obstacle1_type",
-    obstacle1_gap: "obstacle1_gap",
-    obstacle1_dist: "obstacle1_x < 0 ? -1 : max(0, obstacle1_x - dino_x)",
-    obstacle2_x: "obstacle2_x",
-    obstacle2_y: "obstacle2_y",
-    obstacle2_width: "obstacle2_width",
-    obstacle2_size: "obstacle2_size",
-    obstacle2_type: "obstacle2_type",
-    time_to_impact: "obstacle1_x < 0 || speed <= 0 ? -1 : obstacle1_dist / speed",
-    next_gap: "(obstacle2_x - (obstacle1_x + obstacle1_width)) / speed"
-  },
-  state: {
-    tti_bucket: {
-      discrete: [
-        { when: "obstacle1_x < 0", value: "none" },
-        { when: "time_to_impact < 0.15", value: "0.15-" },
-        // { when: "time_to_impact < 0.20", value: "0.20-" },
-        { when: "time_to_impact < 0.25", value: "0.25-" },
-        // { when: "time_to_impact < 0.30", value: "0.30-" },
-        { when: "time_to_impact < 0.35", value: "0.35-" },
-        { when: "time_to_impact < 0.45", value: "0.45-" },
-      ],
-      default: "45/+",
+  variables: {},
+  inputs: {
+    imitation: {
+      features: {
+        speed: "speed",
+        jumping: "jumping",
+        ducking: "ducking",
+        obstacle1_x: "obstacle1_x",
+        obstacle1_y: "obstacle1_y",
+        obstacle1_width: "obstacle1_width",
+        obstacle1_size: "obstacle1_size",
+        obstacle1_type: "obstacle1_type",
+        obstacle1_gap: "obstacle1_gap",
+        obstacle1_dist: "obstacle1_x < 0 ? -1 : max(0, obstacle1_x - dino_x)",
+        obstacle2_x: "obstacle2_x",
+        obstacle2_y: "obstacle2_y",
+        obstacle2_width: "obstacle2_width",
+        obstacle2_size: "obstacle2_size",
+        obstacle2_type: "obstacle2_type",
+        time_to_impact: "obstacle1_x < 0 || speed <= 0 ? -1 : obstacle1_dist / speed",
+        next_gap: "(obstacle2_x - (obstacle1_x + obstacle1_width)) / speed",
+      },
     },
-    jumping: "jumping",
-    // ducking: "ducking",
-    obstacle_zone: {
-      discrete: [
-        { when: "obstacle1_x < 0", value: "none" },
-        { when: "obstacle1_type == 'PTERODACTYL' && obstacle1_y <= 1.1", value: "air_high" },
-        // { when: "obstacle1_type == 'PTERODACTYL' && obstacle1_y <= 1.7", value: "air_mid" },
-        // { when: "obstacle1_type == 'CACTUS_LARGE'", value: "ground_tall" },
+    reinforcement: {
+      state: {
+        discrete: {
+          tti_bucket: {
+            discrete: [
+              { when: "obstacle1_x < 0", value: "none" },
+              { when: "speed > 0 && (max(0, obstacle1_x - dino_x) / speed) < 0.15", value: "0.15-" },
+              { when: "speed > 0 && (max(0, obstacle1_x - dino_x) / speed) < 0.25", value: "0.25-" },
+              { when: "speed > 0 && (max(0, obstacle1_x - dino_x) / speed) < 0.35", value: "0.35-" },
+              { when: "speed > 0 && (max(0, obstacle1_x - dino_x) / speed) < 0.45", value: "0.45-" },
+            ],
+            default: "45/+",
+          },
+          jumping: "jumping",
+          obstacle_zone: {
+            discrete: [
+              { when: "obstacle1_x < 0", value: "none" },
+              { when: "obstacle1_type == 'PTERODACTYL' && obstacle1_y <= 1.1", value: "air_high" },
+            ],
+            default: "ground_low",
+          },
+        },
+        numeric: {
+          time_to_impact: "obstacle1_x < 0 || speed <= 0 ? -1 : max(0, obstacle1_x - dino_x) / speed",
+          obstacle1_y: "obstacle1_y",
+          obstacle1_width: "obstacle1_width",
+          obstacle1_type_id: "obstacle1_type_id",
+          speed: "speed",
+          dino_y: "dino_y",
+          jumping: "jumping",
+          ducking: "ducking",
+          next_gap: "obstacle1_x < 0 || obstacle2_x < 0 || speed <= 0 ? -1 : (obstacle2_x - (obstacle1_x + obstacle1_width)) / speed",
+        },
+      },
+      rewards: [
+        { event: "game_over", points: -10.0 },
+        { event: "obstacle_cleared", points: 1.0 },
+        { event: "jump", points: -0.02 },
+        { event: "duck", points: -0.02 },
+        { when: "!crashed", points: 0.0, enabled: false },
       ],
-      default: "ground_low",
     },
-    // obstacle_width: {
-    //   discrete: [
-    //     { when: "obstacle1_x < 0", value: "none" },
-    //     { when: "obstacle1_size >= 2", value: "wide" },
-    //   ],
-    //   default: "narrow",
-    // },
-    // next_gap: {
-    //   discrete: [
-    //     {
-    //       when: "obstacle1_x >= 0 && obstacle2_x >= 0 && speed > 0 && ((obstacle2_x - (obstacle1_x + obstacle1_width)) / speed) <= 0.583",
-    //       value: "tight",
-    //     },
-    //   ],
-    //   default: "clear",
-    // },
   },
-  rewards: [
-    { event: "game_over", points: -10.0 },
-    { event: "obstacle_cleared", points: 1.0 },
-    { event: "jump", points: -0.02 },
-    { event: "duck", points: -0.02 },
-    { when: "!crashed", points: 0.0, enabled: false },
-  ],
   controls: {
     keyboard: [
       { codes: ["Space", "ArrowUp", "KeyW"], control: "jump", mode: "trigger", release: "releaseJump", onGameOver: "restart", onPaused: "resume" },

@@ -40,6 +40,7 @@ pub struct TrainImitationBody {
     pub connection_id: Option<String>,
     pub features: Option<Vec<String>>,
     pub feature_specs: Option<Value>,
+    pub variables: Option<Value>,
     pub actions: Option<Vec<String>>,
     pub params: Option<Value>,
     pub game_settings: Option<Value>,
@@ -918,6 +919,7 @@ async fn run_training_pipeline(
     let dataset_config = json!({
         "rows": rows_count,
         "columns": cols_count,
+        "variables": body.variables,
         "features": dataset.features,
         "featureSpecs": body.feature_specs,
         "actions": distinct_actions,
@@ -934,6 +936,7 @@ async fn run_training_pipeline(
         "params": trained_clf.params_json(),
         "classes": trained_clf.classes(),
         "encoder": trained_clf.encoder_json(),
+        "variables": body.variables,
         "features": dataset.features,
         "featureSpecs": body.feature_specs,
         "actions": distinct_actions,

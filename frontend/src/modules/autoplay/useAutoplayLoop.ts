@@ -62,6 +62,7 @@ function dispatchSyncAction(
   if (mode === "imitation") {
     const featureMap: Record<string, boolean | number | string> = {
       ...g.observations,
+      ...g.variables,
       ...g.features,
     };
     const clf = m as WasmImitationModelInstance;
@@ -100,6 +101,7 @@ async function dispatchOnnxImitationAction(
   const features = g.features;
   const featureMap: Record<string, boolean | number | string> = {
     ...g.observations,
+    ...g.variables,
     ...features,
   };
   const { action, probabilities } = await runner.predict(featureMap, valid);

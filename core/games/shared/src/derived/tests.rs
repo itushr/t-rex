@@ -70,3 +70,32 @@ fn evaluates_discrete_multi_condition_and_state_key() {
     assert_eq!(state[2], ("custom_bucket".into(), Value::Number(1.0)));
     assert_eq!(ctx.eval_state_key(&sample_obs()), "9-14|air_mid|1");
 }
+
+#[test]
+fn variables_feed_both_imitation_features_and_rl_state() {
+    let mut ctx = DerivedContext::default();
+    ctx.set_variables_json(r#"{
+        "dist": "max(0, obstacle1_x - dino_x)",
+        "tti": "speed <= 0 ? -1 : dist / speed"
+    }"#).unwrap();
+    ctx.set_features_json(r#"{
+        "tti_scaled": "tti * 10"
+    }"#).unwrap();
+    ctx.set_state_json(r#"{
+        "tti_bucket": {
+            "discrete": [
+                { "when": "tti < 0.25", "value": "close" }
+            ],
+            "default": "far"
+        }
+    }"#).unwrap();
+
+    let vars = ctx.eval_variables(&sample_obs());
+    assert!((vars[0].1.as_f64() - 2.0).abs() < 1e-9);
+    assert!((vars[1].1.as_f64() - 0.2).abs() < 1e-9);
+
+    let feats = ctx.eval_features(&sample_obs());
+    assert!((feats[0].1.as_f64() - 2.0).abs() < 1e-9);
+
+    assert_eq!(ctx.eval_state_key(&sample_obs()), "close");
+}

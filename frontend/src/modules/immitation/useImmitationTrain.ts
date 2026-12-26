@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getGameVariables } from "../../components/modules/gameLoader";
 import type { ModuleGameConfig } from "../../components/modules/gameTypes";
 import type { ModuleModelConfig } from "../../components/modules/modelTypes";
 import { authFetch, ensureGuestSession } from "../../services/guestAuth";
@@ -245,6 +246,7 @@ export function useImmitationTrain() {
             game: gameConfig.id,
             model: config.modelId || modelConfig.id,
             connection_id: connectionId,
+            variables: getGameVariables(gameConfig) ?? {},
             features: enabledFeatureNames,
             feature_specs: draftsToFeatureSpec(config.features),
             actions: config.actions,

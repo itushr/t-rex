@@ -2,6 +2,7 @@ export const DQN_MODEL = {
   id: "dqn",
   name: "DQN",
   type: "reinforcement",
+  stateType: "numeric",
   aliases: ["deep_q_network", "deep-q-network", "deepqnetwork"],
   wasm: {
     path: "dqn/dqn.js",

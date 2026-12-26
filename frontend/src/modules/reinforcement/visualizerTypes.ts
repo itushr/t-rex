@@ -15,7 +15,7 @@ export interface GameStateSnapshot {
   stateKey: string;
   totalReward: number;
   state: Record<string, DerivedValue>;
-  features: Record<string, DerivedValue>;
+  variables: Record<string, DerivedValue>;
   observations: Record<string, DerivedValue>;
   prediction: StepPredictionSnapshot | null;
 }
