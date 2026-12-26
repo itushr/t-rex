@@ -99,3 +99,30 @@ fn variables_feed_both_imitation_features_and_rl_state() {
 
     assert_eq!(ctx.eval_state_key(&sample_obs()), "close");
 }
+
+#[test]
+fn allowed_observations_bans_unlisted_obs_in_variables_features_states_and_rewards() {
+    use crate::reward::RewardPolicy;
+
+    let mut ctx = DerivedContext::default();
+    ctx.set_allowed_observations(Some(vec!["speed".into(), "dino_x".into()]));
+
+    // Allowed observation works in variables
+    ctx.set_variables_json(r#"{ "double_speed": "speed * 2" }"#).unwrap();
+    // Banned observation rejected in variables
+    assert!(ctx.set_variables_json(r#"{ "bad": "obstacle1_x" }"#).is_err());
+    // Banned observation rejected in features & states
+    assert!(ctx.set_features_json(r#"{ "bad": "obstacle1_x" }"#).is_err());
+    assert!(ctx.set_state_json(r#"{ "bad": "obstacle1_y" }"#).is_err());
+
+    // Defined variable is allowed in state
+    ctx.set_state_json(r#"{ "s": "double_speed > 5" }"#).unwrap();
+
+    // Banned observation rejected in reward policy
+    let scope = ctx.reward_allowed_vars().unwrap();
+    let bad_reward = RewardPolicy::from_json(r#"[{ "when": "obstacle1_x > 0", "points": 1 }]"#).unwrap();
+    assert!(bad_reward.validate_vars(&scope).is_err());
+
+    let ok_reward = RewardPolicy::from_json(r#"[{ "when": "s && speed > 1", "points": 1 }]"#).unwrap();
+    assert!(ok_reward.validate_vars(&scope).is_ok());
+}

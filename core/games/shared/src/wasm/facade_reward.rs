@@ -17,7 +17,13 @@ fn js_to_json_str(val: &JsValue) -> Result<String, String> {
 pub fn attach_reward_api(host: &SharedHost, root: &Object) {
     let h = host.clone();
     def_fn1(host, root, "setRewards", move |v| {
-        match js_to_json_str(&v).and_then(|j| h.borrow_mut().rewards.set_policy_json(&j)) {
+        let json = match js_to_json_str(&v) {
+            Ok(j) => j,
+            Err(e) => return JsValue::from_str(&e),
+        };
+        let mut host_mut = h.borrow_mut();
+        let allowed = host_mut.derived.reward_allowed_vars();
+        match host_mut.rewards.set_policy_json_validated(&json, allowed.as_ref()) {
             Ok(()) => JsValue::UNDEFINED,
             Err(e) => JsValue::from_str(&e),
         }

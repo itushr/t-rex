@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { SetURLSearchParams } from "react-router";
-import { getGameVariables } from "../../components/modules/gameLoader";
+import { getGameAllowedObservations, getGameVariables } from "../../components/modules/gameLoader";
 import type { ModuleGameConfig, WasmGameInstance } from "../../components/modules/gameTypes";
 import type { ModuleModelConfig } from "../../components/modules/modelTypes";
 import { buildDefaultImmitationConfig, type ImmitationConfigState } from "./configTypes";
@@ -43,6 +43,9 @@ export function useImmitationConfig({
       if (k !== "rendering") game.settings[k] = v;
     }
     game.settings.rendering = true;
+    const allowedObservations = getGameAllowedObservations(gameConfig);
+    const allowErr = game.setAllowedObservations(allowedObservations ?? null);
+    if (allowErr) console.error("Failed to apply allowedObservations:", allowErr);
     const variables = getGameVariables(gameConfig);
     if (variables) {
       const varErr = game.setVariables(variables);
@@ -54,9 +57,14 @@ export function useImmitationConfig({
 
   const knownVars = useMemo(() => {
     const vars = new Set<string>();
+    const allowedObservations = getGameAllowedObservations(gameConfig);
     const game = gameRef.current;
-    if (gameReady && game) {
+    if (allowedObservations !== undefined) {
+      for (const k of allowedObservations) vars.add(k);
+    } else if (gameReady && game) {
       for (const k of Object.keys(game.observations)) vars.add(k);
+    }
+    if (gameReady && game) {
       for (const k of game.variableKeys()) vars.add(k);
     }
     for (const k of Object.keys(getGameVariables(gameConfig) ?? {})) vars.add(k);

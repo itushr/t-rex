@@ -1,4 +1,5 @@
 use crate::reward::policy::RewardPolicy;
+use std::collections::HashSet;
 
 /// Tracks step, pending (RL consumable), and episode cumulative rewards.
 #[derive(Debug, Default, Clone)]
@@ -12,7 +13,19 @@ pub struct RewardTracker {
 
 impl RewardTracker {
     pub fn set_policy_json(&mut self, json: &str) -> Result<(), String> {
-        self.policy = RewardPolicy::from_json(json)?;
+        self.set_policy_json_validated(json, None)
+    }
+
+    pub fn set_policy_json_validated(
+        &mut self,
+        json: &str,
+        allowed: Option<&HashSet<String>>,
+    ) -> Result<(), String> {
+        let policy = RewardPolicy::from_json(json)?;
+        if let Some(scope) = allowed {
+            policy.validate_vars(scope)?;
+        }
+        self.policy = policy;
         Ok(())
     }
 

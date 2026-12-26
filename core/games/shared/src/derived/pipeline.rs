@@ -1,7 +1,7 @@
 use crate::derived::ast::{Expr, Value};
 use crate::derived::eval::eval_expr;
 use crate::derived::spec::ExprSpec;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, Default, Clone)]
 pub struct DerivedPipeline {
@@ -42,6 +42,26 @@ impl DerivedPipeline {
 
     pub fn keys(&self) -> Vec<&str> {
         self.entries.iter().map(|(k, _)| k.as_str()).collect()
+    }
+
+    /// Validates that every identifier referenced in this pipeline is in `allowed`
+    /// or defined by an earlier entry in the same pipeline.
+    pub fn validate_vars(&self, allowed: &HashSet<String>, label: &str) -> Result<(), String> {
+        let mut scope = allowed.clone();
+        let mut refs = Vec::new();
+        for (name, expr) in &self.entries {
+            refs.clear();
+            expr.collect_vars(&mut refs);
+            for var in &refs {
+                if !scope.contains(var) {
+                    return Err(format!(
+                        "Observation or variable '{var}' is not allowed in {label} '{name}'"
+                    ));
+                }
+            }
+            scope.insert(name.clone());
+        }
+        Ok(())
     }
 
     pub fn eval(&self, env: &mut HashMap<String, Value>) -> Vec<(String, Value)> {

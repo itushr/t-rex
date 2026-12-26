@@ -86,7 +86,9 @@ export function validateExpression(src: string, knownVars?: ReadonlySet<string>)
         }
         return null;
       }
-      if (knownVars && knownVars.size > 0 && !knownVars.has(t.val)) return `Unknown variable '${t.val}'`;
+      if (knownVars !== undefined && !knownVars.has(t.val)) {
+        return `Observation or variable '${t.val}' is not allowed`;
+      }
       return null;
     }
     if (t.kind === "lparen") { const inner = ternary(); return inner ?? (eat("rparen") ? null : "Missing ')'"); }

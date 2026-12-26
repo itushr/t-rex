@@ -5,6 +5,7 @@ use t_rex::TrexGame;
 pub struct GameBlueprint {
     pub canonical_id: &'static str,
     pub default_actions: &'static [&'static str],
+    pub allowed_observations: &'static [&'static str],
     pub default_tick_ms: f64,
     pub default_variables_json: &'static str,
     pub default_features_json: &'static str,
@@ -72,9 +73,37 @@ const TREX_DEFAULT_NUMERIC_STATE_JSON: &str = r#"[
   { "name": "next_gap", "expr": "obstacle1_x < 0 || obstacle2_x < 0 || speed <= 0 ? -1 : (obstacle2_x - (obstacle1_x + obstacle1_width)) / speed" }
 ]"#;
 
+const TREX_ALLOWED_OBSERVATIONS: &[&str] = &[
+    "speed",
+    "distance_ran",
+    "score",
+    "dino_x",
+    "dino_y",
+    "dino_vy",
+    "jumping",
+    "ducking",
+    "crashed",
+    "obstacle1_x",
+    "obstacle1_y",
+    "obstacle1_width",
+    "obstacle1_height",
+    "obstacle1_size",
+    "obstacle1_type",
+    "obstacle1_type_id",
+    "obstacle1_gap",
+    "obstacle2_x",
+    "obstacle2_y",
+    "obstacle2_width",
+    "obstacle2_height",
+    "obstacle2_size",
+    "obstacle2_type",
+    "obstacle2_type_id",
+];
+
 const TREX_BLUEPRINT: GameBlueprint = GameBlueprint {
     canonical_id: "t-rex",
     default_actions: &["stand", "jump", "duck"],
+    allowed_observations: TREX_ALLOWED_OBSERVATIONS,
     default_tick_ms: 10.0,
     default_variables_json: "{}",
     default_features_json: TREX_FEATURES_JSON,

@@ -2,7 +2,7 @@ use crate::derived::ast::Value;
 use crate::derived::eval::eval_expr;
 use crate::events::{EventValue, GameEvent};
 use crate::reward::spec::{RewardRule, parse_rules_json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Compiled reward policy supporting event-based and feature-condition rules.
 #[derive(Debug, Default, Clone)]
@@ -17,6 +17,38 @@ impl RewardPolicy {
 
     pub fn is_empty(&self) -> bool {
         self.rules.is_empty()
+    }
+
+    /// Validates that every identifier referenced in `when` or `points` expressions
+    /// is in `allowed` (event rules may also reference `"event"` and `"value"`).
+    pub fn validate_vars(&self, allowed: &HashSet<String>) -> Result<(), String> {
+        let mut refs = Vec::new();
+        for rule in &self.rules {
+            let is_event = rule.event.is_some();
+            if let Some(ref cond) = rule.when {
+                refs.clear();
+                cond.collect_vars(&mut refs);
+                for var in &refs {
+                    let event_builtin = is_event && (var == "event" || var == "value");
+                    if !event_builtin && !allowed.contains(var) {
+                        return Err(format!(
+                            "Observation or variable '{var}' is not allowed in reward expression"
+                        ));
+                    }
+                }
+            }
+            refs.clear();
+            rule.points.collect_vars(&mut refs);
+            for var in &refs {
+                let event_builtin = is_event && (var == "event" || var == "value");
+                if !event_builtin && !allowed.contains(var) {
+                    return Err(format!(
+                        "Observation or variable '{var}' is not allowed in reward points expression"
+                    ));
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Evaluates all event-triggered reward rules against emitted `events`.

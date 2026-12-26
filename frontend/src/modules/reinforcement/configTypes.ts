@@ -38,7 +38,7 @@ export function buildRewardVarScope(
   baseVars: ReadonlySet<string> | undefined,
   states: readonly StateEntryDraft[]
 ): Set<string> | undefined {
-  if (!baseVars || baseVars.size === 0) return undefined;
+  if (baseVars === undefined) return undefined;
   const scoped = new Set(baseVars);
   for (const s of states) {
     if (s.enabled && s.key.trim()) scoped.add(s.key.trim());

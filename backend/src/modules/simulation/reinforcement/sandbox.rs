@@ -293,6 +293,13 @@ fn build_derived_context(
     blueprint: &GameBlueprint,
 ) -> Result<DerivedContext, String> {
     let mut ctx = DerivedContext::default();
+    ctx.set_allowed_observations(Some(
+        blueprint
+            .allowed_observations
+            .iter()
+            .map(|s| (*s).to_string())
+            .collect(),
+    ));
 
     // 1. Shared variables (evaluated before both imitation features and RL state).
     if let Some(raw_vars) = config
@@ -588,6 +595,37 @@ mod tests {
             seed: Some(1),
         };
         assert!(run_isolated_simulation(bad_expr).await.is_err());
+
+        // Banned observation (not in allowed_observations) rejected in states & variables
+        let banned_obs_state = IsolatedSimInput {
+            game_id: "t-rex".into(),
+            config: json!({
+                "model": "q-learning",
+                "states": [{ "name": "cheat", "expr": "high_score > 10" }]
+            }),
+            policy_bytes: b"{}".to_vec(),
+            limits: SimulationLimits {
+                time_limit: Duration::from_secs(1),
+                episodes_limit: 1,
+            },
+            seed: Some(1),
+        };
+        assert!(run_isolated_simulation(banned_obs_state).await.is_err());
+
+        let banned_obs_var = IsolatedSimInput {
+            game_id: "t-rex".into(),
+            config: json!({
+                "model": "q-learning",
+                "variables": { "cheat": "high_score" }
+            }),
+            policy_bytes: b"{}".to_vec(),
+            limits: SimulationLimits {
+                time_limit: Duration::from_secs(1),
+                episodes_limit: 1,
+            },
+            seed: Some(1),
+        };
+        assert!(run_isolated_simulation(banned_obs_var).await.is_err());
     }
 
     #[tokio::test]

@@ -37,6 +37,29 @@ fn js_to_json_str(val: &JsValue) -> Result<String, String> {
 /// `setState`/`state`/`stateKeys`/`stateKey`/`stateVector` onto the JS game facade.
 pub fn attach_derived_api(host: &SharedHost, root: &Object) {
     let h = host.clone();
+    def_fn1(host, root, "setAllowedObservations", move |v| {
+        if v.is_undefined() || v.is_null() {
+            h.borrow_mut().derived.set_allowed_observations(None);
+            return JsValue::UNDEFINED;
+        }
+        match js_to_json_str(&v).and_then(|j| h.borrow_mut().derived.set_allowed_observations_json(&j)) {
+            Ok(()) => JsValue::UNDEFINED,
+            Err(e) => JsValue::from_str(&e),
+        }
+    });
+    let h = host.clone();
+    def_fn0(host, root, "allowedObservations", move || {
+        match h.borrow().derived.allowed_observations_list() {
+            Some(list) => {
+                let arr = Array::new();
+                for k in list { arr.push(&JsValue::from_str(&k)); }
+                arr.into()
+            }
+            None => JsValue::NULL,
+        }
+    });
+
+    let h = host.clone();
     def_fn1(host, root, "setVariables", move |v| match js_to_json_str(&v).and_then(|j| h.borrow_mut().derived.set_variables_json(&j)) {
         Ok(()) => JsValue::UNDEFINED,
         Err(e) => JsValue::from_str(&e),

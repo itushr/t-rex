@@ -61,3 +61,35 @@ pub enum Expr {
     Ternary { cond: Box<Expr>, then_expr: Box<Expr>, else_expr: Box<Expr> },
     Discrete { cases: Vec<DiscreteCase>, default: Box<Expr> },
 }
+
+impl Expr {
+    /// Collects all identifier names referenced anywhere in this expression AST.
+    pub fn collect_vars(&self, out: &mut Vec<String>) {
+        match self {
+            Self::Lit(_) => {}
+            Self::Var(name) => out.push(name.clone()),
+            Self::Unary { expr, .. } => expr.collect_vars(out),
+            Self::Binary { left, right, .. } => {
+                left.collect_vars(out);
+                right.collect_vars(out);
+            }
+            Self::Call { args, .. } => {
+                for a in args {
+                    a.collect_vars(out);
+                }
+            }
+            Self::Ternary { cond, then_expr, else_expr } => {
+                cond.collect_vars(out);
+                then_expr.collect_vars(out);
+                else_expr.collect_vars(out);
+            }
+            Self::Discrete { cases, default } => {
+                for c in cases {
+                    c.cond.collect_vars(out);
+                    c.value.collect_vars(out);
+                }
+                default.collect_vars(out);
+            }
+        }
+    }
+}

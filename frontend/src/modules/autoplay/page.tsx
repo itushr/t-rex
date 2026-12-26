@@ -42,6 +42,11 @@ export function AutoplayPage() {
   useEffect(() => {
     const inst = game.gameRef.current;
     if (!game.ready || !inst) return;
+    const allowedObservations = artifact.gameConfig?.allowedObservations;
+    if (allowedObservations !== undefined) {
+      const allowErr = inst.setAllowedObservations(allowedObservations);
+      if (allowErr) console.error("Failed to apply allowedObservations:", allowErr);
+    }
     if (artifact.savedVariables && Object.keys(artifact.savedVariables).length > 0) {
       const varErr = inst.setVariables(artifact.savedVariables);
       if (varErr) console.error("Failed to apply saved variables:", varErr);

@@ -25,6 +25,12 @@ export function resolveGame(rawId?: string | null): ModuleGameConfig | undefined
   );
 }
 
+export function getGameAllowedObservations(
+  config: ModuleGameConfig | undefined
+): readonly string[] | undefined {
+  return config?.allowedObservations;
+}
+
 export function getGameVariables(config: ModuleGameConfig | undefined): DerivedSpecMap | undefined {
   return config?.variables;
 }
@@ -85,6 +91,11 @@ export async function loadGameInstance(
     if (typeof create !== "function") return null;
 
     const game = create() as WasmGameInstance;
+    const allowedObservations = getGameAllowedObservations(config);
+    if (allowedObservations !== undefined) {
+      const err = game.setAllowedObservations(allowedObservations);
+      if (err) console.error(`Invalid allowedObservations for "${config.id}":`, err);
+    }
     const variables = getGameVariables(config);
     if (variables && Object.keys(variables).length > 0) {
       const err = game.setVariables(variables);

@@ -49,7 +49,7 @@ export function validateFeatureEntries(
 ): FeatureValidationResult {
   const entryErrors: Record<string, string> = {};
   const seen = new Set<string>();
-  const scope = baseVars && baseVars.size > 0 ? new Set(baseVars) : undefined;
+  const scope = baseVars !== undefined ? new Set(baseVars) : undefined;
   let enabledCount = 0;
 
   for (const e of entries) {

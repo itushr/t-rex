@@ -21,6 +21,8 @@ export interface WasmGameInstance {
   observations: Record<string, DerivedValue>;
   observationKeys: () => string[];
   observationVector: () => Float32Array;
+  setAllowedObservations: (keys: readonly string[] | null) => string | undefined;
+  allowedObservations: () => string[] | null;
   setVariables: (spec: DerivedSpecMap | string) => string | undefined;
   variables: Record<string, DerivedValue>;
   variableKeys: () => string[];
@@ -110,6 +112,7 @@ export interface ModuleGameConfig {
   readonly canvas?: ModuleCanvasConfig;
   readonly actions?: readonly string[];
   readonly rl?: ModuleGameRLConfig;
+  readonly allowedObservations?: readonly string[];
   readonly variables?: DerivedSpecMap;
   readonly inputs?: ModuleGameInputsConfig;
   readonly controls: ModuleControlsConfig;
