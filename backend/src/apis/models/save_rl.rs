@@ -8,6 +8,7 @@ use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 use tracing::error;
 
+use crate::apis::models::onnx_export::export_dqn_onnx;
 use crate::apis::models::save_rl_dto::{
     build_rl_config, build_saved_response, normalize_slug, resolve_display_name, SaveRlModelBody,
 };
@@ -58,13 +59,40 @@ pub async fn save_rl_model(
     let file_id = generate_file_id();
     let display_name = resolve_display_name(&body, &model_id, &game_id);
     let list = body.list.unwrap_or(true);
-    let config = build_rl_config(&body, &model_id);
-    let Ok(artifact_bytes) = serde_json::to_vec(&body.policy) else {
-        return err_res(StatusCode::BAD_REQUEST, "Invalid policy payload");
+    let mut config = build_rl_config(&body, &model_id);
+
+    let is_dqn = matches!(model_id.as_str(), "dqn" | "deep_q_network" | "deep-q-network");
+    let (artifact_bytes, ext, content_type) = if is_dqn {
+        let exported = match export_dqn_onnx(&body.policy) {
+            Ok(e) => e,
+            Err(err) => {
+                return err_res(StatusCode::BAD_REQUEST, &format!("Invalid DQN policy: {err}"));
+            }
+        };
+        if let Some(obj) = config.as_object_mut() {
+            obj.insert("model".into(), json!("dqn"));
+            obj.insert("modelType".into(), json!("dqn"));
+            obj.insert("learningType".into(), json!("reinforcement"));
+            obj.insert("format".into(), json!("onnx"));
+            obj.insert("inputDim".into(), json!(exported.input_dim));
+            obj.insert("layerShape".into(), json!(exported.layer_shape));
+            obj.insert("classes".into(), json!(exported.actions));
+            obj.entry("actions").or_insert_with(|| json!(exported.actions));
+            obj.insert(
+                "stateEncoder".into(),
+                serde_json::to_value(&exported.state_encoder).unwrap_or(Value::Null),
+            );
+        }
+        (exported.bytes, "onnx", "application/octet-stream")
+    } else {
+        let Ok(bytes) = serde_json::to_vec(&body.policy) else {
+            return err_res(StatusCode::BAD_REQUEST, "Invalid policy payload");
+        };
+        (bytes, "json", "application/json")
     };
 
-    let target_key = make_r2_key(&session.user_id, &game_id, "models", &format!("{file_id}.json"));
-    let r2_key = match r2.put_bytes(&target_key, artifact_bytes, "application/json").await {
+    let target_key = make_r2_key(&session.user_id, &game_id, "models", &format!("{file_id}.{ext}"));
+    let r2_key = match r2.put_bytes(&target_key, artifact_bytes, content_type).await {
         Ok(k) => k,
         Err(err) => {
             error!("error @apis/models/save_rl r2 put: {}", err);

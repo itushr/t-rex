@@ -22,4 +22,6 @@ build_wasm() {
 
 build_wasm "t-rex" "t_rex"
 build_wasm "q-learning" "q_learning"
+build_wasm "dqn" "dqn"
 build_wasm "decision-tree" "decision_tree"
+build_wasm "random-forest" "random_forest"

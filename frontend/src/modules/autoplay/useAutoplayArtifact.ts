@@ -10,6 +10,7 @@ import { resolveGame } from "../../components/modules/gameLoader";
 import type { ModuleGameConfig } from "../../components/modules/gameTypes";
 import { resolveModel } from "../../components/modules/modelLoader";
 import type { ModuleModelConfig } from "../../components/modules/modelTypes";
+import type { DqnStateEncoderConfig } from "./onnxDqnRunner";
 import type { FeatureEncoderConfig } from "./onnxImitationRunner";
 
 export type AutoplayLearningMode = "reinforcement" | "imitation";
@@ -24,6 +25,7 @@ export interface AutoplayArtifact {
   artifactJson: string | null;
   artifactBytes: Uint8Array | null;
   savedEncoder: FeatureEncoderConfig | null;
+  savedStateEncoder: DqnStateEncoderConfig | null;
   savedClasses: string[];
   savedFeatureNames: string[];
   savedGameSettings: Record<string, boolean | number | string>;
@@ -43,6 +45,7 @@ const INITIAL_STATE: AutoplayArtifact = {
   artifactJson: null,
   artifactBytes: null,
   savedEncoder: null,
+  savedStateEncoder: null,
   savedClasses: [],
   savedFeatureNames: [],
   savedGameSettings: {},
@@ -86,6 +89,35 @@ function resolveSavedEncoder(cfg: Record<string, unknown>): FeatureEncoderConfig
       : [],
     categories,
     encoded_features: raw.encoded_features.map(String),
+  };
+}
+
+function resolveSavedStateEncoder(cfg: Record<string, unknown>): DqnStateEncoderConfig | null {
+  const raw = asObj(cfg.stateEncoder ?? cfg.state_encoder);
+  const inputDim =
+    typeof raw.input_dim === "number" && Number.isFinite(raw.input_dim) && raw.input_dim > 0
+      ? Math.round(raw.input_dim)
+      : typeof cfg.inputDim === "number" && Number.isFinite(cfg.inputDim) && cfg.inputDim > 0
+        ? Math.round(cfg.inputDim)
+        : 0;
+  if (inputDim <= 0) return null;
+
+  const numericSlots: Record<string, number> = {};
+  for (const [k, v] of Object.entries(asObj(raw.numeric_slots))) {
+    if (typeof v === "number" && Number.isFinite(v)) numericSlots[k] = v;
+  }
+  const tokenSlots: Record<string, number> = {};
+  for (const [k, v] of Object.entries(asObj(raw.token_slots))) {
+    if (typeof v === "number" && Number.isFinite(v)) tokenSlots[k] = v;
+  }
+  const nextFree =
+    typeof raw.next_free === "number" && Number.isFinite(raw.next_free) ? raw.next_free : 0;
+
+  return {
+    input_dim: inputDim,
+    numeric_slots: numericSlots,
+    token_slots: tokenSlots,
+    next_free: nextFree,
   };
 }
 
@@ -146,8 +178,7 @@ export function useAutoplayArtifact(id?: string): AutoplayArtifact {
             : "reinforcement";
 
         const isOnnx =
-          learningMode === "imitation" &&
-          (cfg.format === "onnx" || file.key.toLowerCase().endsWith(".onnx"));
+          cfg.format === "onnx" || file.key.toLowerCase().endsWith(".onnx");
 
         const r2Res = await fetch(file.url);
         if (!r2Res.ok) throw new Error(`Model artifact fetch failed (${r2Res.status})`);
@@ -187,6 +218,7 @@ export function useAutoplayArtifact(id?: string): AutoplayArtifact {
             : savedActions;
         const savedFeatureNames = Array.isArray(cfg.features) ? cfg.features.map(String) : [];
         const savedEncoder = resolveSavedEncoder(cfg);
+        const savedStateEncoder = resolveSavedStateEncoder(cfg);
 
         const rlCfg = asObj(cfg.rl);
         const tickMs =
@@ -205,6 +237,7 @@ export function useAutoplayArtifact(id?: string): AutoplayArtifact {
             artifactJson,
             artifactBytes,
             savedEncoder,
+            savedStateEncoder,
             savedClasses,
             savedFeatureNames,
             savedGameSettings,

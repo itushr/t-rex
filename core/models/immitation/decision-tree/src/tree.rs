@@ -1,5 +1,5 @@
 use crate::config::{ClassWeight, Criterion, DecisionTreeConfig};
-use immitation_shared::{class_distribution, entropy, gini_impurity, round4};
+use immitation_shared::{ImitationRng, class_distribution, entropy, gini_impurity, round4};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
@@ -47,6 +47,8 @@ struct BuildContext<'a> {
     root_weight_total: f64,
     config: &'a DecisionTreeConfig,
     max_depth: usize,
+    max_features: Option<usize>,
+    rng: Option<&'a mut ImitationRng>,
     next_id: usize,
     max_reached_depth: usize,
     leaf_count: usize,
@@ -162,7 +164,7 @@ impl<'a> BuildContext<'a> {
     }
 
     fn find_best_split(
-        &self,
+        &mut self,
         indices: &[usize],
         parent_weights: &[f64],
         total_w: f64,
@@ -173,12 +175,25 @@ impl<'a> BuildContext<'a> {
         let n_classes = self.classes.len();
         let min_leaf = self.config.min_samples_leaf.max(1);
 
+        let candidate_features: Vec<usize> = match (self.max_features, self.rng.as_deref_mut()) {
+            (Some(k), Some(rng)) if k > 0 && k < n_features => {
+                let mut pool: Vec<usize> = (0..n_features).collect();
+                for i in 0..k {
+                    let j = i + rng.choose_index(n_features - i);
+                    pool.swap(i, j);
+                }
+                pool.truncate(k);
+                pool
+            }
+            _ => (0..n_features).collect(),
+        };
+
         let mut best: Option<(usize, f64, f64)> = None;
         let mut pairs: Vec<(f64, usize)> = Vec::with_capacity(n_samples);
         let mut left_w = vec![0.0f64; n_classes];
         let mut right_w = vec![0.0f64; n_classes];
 
-        for feat_idx in 0..n_features {
+        for feat_idx in candidate_features {
             pairs.clear();
             for &idx in indices {
                 pairs.push((self.x[idx][feat_idx], self.y[idx]));
@@ -254,7 +269,23 @@ pub fn build_cart_tree(
     feature_names: &[String],
     config: &DecisionTreeConfig,
 ) -> Result<BuiltTree, String> {
-    if x.is_empty() || y.is_empty() || x.len() != y.len() {
+    let all_indices: Vec<usize> = (0..x.len()).collect();
+    build_cart_tree_with_options(x, y, classes, feature_names, config, &all_indices, None, None)
+}
+
+/// Fits a CART decision tree on a subset/bootstrap of `sample_indices`, optionally
+/// subsampling `max_features` candidate features at each split (used by Random Forest).
+pub fn build_cart_tree_with_options(
+    x: &[Vec<f64>],
+    y: &[usize],
+    classes: &[String],
+    feature_names: &[String],
+    config: &DecisionTreeConfig,
+    sample_indices: &[usize],
+    max_features: Option<usize>,
+    rng: Option<&mut ImitationRng>,
+) -> Result<BuiltTree, String> {
+    if x.is_empty() || y.is_empty() || x.len() != y.len() || sample_indices.is_empty() {
         return Err("Training data is empty or mismatched".into());
     }
     if classes.is_empty() || feature_names.is_empty() {
@@ -262,9 +293,8 @@ pub fn build_cart_tree(
     }
 
     let n_classes = classes.len();
-    let class_weights = compute_class_weights(y, n_classes, config.class_weight);
-    let root_weight_total: f64 = y.iter().map(|&c| class_weights[c]).sum();
-    let all_indices: Vec<usize> = (0..x.len()).collect();
+    let class_weights = compute_class_weights_for_indices(y, sample_indices, n_classes, config.class_weight);
+    let root_weight_total: f64 = sample_indices.iter().map(|&idx| class_weights[y[idx]]).sum();
 
     let mut ctx = BuildContext {
         x,
@@ -275,13 +305,15 @@ pub fn build_cart_tree(
         root_weight_total,
         config,
         max_depth: config.effective_max_depth(),
+        max_features,
+        rng,
         next_id: 0,
         max_reached_depth: 0,
         leaf_count: 0,
         raw_importances: vec![0.0; feature_names.len()],
     };
 
-    let root = ctx.build_node(&all_indices, 0);
+    let root = ctx.build_node(sample_indices, 0);
     let imp_sum: f64 = ctx.raw_importances.iter().sum();
     let mut feature_importances = BTreeMap::new();
     for (name, &raw) in feature_names.iter().zip(ctx.raw_importances.iter()) {
@@ -362,15 +394,20 @@ impl DecisionNode {
     }
 }
 
-fn compute_class_weights(y: &[usize], n_classes: usize, mode: ClassWeight) -> Vec<f64> {
+fn compute_class_weights_for_indices(
+    y: &[usize],
+    indices: &[usize],
+    n_classes: usize,
+    mode: ClassWeight,
+) -> Vec<f64> {
     match mode {
         ClassWeight::None => vec![1.0; n_classes],
         ClassWeight::Balanced => {
             let mut counts = vec![0usize; n_classes];
-            for &c in y {
-                counts[c] += 1;
+            for &idx in indices {
+                counts[y[idx]] += 1;
             }
-            let total = y.len() as f64;
+            let total = indices.len() as f64;
             let k = n_classes.max(1) as f64;
             counts
                 .into_iter()

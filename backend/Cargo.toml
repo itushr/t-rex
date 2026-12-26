@@ -6,9 +6,11 @@ default-run = "backend"
 
 [dependencies]
 decision-tree = { path = "../core/models/immitation/decision-tree" }
+dqn = { path = "../core/models/reinforcement/dqn" }
 game-shared = { path = "../core/games/shared" }
 immitation-shared = { path = "../core/models/immitation/shared" }
 q-learning = { path = "../core/models/reinforcement/q-learning" }
+random-forest = { path = "../core/models/immitation/random-forest" }
 rl-shared = { path = "../core/models/reinforcement/shared" }
 t-rex = { path = "../core/games/t-rex" }
 axum = { version = "0.8", features = ["ws"] }

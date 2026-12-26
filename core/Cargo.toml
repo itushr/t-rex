@@ -5,8 +5,10 @@ members = [
   "games/t-rex",
   "models/immitation/shared",
   "models/immitation/decision-tree",
+  "models/immitation/random-forest",
   "models/reinforcement/shared",
   "models/reinforcement/q-learning",
+  "models/reinforcement/dqn",
 ]
 
 [profile.release]

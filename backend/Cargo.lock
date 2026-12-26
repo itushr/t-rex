@@ -118,6 +118,7 @@ dependencies = [
  "csv",
  "decision-tree",
  "dotenvy",
+ "dqn",
  "game-shared",
  "hex",
  "hmac",
@@ -126,6 +127,7 @@ dependencies = [
  "onnx-export-rs",
  "prost",
  "q-learning",
+ "random-forest",
  "reqwest",
  "rl-shared",
  "serde",
@@ -409,6 +411,17 @@ name = "dotenvy"
 version = "0.15.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1aaf95b3e5c8f23aa320147307562d361db0ae0d51242340f558153b4eb2439b"
+
+[[package]]
+name = "dqn"
+version = "0.1.0"
+dependencies = [
+ "js-sys",
+ "rl-shared",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+]
 
 [[package]]
 name = "either"
@@ -1623,6 +1636,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "eb95882a1e14462c69aea9984bb261293ccfe6022ef8de0eda18bd5afb0052df"
 dependencies = [
  "rand_core 0.10.1",
+]
+
+[[package]]
+name = "random-forest"
+version = "0.1.0"
+dependencies = [
+ "decision-tree",
+ "immitation-shared",
+ "js-sys",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
 ]
 
 [[package]]

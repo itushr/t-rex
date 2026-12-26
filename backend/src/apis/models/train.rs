@@ -13,12 +13,13 @@ use axum::{
 use chrono::Utc;
 use decision_tree::{DecisionTreeClassifier, DecisionTreeConfig};
 use immitation_shared::{Dataset, FeatureValue, ImitationModel, ParamValue};
+use random_forest::{RandomForestClassifier, RandomForestConfig};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tracing::error;
 use uuid::Uuid;
 
-use crate::apis::models::onnx_export::export_decision_tree_onnx;
+use crate::apis::models::onnx_export::{export_decision_tree_onnx, export_random_forest_onnx};
 use crate::apis::models::save_rl_dto::normalize_slug;
 use crate::app::AppState;
 use crate::middleware::auth::{AuthUser, OptionalAuthUser};
@@ -55,31 +56,62 @@ fn err_res(status: StatusCode, msg: &str) -> (StatusCode, HeaderMap, Json<Value>
     (status, HeaderMap::new(), Json(json!({ "detail": msg })))
 }
 
-fn format_algo_display_name(raw: &str) -> String {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "decision-tree" | "decision_tree" | "decisiontree" | "dt" | "cart" => {
-            "Decision Tree".to_string()
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ImitationAlgo {
+    DecisionTree,
+    RandomForest,
+}
+
+impl ImitationAlgo {
+    fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "decision-tree" | "decision_tree" | "decisiontree" | "dt" | "cart" => {
+                Some(Self::DecisionTree)
+            }
+            "random-forest" | "random_forest" | "randomforest" | "rf" => Some(Self::RandomForest),
+            _ => None,
         }
-        other => other
-            .split(['-', '_', ' '])
-            .filter(|s| !s.is_empty())
-            .map(|part| {
-                let mut chars = part.chars();
-                match chars.next() {
-                    Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
-                    None => String::new(),
-                }
-            })
-            .collect::<Vec<_>>()
-            .join(" "),
+    }
+
+    fn slug(self) -> &'static str {
+        match self {
+            Self::DecisionTree => "decision-tree",
+            Self::RandomForest => "random-forest",
+        }
+    }
+
+    fn model_type(self) -> &'static str {
+        match self {
+            Self::DecisionTree => "decision_tree",
+            Self::RandomForest => "random_forest",
+        }
+    }
+
+    fn display_name(self) -> &'static str {
+        match self {
+            Self::DecisionTree => "Decision Tree",
+            Self::RandomForest => "Random Forest",
+        }
     }
 }
 
-fn is_decision_tree_algo(raw: &str) -> bool {
-    matches!(
-        raw.trim().to_ascii_lowercase().as_str(),
-        "decision-tree" | "decision_tree" | "decisiontree" | "dt" | "cart"
-    )
+fn format_algo_display_name(raw: &str) -> String {
+    if let Some(algo) = ImitationAlgo::parse(raw) {
+        return algo.display_name().to_string();
+    }
+    raw.trim()
+        .to_ascii_lowercase()
+        .split(['-', '_', ' '])
+        .filter(|s| !s.is_empty())
+        .map(|part| {
+            let mut chars = part.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn format_elapsed(d: Duration) -> String {
@@ -216,7 +248,11 @@ fn parse_input_dataset(body: &TrainImitationBody) -> Result<Dataset, String> {
     Ok(ds)
 }
 
-fn apply_dt_params(clf: &mut DecisionTreeClassifier, params: Option<&Value>, actions: &[String]) {
+fn apply_imitation_params<M: ImitationModel>(
+    clf: &mut M,
+    params: Option<&Value>,
+    actions: &[String],
+) {
     if !actions.is_empty() {
         let _ = clf.set_param("actions", ParamValue::StringList(actions.to_vec()));
     }
@@ -237,6 +273,83 @@ fn apply_dt_params(clf: &mut DecisionTreeClassifier, params: Option<&Value>, act
         };
         if let Some(pv) = parsed {
             let _ = clf.set_param(k, pv);
+        }
+    }
+}
+
+enum TrainedImitationModel {
+    DecisionTree(DecisionTreeClassifier),
+    RandomForest(RandomForestClassifier),
+}
+
+impl TrainedImitationModel {
+    fn export_onnx(&self) -> Result<Vec<u8>, String> {
+        match self {
+            Self::DecisionTree(clf) => export_decision_tree_onnx(clf),
+            Self::RandomForest(clf) => export_random_forest_onnx(clf),
+        }
+    }
+
+    fn eval_summary_line(&self) -> String {
+        match self {
+            Self::DecisionTree(clf) => format!(
+                "depth: {} · nodes: {} · leaves: {} · criterion: {}",
+                clf.depth,
+                clf.node_count,
+                clf.leaf_count,
+                clf.config.criterion.as_str()
+            ),
+            Self::RandomForest(clf) => format!(
+                "trees: {} · depth: {} · nodes: {} · leaves: {} · criterion: {}",
+                clf.trees.len(),
+                clf.max_depth_reached,
+                clf.total_node_count,
+                clf.total_leaf_count,
+                clf.config.criterion.as_str()
+            ),
+        }
+    }
+
+    fn params_json(&self) -> Value {
+        match self {
+            Self::DecisionTree(clf) => serde_json::to_value(&clf.config).unwrap_or(Value::Null),
+            Self::RandomForest(clf) => serde_json::to_value(&clf.config).unwrap_or(Value::Null),
+        }
+    }
+
+    fn classes(&self) -> &[String] {
+        match self {
+            Self::DecisionTree(clf) => &clf.classes,
+            Self::RandomForest(clf) => &clf.classes,
+        }
+    }
+
+    fn encoder_json(&self) -> Value {
+        match self {
+            Self::DecisionTree(clf) => serde_json::to_value(&clf.encoder).unwrap_or(Value::Null),
+            Self::RandomForest(clf) => serde_json::to_value(&clf.encoder).unwrap_or(Value::Null),
+        }
+    }
+
+    fn metrics_json(&self, accuracy: f64, samples: usize) -> Value {
+        match self {
+            Self::DecisionTree(clf) => json!({
+                "accuracy": accuracy,
+                "samples": samples,
+                "depth": clf.depth,
+                "nodeCount": clf.node_count,
+                "leafCount": clf.leaf_count,
+                "featureImportances": clf.feature_importances,
+            }),
+            Self::RandomForest(clf) => json!({
+                "accuracy": accuracy,
+                "samples": samples,
+                "nEstimators": clf.trees.len(),
+                "depth": clf.max_depth_reached,
+                "nodeCount": clf.total_node_count,
+                "leafCount": clf.total_leaf_count,
+                "featureImportances": clf.feature_importances,
+            }),
         }
     }
 }
@@ -546,7 +659,7 @@ async fn run_training_pipeline(
         None,
     );
 
-    if !is_decision_tree_algo(&raw_model) {
+    let Some(algo) = ImitationAlgo::parse(&raw_model) else {
         rollback_r2(&r2, &uploaded_r2_keys).await;
         let msg = format!("Couldn't initialize {algo_name}");
         emit_step(
@@ -567,10 +680,20 @@ async fn run_training_pipeline(
             ServerMessage::new("train.failed", json!({ "job_id": job_id, "step": 3, "detail": msg })),
         );
         return;
-    }
+    };
 
-    let mut clf = DecisionTreeClassifier::new(DecisionTreeConfig::default());
-    apply_dt_params(&mut clf, body.params.as_ref(), &distinct_actions);
+    let init_model = match algo {
+        ImitationAlgo::DecisionTree => {
+            let mut clf = DecisionTreeClassifier::new(DecisionTreeConfig::default());
+            apply_imitation_params(&mut clf, body.params.as_ref(), &distinct_actions);
+            TrainedImitationModel::DecisionTree(clf)
+        }
+        ImitationAlgo::RandomForest => {
+            let mut clf = RandomForestClassifier::new(RandomForestConfig::default());
+            apply_imitation_params(&mut clf, body.params.as_ref(), &distinct_actions);
+            TrainedImitationModel::RandomForest(clf)
+        }
+    };
 
     emit_step(
         &state,
@@ -600,9 +723,15 @@ async fn run_training_pipeline(
 
     let train_start = Instant::now();
     let fit_dataset = dataset.clone();
-    let fit_res = tokio::task::spawn_blocking(move || {
-        let metrics = clf.fit(&fit_dataset)?;
-        Ok::<_, String>((clf, metrics))
+    let fit_res = tokio::task::spawn_blocking(move || match init_model {
+        TrainedImitationModel::DecisionTree(mut clf) => {
+            let metrics = clf.fit(&fit_dataset)?;
+            Ok::<_, String>((TrainedImitationModel::DecisionTree(clf), metrics))
+        }
+        TrainedImitationModel::RandomForest(mut clf) => {
+            let metrics = clf.fit(&fit_dataset)?;
+            Ok::<_, String>((TrainedImitationModel::RandomForest(clf), metrics))
+        }
     })
     .await;
 
@@ -684,13 +813,7 @@ async fn run_training_pipeline(
     let accuracy_pct = metrics.accuracy * 100.0;
     let eval_lines = vec![
         format!("accuracy : {accuracy_pct:.2}%"),
-        format!(
-            "depth: {} · nodes: {} · leaves: {} · criterion: {}",
-            trained_clf.depth,
-            trained_clf.node_count,
-            trained_clf.leaf_count,
-            trained_clf.config.criterion.as_str()
-        ),
+        trained_clf.eval_summary_line(),
     ];
 
     emit_step(
@@ -705,7 +828,7 @@ async fn run_training_pipeline(
         None,
     );
 
-    // Step 06: Saving trained model (upload model JSON to R2 + atomic DB commit of dataset & model)
+    // Step 06: Saving trained model (upload ONNX to R2 + atomic DB commit of dataset & model)
     check_abort!();
     emit_step(
         &state,
@@ -720,7 +843,7 @@ async fn run_training_pipeline(
     );
 
     let model_id = generate_file_id();
-    let model_bytes = match export_decision_tree_onnx(&trained_clf) {
+    let model_bytes = match trained_clf.export_onnx() {
         Ok(b) => b,
         Err(err) => {
             rollback_r2(&r2, &uploaded_r2_keys).await;
@@ -790,7 +913,7 @@ async fn run_training_pipeline(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(|s| s.chars().take(128).collect::<String>())
-        .unwrap_or_else(|| format!("decision_tree_{game_id}_{now_ts}"));
+        .unwrap_or_else(|| format!("{}_{game_id}_{now_ts}", algo.model_type()));
 
     let dataset_config = json!({
         "rows": rows_count,
@@ -802,27 +925,20 @@ async fn run_training_pipeline(
     });
 
     let model_config = json!({
-        "model": "decision-tree",
-        "modelType": "decision_tree",
+        "model": algo.slug(),
+        "modelType": algo.model_type(),
         "learningType": "imitation",
         "format": "onnx",
         "datasetId": dataset_id,
         "datasetKey": dataset_r2_key,
-        "params": trained_clf.config,
-        "classes": trained_clf.classes,
-        "encoder": trained_clf.encoder,
+        "params": trained_clf.params_json(),
+        "classes": trained_clf.classes(),
+        "encoder": trained_clf.encoder_json(),
         "features": dataset.features,
         "featureSpecs": body.feature_specs,
         "actions": distinct_actions,
         "gameSettings": body.game_settings,
-        "metrics": {
-            "accuracy": metrics.accuracy,
-            "samples": metrics.samples,
-            "depth": trained_clf.depth,
-            "nodeCount": trained_clf.node_count,
-            "leafCount": trained_clf.leaf_count,
-            "featureImportances": trained_clf.feature_importances,
-        },
+        "metrics": trained_clf.metrics_json(metrics.accuracy, metrics.samples),
     });
 
     // Atomic DB transaction inserting BOTH dataset (list: true) and model (list: true).

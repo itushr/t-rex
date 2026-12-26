@@ -2,8 +2,10 @@ use std::panic::{self, AssertUnwindSafe};
 use std::time::{Duration, Instant};
 
 use game_shared::{
-    DerivedContext, FIXED_SUBSTEP, GameEngine, GameStatus, ObservationMap, ObservationValue,
+    DerivedContext, DerivedValue, FIXED_SUBSTEP, GameEngine, GameStatus, ObservationMap,
+    ObservationValue,
 };
+use immitation_shared::{FeatureMap, FeatureValue};
 use serde_json::{Value, json};
 
 use super::game_registry::{GameBlueprint, build_headless_game, resolve_blueprint};
@@ -129,9 +131,14 @@ fn run_loop(
             }
 
             let obs = game.observations();
-            let state_key = derived.eval_state_key(&obs);
             let valid = filter_valid_actions(game, actions);
-            let chosen = model.predict(&state_key, &valid);
+            let chosen = if model.uses_features() {
+                let f_map = build_feature_map(derived, &obs);
+                model.predict("", Some(&f_map), &valid)
+            } else {
+                let state_key = derived.eval_state_key(&obs);
+                model.predict(&state_key, None, &valid)
+            };
             if !chosen.is_empty() {
                 let _ = game.dispatch_control(&chosen, true);
             }
@@ -248,12 +255,37 @@ fn resolve_tick_ms(config: &Value, blueprint: &GameBlueprint) -> f64 {
     }
 }
 
+fn build_feature_map(derived: &DerivedContext, obs: &ObservationMap) -> FeatureMap {
+    let env = derived.build_env(obs);
+    let mut map = FeatureMap::new();
+    for (k, v) in env {
+        let fv = match v {
+            DerivedValue::Number(n) => FeatureValue::Number(n),
+            DerivedValue::Bool(b) => FeatureValue::Bool(b),
+            DerivedValue::Text(s) => FeatureValue::Text(s),
+        };
+        map.insert(k, fv);
+    }
+    map
+}
+
 fn build_derived_context(
     config: &Value,
     blueprint: &GameBlueprint,
 ) -> Result<DerivedContext, String> {
     let mut ctx = DerivedContext::default();
-    ctx.set_features_json(blueprint.default_features_json)?;
+    if let Some(raw_feats) = config.get("featureSpecs").and_then(Value::as_array) {
+        if !raw_feats.is_empty() {
+            validate_states_spec(raw_feats)?;
+            let feat_json = serde_json::to_string(raw_feats)
+                .map_err(|e| format!("Failed to serialize featureSpecs: {e}"))?;
+            ctx.set_features_json(&feat_json)?;
+        } else {
+            ctx.set_features_json(blueprint.default_features_json)?;
+        }
+    } else {
+        ctx.set_features_json(blueprint.default_features_json)?;
+    }
 
     let Some(raw_states) = config.get("states") else {
         ctx.set_state_json(blueprint.default_state_json)?;
@@ -498,5 +530,86 @@ mod tests {
             seed: Some(1),
         };
         assert!(run_isolated_simulation(bad_expr).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn simulates_dqn_and_random_forest_onnx_models() {
+        use crate::apis::models::onnx_export::{export_dqn_onnx, export_random_forest_onnx};
+        use dqn::{DqnAgent, DqnConfig};
+        use immitation_shared::{Dataset, ImitationModel};
+        use random_forest::{RandomForestClassifier, RandomForestConfig};
+        use rl_shared::RlAgent;
+
+        // 1. DQN ONNX simulation
+        let mut dqn_agent = DqnAgent::new(DqnConfig {
+            input_dim: 16,
+            hidden_units: 8,
+            seed: Some(9),
+            ..Default::default()
+        });
+        let _ = dqn_agent.select_action("none|false|none", &[]);
+        let dqn_onnx = export_dqn_onnx(&dqn_agent.export_policy_json()).unwrap();
+        let dqn_res = run_isolated_simulation(IsolatedSimInput {
+            game_id: "t-rex".into(),
+            config: json!({
+                "model": "dqn",
+                "modelType": "dqn",
+                "format": "onnx",
+                "actions": dqn_onnx.actions,
+                "classes": dqn_onnx.actions,
+                "stateEncoder": dqn_onnx.state_encoder,
+                "rl": { "tickMs": 10 }
+            }),
+            policy_bytes: dqn_onnx.bytes,
+            limits: SimulationLimits {
+                time_limit: Duration::from_secs(5),
+                episodes_limit: 2,
+            },
+            seed: Some(13),
+        })
+        .await
+        .expect("DQN ONNX simulation should succeed");
+        assert_eq!(dqn_res.limiting, LimitingReason::Episode);
+        assert_eq!(dqn_res.scores.len(), 2);
+
+        // 2. Random Forest ONNX simulation
+        let csv = "\
+time_to_impact,obstacle1_type,jumping,action
+0.18,CACTUS_SMALL,false,jump
+0.20,CACTUS_LARGE,false,jump
+0.21,PTERODACTYL,false,duck
+0.85,none,false,stand
+0.90,CACTUS_SMALL,false,stand
+";
+        let ds = Dataset::from_csv(csv, None, None).unwrap();
+        let mut rf = RandomForestClassifier::new(RandomForestConfig {
+            n_estimators: 5,
+            seed: Some(3),
+            ..Default::default()
+        });
+        rf.fit(&ds).unwrap();
+        let rf_bytes = export_random_forest_onnx(&rf).unwrap();
+        let rf_res = run_isolated_simulation(IsolatedSimInput {
+            game_id: "t-rex".into(),
+            config: json!({
+                "model": "random-forest",
+                "modelType": "random_forest",
+                "format": "onnx",
+                "classes": rf.classes,
+                "actions": rf.classes,
+                "encoder": rf.encoder,
+                "rl": { "tickMs": 10 }
+            }),
+            policy_bytes: rf_bytes,
+            limits: SimulationLimits {
+                time_limit: Duration::from_secs(5),
+                episodes_limit: 2,
+            },
+            seed: Some(17),
+        })
+        .await
+        .expect("Random Forest ONNX simulation should succeed");
+        assert_eq!(rf_res.limiting, LimitingReason::Episode);
+        assert_eq!(rf_res.scores.len(), 2);
     }
 }

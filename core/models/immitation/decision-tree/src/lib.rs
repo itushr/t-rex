@@ -12,4 +12,4 @@ mod tests;
 pub use classifier::DecisionTreeClassifier;
 pub use config::{ClassWeight, Criterion, DecisionTreeConfig};
 pub use immitation_shared::ImitationModel;
-pub use tree::DecisionNode;
+pub use tree::{BuiltTree, DecisionNode, build_cart_tree, build_cart_tree_with_options};
