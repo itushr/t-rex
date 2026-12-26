@@ -90,7 +90,7 @@ pub async fn simulate(
     let (db, r2) = match (state.db(), state.r2()) {
         (Ok(db), Ok(r2)) => (db, r2),
         (Err(msg), _) | (_, Err(msg)) => {
-            error!("error @modules/simulation/reinforcement config: {}", msg);
+            error!("error @modules/simulation/autoplay config: {}", msg);
             return Err(SimulationError::Internal("Internal server error".into()));
         }
     };
@@ -106,7 +106,7 @@ pub async fn simulate(
     .fetch_optional(db)
     .await
     .map_err(|err| {
-        error!("error @modules/simulation/reinforcement db query: {}", err);
+        error!("error @modules/simulation/autoplay db query: {}", err);
         SimulationError::Internal("Internal server error".into())
     })?;
 
@@ -138,7 +138,7 @@ pub async fn simulate(
         .await
         .map_err(|_| SimulationError::Storage("Timed out fetching model artifact".into()))?
         .map_err(|err| {
-            error!("error @modules/simulation/reinforcement r2 fetch: {}", err);
+            error!("error @modules/simulation/autoplay r2 fetch: {}", err);
             SimulationError::Storage("Failed to fetch model artifact from storage".into())
         })?;
 

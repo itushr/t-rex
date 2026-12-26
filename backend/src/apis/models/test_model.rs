@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 use crate::app::AppState;
 use crate::middleware::auth::AuthUser;
-use crate::modules::simulation::reinforcement::{
+use crate::modules::simulation::autoplay::{
     simulate, SimulationLimits, SimulationRequest,
 };
 
