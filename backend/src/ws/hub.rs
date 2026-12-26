@@ -69,22 +69,8 @@ impl WsHub {
         delivered
     }
 
-    /// Enqueues a message for all currently connected WebSocket clients.
-    pub fn broadcast(&self, msg: ServerMessage) -> usize {
-        let guard = match self.inner.read() {
-            Ok(g) => g,
-            Err(_) => return 0,
-        };
-        let mut delivered = 0;
-        for entry in guard.values() {
-            if entry.tx.try_send(msg.clone()).is_ok() {
-                delivered += 1;
-            }
-        }
-        delivered
-    }
-
-    pub fn connection_count(&self) -> usize {
+    #[cfg(test)]
+    fn connection_count(&self) -> usize {
         self.inner.read().map(|g| g.len()).unwrap_or(0)
     }
 }
@@ -110,10 +96,6 @@ mod tests {
             1
         );
         assert_eq!(rx2.try_recv().unwrap().msg_type, "notice");
-
-        assert_eq!(hub.broadcast(ServerMessage::new("all", json!({}))), 2);
-        assert_eq!(rx1.try_recv().unwrap().msg_type, "all");
-        assert_eq!(rx2.try_recv().unwrap().msg_type, "all");
 
         hub.unregister(&id1);
         hub.unregister(&id2);
