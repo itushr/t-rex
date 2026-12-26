@@ -1,5 +1,5 @@
 use std::panic::{self, AssertUnwindSafe};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use game_shared::{
     DerivedContext, DerivedValue, FIXED_SUBSTEP, GameEngine, GameStatus, ObservationMap,
@@ -274,10 +274,23 @@ fn build_derived_context(
     blueprint: &GameBlueprint,
 ) -> Result<DerivedContext, String> {
     let mut ctx = DerivedContext::default();
-    if let Some(raw_feats) = config.get("featureSpecs").and_then(Value::as_array) {
-        if !raw_feats.is_empty() {
-            validate_states_spec(raw_feats)?;
-            let feat_json = serde_json::to_string(raw_feats)
+    if let Some(raw_feats) = config.get("featureSpecs").or_else(|| config.get("feature_specs")) {
+        let normalized_feats: Vec<Value> = if let Some(arr) = raw_feats.as_array() {
+            arr.clone()
+        } else if let Some(map) = raw_feats.as_object() {
+            if map.len() > MAX_STATE_ENTRIES {
+                return Err("Feature specification exceeds maximum entry count".into());
+            }
+            map.iter()
+                .map(|(name, expr)| json!({ "name": name, "expr": expr }))
+                .collect()
+        } else {
+            Vec::new()
+        };
+
+        if !normalized_feats.is_empty() {
+            validate_states_spec(&normalized_feats)?;
+            let feat_json = serde_json::to_string(&normalized_feats)
                 .map_err(|e| format!("Failed to serialize featureSpecs: {e}"))?;
             ctx.set_features_json(&feat_json)?;
         } else {
@@ -429,6 +442,7 @@ fn validate_json_depth(val: &Value, max_depth: usize) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
     fn minimal_q_config(extra_settings: Value) -> Value {
         json!({
@@ -594,10 +608,19 @@ time_to_impact,obstacle1_type,jumping,action
             config: json!({
                 "model": "random-forest",
                 "modelType": "random_forest",
+                "learningType": "imitation",
                 "format": "onnx",
                 "classes": rf.classes,
                 "actions": rf.classes,
                 "encoder": rf.encoder,
+                "featureSpecs": {
+                    "speed": "speed",
+                    "jumping": "jumping",
+                    "obstacle1_x": "obstacle1_x",
+                    "obstacle1_type": "obstacle1_type",
+                    "obstacle1_dist": "obstacle1_x < 0 ? -1 : max(0, obstacle1_x - dino_x)",
+                    "time_to_impact": "obstacle1_x < 0 || speed <= 0 ? -1 : obstacle1_dist / speed"
+                },
                 "rl": { "tickMs": 10 }
             }),
             policy_bytes: rf_bytes,
@@ -611,5 +634,42 @@ time_to_impact,obstacle1_type,jumping,action
         .expect("Random Forest ONNX simulation should succeed");
         assert_eq!(rf_res.limiting, LimitingReason::Episode);
         assert_eq!(rf_res.scores.len(), 2);
+
+        // 3. Decision Tree ONNX simulation with object featureSpecs
+        use crate::apis::models::onnx_export::export_decision_tree_onnx;
+        use decision_tree::{DecisionTreeClassifier, DecisionTreeConfig};
+        let mut dt = DecisionTreeClassifier::new(DecisionTreeConfig::default());
+        dt.fit(&ds).unwrap();
+        let dt_bytes = export_decision_tree_onnx(&dt).unwrap();
+        let dt_res = run_isolated_simulation(IsolatedSimInput {
+            game_id: "t-rex".into(),
+            config: json!({
+                "model": "decision-tree",
+                "modelType": "decision_tree",
+                "learningType": "imitation",
+                "format": "onnx",
+                "classes": dt.classes,
+                "actions": dt.classes,
+                "encoder": dt.encoder,
+                "featureSpecs": {
+                    "speed": "speed",
+                    "jumping": "jumping",
+                    "obstacle1_x": "obstacle1_x",
+                    "obstacle1_type": "obstacle1_type",
+                    "obstacle1_dist": "obstacle1_x < 0 ? -1 : max(0, obstacle1_x - dino_x)",
+                    "time_to_impact": "obstacle1_x < 0 || speed <= 0 ? -1 : obstacle1_dist / speed"
+                }
+            }),
+            policy_bytes: dt_bytes,
+            limits: SimulationLimits {
+                time_limit: Duration::from_secs(5),
+                episodes_limit: 1,
+            },
+            seed: Some(21),
+        })
+        .await
+        .expect("Decision Tree ONNX simulation should succeed");
+        assert_eq!(dt_res.limiting, LimitingReason::Episode);
+        assert_eq!(dt_res.scores.len(), 1);
     }
 }

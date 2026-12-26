@@ -1,6 +1,7 @@
 export const TREX_GAME = {
   id: "t-rex",
   name: "Chrome Dino T-Rex",
+  thumbnail: "/dino.svg",
   aliases: ["trex", "dino"],
   wasm: { path: "t-rex/t-rex.js", factory: "createTrexGame" },
   settings: { rendering: true, sound: true, speed: 1.0, cactus: true, bird: true, nightMode: true },

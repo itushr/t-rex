@@ -6,19 +6,12 @@ export interface GameCardMeta {
 }
 
 const TREX_META: GameCardMeta = { name: "T-Rex", thumbnail: "/dino.svg" };
-const FLAPPY_META: GameCardMeta = { name: "Flappy Bird", thumbnail: "/games/flappy-bird/flappybird.png" };
-const PACMAN_META: GameCardMeta = { name: "Pac-Man", thumbnail: "/games/pacman/preview.png" };
 
 const GAME_META_LOOKUP: Readonly<Record<string, GameCardMeta>> = {
   "t-rex": TREX_META,
   trex: TREX_META,
   dino: TREX_META,
   "chrome t-rex runner": TREX_META,
-  "flappy-bird": FLAPPY_META,
-  flappybird: FLAPPY_META,
-  "flappy-brird": FLAPPY_META,
-  pacman: PACMAN_META,
-  "pac-man": PACMAN_META,
 };
 
 export function getGameCardMeta(gameId?: string): GameCardMeta {

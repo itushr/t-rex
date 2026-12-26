@@ -1,9 +1,13 @@
 import { useMemo } from "react";
 import { EChartsLineChart, type ChartConfig } from "@/components/evilcharts/charts/echarts-line-chart";
-import type { RLScorePoint } from "@/types/rl";
+
+export interface EpisodeScorePoint {
+  episode: number;
+  score: number;
+}
 
 export interface EpisodeScoreChartProps {
-  scoreHistory?: RLScorePoint[];
+  scoreHistory?: EpisodeScorePoint[];
   scoreLabel?: string;
 }
 

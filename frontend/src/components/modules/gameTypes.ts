@@ -83,6 +83,7 @@ export interface ModuleGameConfig {
   readonly id: string;
   readonly aliases?: readonly string[];
   readonly name: string;
+  readonly thumbnail?: string;
   readonly wasm?: ModuleWasmConfig | null;
   readonly settings?: Readonly<Record<string, boolean | number | string>>;
   readonly settingsMeta?: Readonly<Record<string, ModuleSettingMeta>>;

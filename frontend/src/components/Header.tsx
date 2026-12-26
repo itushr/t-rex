@@ -1,10 +1,6 @@
 import { Link, useLocation } from "react-router";
 
-interface HeaderProps {
-  onSetupClick?: () => void;
-}
-
-export function Header({ onSetupClick: _unused }: HeaderProps = {}) {
+export function Header() {
   const { pathname: path } = useLocation();
 
   return (
@@ -18,20 +14,20 @@ export function Header({ onSetupClick: _unused }: HeaderProps = {}) {
 
       <nav className="flex items-center gap-5 sm:gap-6">
         <Link
-          to="/try-web"
+          to="/lab"
           className={`text-xs sm:text-sm font-medium transition-colors hover:text-foreground ${
-            path.startsWith("/try-web") ? "text-foreground font-semibold" : "text-muted-foreground"
+            path.startsWith("/lab") ? "text-foreground font-semibold" : "text-muted-foreground"
           }`}
         >
-          Try Web
+          Lab
         </Link>
         <Link
-          to="/setup"
+          to="/challenges"
           className={`text-xs sm:text-sm font-medium transition-colors hover:text-foreground ${
-            path === "/setup" ? "text-foreground font-semibold" : "text-muted-foreground"
+            path.startsWith("/challenges") ? "text-foreground font-semibold" : "text-muted-foreground"
           }`}
         >
-          Setup
+          Challenges
         </Link>
         <Link
           to="/dashboard"

@@ -1,19 +1,21 @@
-import { MouseEvent, PointerEvent, useEffect, useRef, useState } from "react";
+import { type MouseEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { Gamepad2 } from "lucide-react";
 import { Header } from "../components/Header";
-import { SUPPORTED_GAMES, GameDefinition } from "../constants/games";
+import { listGames } from "../components/modules/gameLoader";
+import type { ModuleGameConfig } from "../components/modules/gameTypes";
 
 function GameCard({
   game,
   isOpen,
   onSelect,
 }: {
-  game: GameDefinition;
+  game: ModuleGameConfig;
   isOpen: boolean;
   onSelect: (gameId: string) => void;
 }) {
-  const imitationHref = `/try-web/immitation/${game.id}`;
-  const reinforcementHref = `/try-web/reinforcement/${game.id}`;
+  const imitationHref = `/lab/immitation?game=${encodeURIComponent(game.id)}`;
+  const reinforcementHref = `/lab/reinforcement?game=${encodeURIComponent(game.id)}`;
   const suppressNextTouchNavRef = useRef(false);
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -52,7 +54,11 @@ function GameCard({
       className="tracking-widest group w-full border-2 border-border rounded-xl text-card-foreground p-1 transition-all cursor-pointer"
     >
       <div className="relative overflow-hidden bg-card rounded-xl shadow-sm px-6 py-12 flex flex-col items-center justify-center gap-5 min-h-56">
-        <img src={game.thumbnail} className="h-24 w-24 object-contain" alt={game.name} />
+        {game.thumbnail ? (
+          <img src={game.thumbnail} className="h-24 w-24 object-contain" alt={game.name} />
+        ) : (
+          <Gamepad2 className="h-20 w-20 text-muted-foreground" />
+        )}
         <div
           style={{ fontFamily: "'Press Start 2P', monospace" }}
           className="font-bold text-foreground whitespace-nowrap text-center"
@@ -87,8 +93,8 @@ function GameCard({
   );
 }
 
-export function TryWeb() {
-  const games = SUPPORTED_GAMES.filter((g) => g.isAvailable);
+export function Lab() {
+  const games = listGames();
   const [activeGameId, setActiveGameId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -128,4 +134,4 @@ export function TryWeb() {
   );
 }
 
-export default TryWeb;
+export default Lab;

@@ -12,11 +12,14 @@ function getWasmImporter(
   return wasmModules[`../../wasm/${rawPath}`] ?? null;
 }
 
+export function listGames(): ModuleGameConfig[] {
+  return [...(Object.values(GAMES) as readonly ModuleGameConfig[])];
+}
+
 export function resolveGame(rawId?: string | null): ModuleGameConfig | undefined {
   const key = (rawId ?? "").trim().toLowerCase();
   if (!key) return undefined;
-  const list = Object.values(GAMES) as readonly ModuleGameConfig[];
-  return list.find(
+  return listGames().find(
     (g) => g.id === key || g.aliases?.some((alias) => alias.toLowerCase() === key)
   );
 }

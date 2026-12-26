@@ -17,7 +17,8 @@ interface ModelModalProps {
 }
 
 function getInfoMeta(config: Record<string, unknown>) {
-  const tries = typeof config?.tries === "number" && Number.isFinite(config.tries) ? config.tries : null;
+  const tries =
+    typeof config?.tries === "number" && Number.isFinite(config.tries) ? config.tries : null;
   const actions = Array.isArray(config?.actions)
     ? config.actions.map(String).filter(Boolean)
     : [];
@@ -28,7 +29,21 @@ function getInfoMeta(config: Record<string, unknown>) {
       ? Object.keys(rawStates as Record<string, unknown>).length
       : null;
 
-  return { tries, actions, statesCount };
+  const metrics =
+    config?.metrics && typeof config.metrics === "object" && !Array.isArray(config.metrics)
+      ? (config.metrics as Record<string, unknown>)
+      : null;
+  const accuracy =
+    typeof metrics?.accuracy === "number" && Number.isFinite(metrics.accuracy)
+      ? metrics.accuracy
+      : null;
+  const samples =
+    typeof metrics?.samples === "number" && Number.isFinite(metrics.samples)
+      ? metrics.samples
+      : null;
+  const featuresCount = Array.isArray(config?.features) ? config.features.length : null;
+
+  return { tries, actions, statesCount, accuracy, samples, featuresCount };
 }
 
 export function ModelModal({ item, onClose }: ModelModalProps) {
@@ -42,7 +57,10 @@ export function ModelModal({ item, onClose }: ModelModalProps) {
   const subtitle = getCardSubtitle(item);
   const title = item.display_name || item.id;
   const ago = formatTimeAgo(item.timestamp);
-  const { tries, actions, statesCount } = useMemo(() => getInfoMeta(item.config), [item.config]);
+  const { tries, actions, statesCount, accuracy, samples, featuresCount } = useMemo(
+    () => getInfoMeta(item.config),
+    [item.config]
+  );
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -165,6 +183,26 @@ export function ModelModal({ item, onClose }: ModelModalProps) {
               <div className="rounded-lg bg-muted/40 border border-border/70 px-3 py-2">
                 <div className="text-[11px] text-muted-foreground">State Features</div>
                 <div className="mt-0.5 font-medium text-foreground">{statesCount}</div>
+              </div>
+            )}
+            {accuracy !== null && (
+              <div className="rounded-lg bg-muted/40 border border-border/70 px-3 py-2">
+                <div className="text-[11px] text-muted-foreground">Train Accuracy</div>
+                <div className="mt-0.5 font-medium text-foreground">
+                  {(accuracy * 100).toFixed(1)}%
+                </div>
+              </div>
+            )}
+            {samples !== null && (
+              <div className="rounded-lg bg-muted/40 border border-border/70 px-3 py-2">
+                <div className="text-[11px] text-muted-foreground">Training Samples</div>
+                <div className="mt-0.5 font-medium text-foreground">{samples}</div>
+              </div>
+            )}
+            {statesCount === null && featuresCount !== null && featuresCount > 0 && (
+              <div className="rounded-lg bg-muted/40 border border-border/70 px-3 py-2">
+                <div className="text-[11px] text-muted-foreground">Features</div>
+                <div className="mt-0.5 font-medium text-foreground">{featuresCount}</div>
               </div>
             )}
             {actions.length > 0 && (
