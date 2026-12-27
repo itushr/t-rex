@@ -11,7 +11,7 @@ import { SubmissionsTab } from "./SubmissionsTab";
 type Section1TabId = "problem" | "submissions" | "leaderboard" | "discussion";
 
 const SECTION1_TABS: PaneTabItem[] = [
-  { id: "problem", label: "Problem" },
+  { id: "problem", label: "Challenge" },
   { id: "submissions", label: "Submissions" },
   { id: "leaderboard", label: "Leaderboard" },
   { id: "discussion", label: "Discussion" },

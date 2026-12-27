@@ -160,7 +160,7 @@ export function ChallengePage() {
           {/* Left Pane: Section 1 (Problem / Submissions / Leaderboard / Discussion) */}
           <div
             style={{ flexBasis: `${leftRatio}%` }}
-            className="w-full md:w-auto md:shrink-0 md:grow-0 min-h-[420px] md:min-h-0 min-w-0 flex flex-col"
+            className="w-full md:w-auto md:shrink-0 md:grow-0 min-h-105 md:min-h-0 min-w-0 flex flex-col"
           >
             <Section1 challenge={challenge} loading={loading} />
           </div>
@@ -182,7 +182,7 @@ export function ChallengePage() {
           >
             <div
               style={{ flexBasis: `${topRatio}%` }}
-              className="md:shrink-0 md:grow-0 min-h-[340px] md:min-h-0 min-w-0 flex flex-col overflow-hidden"
+              className="md:shrink-0 md:grow-0 min-h-85 md:min-h-0 min-w-0 flex flex-col overflow-hidden"
             >
               <Section2
                 challenge={challenge}
@@ -202,7 +202,7 @@ export function ChallengePage() {
               className="hidden md:flex"
             />
 
-            <div className="flex-1 min-h-[240px] md:min-h-0 min-w-0 flex flex-col overflow-hidden">
+            <div className="flex-1 min-h-60 md:min-h-0 min-w-0 flex flex-col overflow-hidden">
               <Section3
                 challenge={challenge}
                 selectedModel={draft?.selectedModel}

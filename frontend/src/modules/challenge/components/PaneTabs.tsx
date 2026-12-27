@@ -30,13 +30,13 @@ export function PaneTabs({
   return (
     <div
       className={cn(
-        "shrink-0 flex items-center justify-between gap-2 px-3 py-2 border-b border-border bg-card overflow-x-auto",
+        "shrink-0 flex items-center justify-between gap-2 px-3 py-2 border-border bg-card overflow-x-auto",
         className
       )}
     >
       <div
         role="tablist"
-        className="inline-flex items-center gap-1 rounded-lg bg-muted/70 border border-border p-1 min-w-0"
+        className="inline-flex items-center gap-1 rounded bg-muted/70 border border-border p-px min-w-0"
       >
         {loading
           ? Array.from({ length: skeletonCount }).map((_, idx) => (
@@ -58,7 +58,7 @@ export function PaneTabs({
                   aria-selected={isActive}
                   onClick={() => onChange(tab.id)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-sm font-medium whitespace-nowrap transition-colors cursor-pointer select-none",
+                    "inline-flex items-center gap-1.5 h-8 px-3 rounded font-medium whitespace-nowrap transition-colors cursor-pointer select-none",
                     isActive
                       ? "bg-card text-foreground border border-border shadow-2xs"
                       : "text-muted-foreground border border-transparent hover:text-foreground hover:bg-accent/60"
