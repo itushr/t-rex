@@ -1,0 +1,99 @@
+import type { FeatureEntryDraft } from "../immitation/featureTypes";
+import type { RewardRuleDraft } from "../reinforcement/rewardTypes";
+import type { StateEntryDraft } from "../reinforcement/stateTypes";
+
+export type ChallengeDifficulty = "easy" | "medium" | "hard";
+
+export type ChallengeType = "immitation" | "reinforcement";
+
+export type ImmitationSolutionTab =
+  | "features"
+  | "actions"
+  | "parameters"
+  | "game_config";
+
+export type ReinforcementSolutionTab =
+  | "states"
+  | "rewards"
+  | "actions"
+  | "game_config"
+  | "parameters";
+
+export type SolutionTabType = ImmitationSolutionTab | ReinforcementSolutionTab;
+
+export type SolutionTabStatus = "open" | "test_only" | "read_only" | "hidden";
+
+export interface SolutionOption {
+  key?: string;
+  title: string;
+  desc?: string | null;
+  show?: boolean;
+  lock?: boolean;
+  allowed_values?: unknown[] | null;
+  allowed?: unknown[] | null;
+  default?: unknown | null;
+  range?: [number | undefined, number | undefined];
+  step?: number | "any";
+  integer?: boolean;
+}
+
+export interface SolutionTemplateTab {
+  type: SolutionTabType;
+  status: SolutionTabStatus;
+  options?: SolutionOption[] | null;
+}
+
+export type VariableMeta =
+  | string
+  | {
+      desc?: string;
+      type?: string;
+    };
+
+export interface ChallengeData {
+  _id: string;
+  frontendId?: number | null;
+  slug?: string | null;
+  title?: string | null;
+  difficulty?: ChallengeDifficulty | null;
+  type: ChallengeType;
+  problem?: string | null;
+  acceptance_ratio?: number | null;
+  like_count?: number | null;
+  dislike_count?: number | null;
+  models?: string[] | null;
+  solution_template?: SolutionTemplateTab[] | null;
+  variables?: Record<string, VariableMeta> | null;
+}
+
+export interface AllowedVariableInfo {
+  name: string;
+  desc?: string;
+  type?: string;
+}
+
+export interface ChallengeFeatureDraft extends FeatureEntryDraft {
+  desc?: string;
+  locked?: boolean;
+}
+
+export interface ChallengeStateDraft extends StateEntryDraft {
+  desc?: string;
+  locked?: boolean;
+}
+
+export interface ChallengeRewardDraft extends RewardRuleDraft {
+  title?: string;
+  desc?: string;
+  locked?: boolean;
+}
+
+export interface ChallengeSolutionDraft {
+  features: ChallengeFeatureDraft[];
+  states: ChallengeStateDraft[];
+  rewards: ChallengeRewardDraft[];
+  actions: Record<string, boolean>;
+  gameConfig: Record<string, unknown>;
+  selectedModel: string;
+  parameters: Record<string, unknown>;
+}

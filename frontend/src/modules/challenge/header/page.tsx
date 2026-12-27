@@ -1,0 +1,96 @@
+import { Link } from "react-router";
+import { CloudUpload, Play, User } from "lucide-react";
+import { useAuthStore } from "@/stores/authStore";
+import { SkeletonBlock } from "../components/SkeletonBlock";
+
+interface ChallengeHeaderProps {
+  loading?: boolean;
+  onRun?: () => void;
+  onSubmit?: () => void;
+}
+
+export function ChallengeHeader({
+  loading = false,
+  onRun,
+  onSubmit,
+}: ChallengeHeaderProps) {
+  const userId = useAuthStore((s) => s.userId);
+  const authenticated = useAuthStore((s) => s.authenticated);
+
+  return (
+    <header className="shrink-0 h-12 w-full bg-background px-3 sm:px-4 grid grid-cols-3 items-center gap-2">
+      {/* Left: Logo + Challenges */}
+      <div className="flex items-center gap-3 min-w-0">
+        <Link
+          to="/"
+          className="flex items-center shrink-0 hover:opacity-80 transition-opacity"
+          aria-label="Home"
+        >
+          <img
+            src="/logo.png"
+            alt="Logo"
+            className="h-7 w-auto object-contain opacity-85"
+          />
+        </Link>
+
+        <span className="h-4 w-px bg-border shrink-0" aria-hidden="true" />
+
+        <Link
+          to="/challenges"
+          className="text-sm font-medium text-foreground/80 hover:text-foreground transition-colors truncate"
+        >
+          Challenges
+        </Link>
+      </div>
+
+      {/* Center: Segmented Run + Submit */}
+      <div className="flex items-center justify-center">
+        {loading ? (
+          <div className="inline-flex items-center gap-0.5 h-9 rounded-lg overflow-hidden">
+            <div className="h-full px-3.5 bg-card/90 flex items-center justify-center rounded-l-lg">
+              <SkeletonBlock className="size-4 rounded" />
+            </div>
+            <div className="h-full px-4 bg-card/90 flex items-center justify-center rounded-r-lg">
+              <SkeletonBlock className="h-4 w-20 rounded" />
+            </div>
+          </div>
+        ) : (
+          <div className="inline-flex items-center gap-0.5 h-9">
+            <button
+              type="button"
+              onClick={onRun}
+              aria-label="Run"
+              title="Run"
+              className="h-full px-3.5 rounded-l-lg bg-secondary/90 hover:bg-accent border border-border/60 inline-flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            >
+              <Play className="size-4 fill-current" />
+            </button>
+
+            <button
+              type="button"
+              onClick={onSubmit}
+              className="h-full px-4 rounded-r-lg bg-secondary/90 hover:bg-accent border border-border/60 inline-flex items-center justify-center gap-2 text-sm font-medium text-success transition-colors cursor-pointer"
+            >
+              <CloudUpload className="size-4.5 stroke-[2]" />
+              <span>Submit</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Right: Profile Avatar */}
+      <div className="flex items-center justify-end">
+        <Link
+          to="/dashboard"
+          title={authenticated && userId ? `Account (${userId})` : "Profile"}
+          aria-label="Profile"
+          className="size-8 rounded-full bg-card border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0"
+        >
+          <User className="size-4" />
+        </Link>
+      </div>
+    </header>
+  );
+}
+
+export default ChallengeHeader;
