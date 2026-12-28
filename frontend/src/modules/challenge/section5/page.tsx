@@ -220,7 +220,7 @@ export function Section5({ challenge, draft, onClose }: Section5Props) {
       </div>
 
       {/* Game Surface */}
-      <div className="relative flex-1 min-h-0 w-full bg-background overflow-hidden">
+      <div className="relative flex-1 min-h-0 w-full bg-card overflow-hidden">
         {!isReady && !game.missing && !model.missing && (
           <div className="absolute inset-0 flex items-center justify-center z-10">
             <Loader2 className="size-5 animate-spin text-muted-foreground" />
