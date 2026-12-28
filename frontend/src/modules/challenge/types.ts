@@ -50,6 +50,10 @@ export type VariableMeta =
       type?: string;
     };
 
+export interface ChallengeTestDataset {
+  title: string;
+}
+
 export interface ChallengeData {
   _id: string;
   frontendId?: number | null;
@@ -65,6 +69,7 @@ export interface ChallengeData {
   models?: string[] | null;
   solution_template?: SolutionTemplateTab[] | null;
   variables?: Record<string, VariableMeta> | null;
+  test_datasets?: ChallengeTestDataset[] | null;
 }
 
 export interface AllowedVariableInfo {

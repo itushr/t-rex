@@ -79,7 +79,7 @@ export function Section3({
         ) : (
           <div className="h-full animate-in fade-in duration-300">
             {activeTab === "datasets" && challenge?.type === "immitation" && (
-              <DatasetsTab />
+              <DatasetsTab testDatasets={challenge.test_datasets} />
             )}
             {activeTab === "models" && (
               <ModelsTab

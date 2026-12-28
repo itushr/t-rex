@@ -13,7 +13,7 @@ use crate::db::challenge::{
 };
 use crate::utils::id::generate_challenge_id;
 
-/// `POST /api/challenges` — creates a new challenge with empty `dataset_keys`.
+/// `POST /api/challenges` — creates a new challenge keeping R2 dataset keys empty.
 pub async fn create_challenge(
     State(state): State<AppState>,
     Json(body): Json<CreateChallengeRequest>,
@@ -52,6 +52,7 @@ pub async fn create_challenge(
         models: validated.models,
         solution_template: validated.solution_template,
         variables: validated.variables,
+        test_datasets: validated.test_datasets,
     };
 
     match insert_challenge(db, params).await {
@@ -73,7 +74,7 @@ pub async fn create_challenge(
     }
 }
 
-/// `GET /api/challenges/{id}` — fetches public challenge data (without `dataset_keys` or R2 details).
+/// `GET /api/challenges/{id}` — fetches public challenge data (hides `datasets`, returns sanitized `test_datasets`).
 pub async fn get_challenge(
     State(state): State<AppState>,
     Path(identifier): Path<String>,

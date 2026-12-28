@@ -43,6 +43,12 @@ pub struct SolutionTemplateTabDto {
     pub options: Vec<SolutionOptionDto>,
 }
 
+#[derive(Debug, Clone, Deserialize)]
+pub struct TestDatasetInputDto {
+    #[serde(default)]
+    pub title: String,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct CreateChallengeRequest {
     #[serde(rename = "frontendId", alias = "frontend_id")]
@@ -66,6 +72,8 @@ pub struct CreateChallengeRequest {
     #[serde(default)]
     pub solution_template: Vec<SolutionTemplateTabDto>,
     pub variables: Option<Value>,
+    #[serde(default)]
+    pub test_datasets: Vec<TestDatasetInputDto>,
 }
 
 pub struct ValidatedCreateChallenge {
@@ -82,6 +90,7 @@ pub struct ValidatedCreateChallenge {
     pub models: Value,
     pub solution_template: Value,
     pub variables: Value,
+    pub test_datasets: Value,
 }
 
 fn slugify(input: &str) -> String {
@@ -217,6 +226,19 @@ impl CreateChallengeRequest {
         let solution_template = serde_json::to_value(normalized_tabs)
             .map_err(|e| format!("failed to serialize solution_template: {e}"))?;
 
+        // Always keep R2 keys empty on creation
+        let test_datasets = Value::Array(
+            self.test_datasets
+                .into_iter()
+                .map(|td| {
+                    json!({
+                        "key": "",
+                        "title": td.title.trim(),
+                    })
+                })
+                .collect(),
+        );
+
         Ok(ValidatedCreateChallenge {
             frontend_id: self.frontend_id,
             slug,
@@ -231,6 +253,7 @@ impl CreateChallengeRequest {
             models: Value::Array(models.into_iter().map(Value::String).collect()),
             solution_template,
             variables,
+            test_datasets,
         })
     }
 }

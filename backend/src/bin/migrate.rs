@@ -10,6 +10,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "002_create_challenges.sql",
         include_str!("../../migrations/002_create_challenges.sql"),
     ),
+    (
+        "003_update_challenge_datasets.sql",
+        include_str!("../../migrations/003_update_challenge_datasets.sql"),
+    ),
 ];
 
 const TABLES_TO_INSPECT: &[&str] = &["dashboard", "challenges"];
