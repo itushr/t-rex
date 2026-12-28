@@ -19,6 +19,7 @@ pub fn create_routes() -> Router<AppState> {
     let api_router = Router::new()
         .route("/health", get(health))
         .nest("/auth", apis::auth::routes())
+        .nest("/challenges", apis::challenges::routes())
         .nest("/files", apis::files::routes())
         .nest("/models", apis::models::routes())
         .merge(ws::routes());

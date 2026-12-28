@@ -13,3 +13,8 @@ pub fn generate_file_id() -> String {
     let rand_hex = Uuid::new_v4().simple().to_string();
     format!("{:013x}{}", ms, &rand_hex[..11])
 }
+
+/// Generates a 24-char lexicographically sortable hex challenge ID.
+pub fn generate_challenge_id() -> String {
+    generate_file_id()
+}
