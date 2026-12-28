@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { cn } from "cn";
 import { SkeletonBlock } from "./SkeletonBlock";
 
@@ -30,43 +30,59 @@ export function PaneTabs({
   return (
     <div
       className={cn(
-        "shrink-0 flex items-center justify-between gap-2 px-5 py-7 border-border bg-card overflow-x-auto",
+        "shrink-0 flex items-center justify-between gap-2 border-border overflow-x-auto bg-foreground",
         className
       )}
     >
       <div
         role="tablist"
-        className="inline-flex items-center gap-1 rounded-lg [corner-shape:squircle] bg-foreground border border-border p-px min-w-0"
+        className="inline-flex items-center gap-1 rounded-lg [corner-shape:squircle] p-px min-w-0"
       >
         {loading
           ? Array.from({ length: skeletonCount }).map((_, idx) => (
-            <SkeletonBlock
-              key={idx}
-              className={cn(
-                "h-8 rounded-md",
-                idx === 0 ? "w-22 bg-card border border-border/60" : "w-20"
+            <Fragment key={idx}>
+              {idx > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="h-4 w-px bg-background/20 shrink-0"
+                />
               )}
-            />
+              <div className="h-11 px-5 inline-flex items-center">
+                <SkeletonBlock
+                  className={cn(
+                    "h-4 rounded bg-background/20",
+                    idx === 0 ? "w-18" : "w-16"
+                  )}
+                />
+              </div>
+            </Fragment>
           ))
-          : tabs.map((tab) => {
+          : tabs.map((tab, idx) => {
             const isActive = tab.id === activeTab;
             return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => onChange(tab.id)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 h-9 px-5 rounded-lg [corner-shape:squircle] whitespace-nowrap transition-colors cursor-pointer select-none",
-                  isActive
-                    ? "bg-card text-foreground"
-                    : "text-background/80 border border-transparent hover:text-background"
+              <Fragment key={tab.id}>
+                {idx > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="h-4 w-px bg-background/20 shrink-0"
+                  />
                 )}
-              >
-                <span>{tab.label}</span>
-                {tab.suffix}
-              </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => onChange(tab.id)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 h-11 px-5 rounded-lg [corner-shape:squircle] whitespace-nowrap transition-colors cursor-pointer select-none",
+                    isActive
+                      ? "text-background"
+                      : "text-background/70 hover:text-background"
+                  )}
+                >
+                  <span>{tab.label}</span>
+                  {tab.suffix}
+                </button>
+              </Fragment>
             );
           })}
       </div>
