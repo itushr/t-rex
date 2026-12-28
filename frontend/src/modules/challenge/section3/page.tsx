@@ -13,6 +13,7 @@ interface Section3Props {
   challenge: ChallengeData | null;
   selectedModel?: string;
   loading: boolean;
+  onSelectModel?: (modelId: string) => void;
 }
 
 function Section3SkeletonBody() {
@@ -34,6 +35,7 @@ export function Section3({
   challenge,
   selectedModel,
   loading,
+  onSelectModel,
 }: Section3Props) {
   const tabs: PaneTabItem[] = useMemo(() => {
     const items: PaneTabItem[] = [];
@@ -80,7 +82,11 @@ export function Section3({
               <DatasetsTab />
             )}
             {activeTab === "models" && (
-              <ModelsTab challenge={challenge} selectedModel={selectedModel} />
+              <ModelsTab
+                challenge={challenge}
+                selectedModel={selectedModel}
+                onSelectModel={onSelectModel}
+              />
             )}
             {activeTab === "test_results" && <TestResultsTab />}
           </div>

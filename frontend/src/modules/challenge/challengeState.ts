@@ -349,3 +349,29 @@ export function createInitialSolutionDraft(
     parameters,
   };
 }
+
+export function isModelSelectionLocked(challenge: ChallengeData | null): boolean {
+  const paramsTab = challenge?.solution_template?.find(
+    (t) => t.type === "parameters"
+  );
+  if (!paramsTab) return false;
+  if (paramsTab.status === "read_only") return true;
+  const modelOpt = paramsTab.options?.find(isModelOption);
+  return Boolean(modelOpt?.lock);
+}
+
+export function selectChallengeModel(
+  draft: ChallengeSolutionDraft,
+  modelId: string
+): ChallengeSolutionDraft {
+  const resolved = resolveChallengeModel(modelId);
+  const defaults = getDefaultModelParams(resolved);
+  return {
+    ...draft,
+    selectedModel: modelId,
+    parameters: {
+      ...defaults,
+      ...draft.parameters,
+    },
+  };
+}

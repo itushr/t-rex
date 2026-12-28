@@ -55,6 +55,7 @@ export interface ChallengeData {
   frontendId?: number | null;
   slug?: string | null;
   title?: string | null;
+  game?: string | null;
   difficulty?: ChallengeDifficulty | null;
   type: ChallengeType;
   problem?: string | null;

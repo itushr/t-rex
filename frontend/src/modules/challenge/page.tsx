@@ -6,10 +6,10 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useParams } from "react-router";
-import { createInitialSolutionDraft } from "./challengeState";
+import { createInitialSolutionDraft, selectChallengeModel } from "./challengeState";
+import { fetchChallengeById } from "./challengeApi";
 import { ResizeHandle } from "./components/ResizeHandle";
 import { ChallengeHeader } from "./header/page";
-import { fetchChallengeById } from "./mockChallengeApi";
 import { Section1 } from "./section1/page";
 import { Section2 } from "./section2/page";
 import { Section3 } from "./section3/page";
@@ -42,12 +42,23 @@ export function ChallengePage() {
   const mainContainerRef = useRef<HTMLDivElement>(null);
   const rightColumnRef = useRef<HTMLDivElement>(null);
 
+  const [reloadNonce, setReloadNonce] = useState(0);
+
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError(null);
 
-    fetchChallengeById(id ?? "1", controller.signal)
+    const challengeId = (id ?? "").trim();
+    if (!challengeId) {
+      setError("Challenge ID is missing");
+      setChallenge(null);
+      setDraft(null);
+      setLoading(false);
+      return () => controller.abort();
+    }
+
+    fetchChallengeById(challengeId, controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
         setChallenge(data);
@@ -65,7 +76,7 @@ export function ChallengePage() {
     return () => {
       controller.abort();
     };
-  }, [id]);
+  }, [id, reloadNonce]);
 
   const startHorizontalResize = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -126,6 +137,9 @@ export function ChallengePage() {
   // Run and Submit intentionally do nothing for now
   const handleRun = useCallback(() => {}, []);
   const handleSubmit = useCallback(() => {}, []);
+  const handleSelectModel = useCallback((modelId: string) => {
+    setDraft((prev) => (prev ? selectChallengeModel(prev, modelId) : prev));
+  }, []);
 
   return (
     <div
@@ -145,11 +159,18 @@ export function ChallengePage() {
 
       {error && !loading ? (
         <div className="flex-1 flex items-center justify-center p-6">
-          <div className="max-w-md w-full rounded-xl bg-card border border-destructive/30 p-6 text-center space-y-2">
-            <h2 className="text-sm font-semibold text-destructive">
+          <div className="max-w-md w-full rounded-xl bg-card border border-destructive/30 p-6 text-center space-y-3">
+            <h2 className="text-base font-semibold text-destructive">
               Unable to load challenge
             </h2>
-            <p className="text-xs text-muted-foreground">{error}</p>
+            <p className="text-sm text-muted-foreground">{error}</p>
+            <button
+              type="button"
+              onClick={() => setReloadNonce((n) => n + 1)}
+              className="inline-flex items-center justify-center h-8 px-4 rounded-lg bg-secondary text-secondary-foreground hover:bg-accent text-sm font-medium transition-colors cursor-pointer"
+            >
+              Retry
+            </button>
           </div>
         </div>
       ) : (
@@ -207,6 +228,7 @@ export function ChallengePage() {
                 challenge={challenge}
                 selectedModel={draft?.selectedModel}
                 loading={loading}
+                onSelectModel={handleSelectModel}
               />
             </div>
           </div>

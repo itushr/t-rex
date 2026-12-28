@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { getDefaultModelParams } from "@/components/modules/modelLoader";
 import { PaneCard } from "../components/PaneCard";
 import { PaneTabs, type PaneTabItem } from "../components/PaneTabs";
 import { SkeletonBlock } from "../components/SkeletonBlock";
@@ -7,7 +6,7 @@ import { TabStatusLabel } from "../components/StatusBadge";
 import {
   extractAllowedVariables,
   getVisibleSolutionTabs,
-  resolveChallengeModel,
+  selectChallengeModel,
   SOLUTION_TAB_LABELS,
 } from "../challengeState";
 import type {
@@ -102,16 +101,7 @@ export function Section2({
 
   const handleSelectModel = (modelId: string) => {
     if (!draft) return;
-    const resolved = resolveChallengeModel(modelId);
-    const defaults = getDefaultModelParams(resolved);
-    onChangeDraft({
-      ...draft,
-      selectedModel: modelId,
-      parameters: {
-        ...defaults,
-        ...draft.parameters,
-      },
-    });
+    onChangeDraft(selectChallengeModel(draft, modelId));
   };
 
   return (
