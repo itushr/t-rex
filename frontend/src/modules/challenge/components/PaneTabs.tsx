@@ -30,45 +30,45 @@ export function PaneTabs({
   return (
     <div
       className={cn(
-        "shrink-0 flex items-center justify-between gap-2 px-3 py-2 border-border bg-card overflow-x-auto",
+        "shrink-0 flex items-center justify-between gap-2 px-5 py-7 border-border bg-card overflow-x-auto",
         className
       )}
     >
       <div
         role="tablist"
-        className="inline-flex items-center gap-1 rounded bg-muted/70 border border-border p-px min-w-0"
+        className="inline-flex items-center gap-1 rounded-lg [corner-shape:squircle] bg-foreground border border-border p-px min-w-0"
       >
         {loading
           ? Array.from({ length: skeletonCount }).map((_, idx) => (
-              <SkeletonBlock
-                key={idx}
-                className={cn(
-                  "h-8 rounded-md",
-                  idx === 0 ? "w-22 bg-card border border-border/60" : "w-20"
-                )}
-              />
-            ))
+            <SkeletonBlock
+              key={idx}
+              className={cn(
+                "h-8 rounded-md",
+                idx === 0 ? "w-22 bg-card border border-border/60" : "w-20"
+              )}
+            />
+          ))
           : tabs.map((tab) => {
-              const isActive = tab.id === activeTab;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => onChange(tab.id)}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 h-8 px-3 rounded font-medium whitespace-nowrap transition-colors cursor-pointer select-none",
-                    isActive
-                      ? "bg-card text-foreground border border-border shadow-2xs"
-                      : "text-muted-foreground border border-transparent hover:text-foreground hover:bg-accent/60"
-                  )}
-                >
-                  <span>{tab.label}</span>
-                  {tab.suffix}
-                </button>
-              );
-            })}
+            const isActive = tab.id === activeTab;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => onChange(tab.id)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 h-9 px-5 rounded-lg [corner-shape:squircle] whitespace-nowrap transition-colors cursor-pointer select-none",
+                  isActive
+                    ? "bg-card text-foreground"
+                    : "text-background/80 border border-transparent hover:text-background"
+                )}
+              >
+                <span>{tab.label}</span>
+                {tab.suffix}
+              </button>
+            );
+          })}
       </div>
 
       {rightSlot && (

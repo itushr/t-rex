@@ -18,7 +18,7 @@ export function ChallengeHeader({
   const authenticated = useAuthStore((s) => s.authenticated);
 
   return (
-    <header className="shrink-0 h-12 w-full bg-background px-3 sm:px-4 grid grid-cols-3 items-center gap-2">
+    <header className="shrink-0 h-15 w-full bg-background px-3 sm:px-4 grid grid-cols-3 items-center gap-2">
       {/* Left: Logo + Challenges */}
       <div className="flex items-center gap-3 min-w-0">
         <Link
@@ -55,13 +55,13 @@ export function ChallengeHeader({
             </div>
           </div>
         ) : (
-          <div className="inline-flex items-center gap-0.5 h-9">
+          <div className="inline-flex items-center gap-0.5 h-10">
             <button
               type="button"
               onClick={onRun}
               aria-label="Run"
               title="Run"
-              className="h-full px-3.5 rounded-l-lg bg-secondary/90 hover:bg-accent border border-border/60 inline-flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              className="h-full px-3.5 rounded-l-lg [corner-shape:squircle] bg-secondary/90 hover:bg-accent border border-border/60 inline-flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
             >
               <Play className="size-4 fill-current" />
             </button>
@@ -69,9 +69,9 @@ export function ChallengeHeader({
             <button
               type="button"
               onClick={onSubmit}
-              className="h-full px-4 rounded-r-lg bg-secondary/90 hover:bg-accent border border-border/60 inline-flex items-center justify-center gap-2 text-sm font-medium text-success transition-colors cursor-pointer"
+              className="h-full px-4 rounded-r-lg [corner-shape:squircle] bg-secondary/90 hover:bg-accent border border-border/60 inline-flex items-center justify-center gap-2 text-success transition-colors cursor-pointer"
             >
-              <CloudUpload className="size-4.5 stroke-[2]" />
+              <CloudUpload className="size-4.5 stroke-2" />
               <span>Submit</span>
             </button>
           </div>
