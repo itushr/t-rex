@@ -1,9 +1,11 @@
-import { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Lock, Plus, Trash2 } from "lucide-react";
-import { Switch } from "@/components/ui/switch";
-import { validateFeatureEntries } from "../../immitation/featureTypes";
-import { VariablesDrawer } from "../components/VariablesDrawer";
+import { useMemo, useRef, useState } from "react";
+import { Lock, X } from "lucide-react";
+import { validateExpression } from "../../reinforcement/exprValidator";
+import { formatFeatureLine } from "../challengeState";
 import type { AllowedVariableInfo, ChallengeFeatureDraft } from "../types";
+
+const IDENT_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
+const PLACEHOLDER = "feature1 = game_variable1 + game_variable2";
 
 interface FeaturesTabProps {
   features: ChallengeFeatureDraft[];
@@ -13,6 +15,81 @@ interface FeaturesTabProps {
   onChange: (next: ChallengeFeatureDraft[]) => void;
 }
 
+function makeFeatureId(): string {
+  return `feat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function findAssignmentIndex(raw: string): number {
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i] !== "=") continue;
+    const prev = i > 0 ? raw[i - 1] : "";
+    const next = i + 1 < raw.length ? raw[i + 1] : "";
+    if (prev === "=" || prev === "!" || prev === "<" || prev === ">" || next === "=") {
+      continue;
+    }
+    return i;
+  }
+  return -1;
+}
+
+function parseFeatureLine(raw: string): { key: string; expr: string; hasAssignment: boolean } {
+  const eqIdx = findAssignmentIndex(raw);
+  if (eqIdx === -1) {
+    const trimmed = raw.trim();
+    return { key: trimmed, expr: trimmed, hasAssignment: false };
+  }
+  return {
+    key: raw.slice(0, eqIdx).trim(),
+    expr: raw.slice(eqIdx + 1).trim(),
+    hasAssignment: true,
+  };
+}
+
+function getLineText(entry: ChallengeFeatureDraft): string {
+  return entry.raw !== undefined ? entry.raw : formatFeatureLine(entry.key, entry.expr);
+}
+
+function validateFeatureLines(
+  entries: readonly ChallengeFeatureDraft[],
+  baseVars: ReadonlySet<string>
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+  const seen = new Set<string>();
+  const scope = new Set(baseVars);
+
+  for (const entry of entries) {
+    const line = getLineText(entry).trim();
+    if (!line) continue;
+
+    const { key, expr, hasAssignment } = parseFeatureLine(line);
+
+    if (!key) {
+      errors[entry.id] = "Feature name cannot be empty";
+      continue;
+    }
+    if (!IDENT_RE.test(key)) {
+      errors[entry.id] = hasAssignment
+        ? "Feature name must use letters, numbers, and underscores only"
+        : "Use 'name = expression' or a single allowed variable";
+      continue;
+    }
+    if (seen.has(key)) {
+      errors[entry.id] = `Duplicate feature '${key}'`;
+      continue;
+    }
+    seen.add(key);
+
+    const exprErr = validateExpression(expr, scope);
+    if (exprErr) {
+      errors[entry.id] = exprErr;
+    }
+
+    scope.add(key);
+  }
+
+  return errors;
+}
+
 export function FeaturesTab({
   features,
   variables,
@@ -20,202 +97,208 @@ export function FeaturesTab({
   readOnly,
   onChange,
 }: FeaturesTabProps) {
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [trailingId, setTrailingId] = useState<string>(() => makeFeatureId());
+  const inputRefs = useRef<Map<string, HTMLInputElement>>(new Map());
 
-  const validation = useMemo(
-    () => validateFeatureEntries(features, knownVars),
+  const entryErrors = useMemo(
+    () => validateFeatureLines(features, knownVars),
     [features, knownVars]
   );
 
-  const handleAdd = () => {
-    if (readOnly) return;
-    const id = `feat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const next: ChallengeFeatureDraft = {
-      id,
-      key: `feature_${features.length + 1}`,
-      expr: variables[0]?.name ?? "",
-      enabled: true,
-    };
-    onChange([...features, next]);
-    setExpandedId(id);
+  const registerInputRef = (id: string) => (el: HTMLInputElement | null) => {
+    if (el) inputRefs.current.set(id, el);
+    else inputRefs.current.delete(id);
   };
 
-  const handleUpdate = (id: string, patch: Partial<ChallengeFeatureDraft>) => {
+  const handleEditExisting = (id: string, raw: string) => {
     if (readOnly) return;
+    const { key, expr } = parseFeatureLine(raw);
     onChange(
-      features.map((f) => (f.id === id && !f.locked ? { ...f, ...patch } : f))
+      features.map((f) =>
+        f.id === id && !f.locked ? { ...f, key, expr, raw, enabled: true } : f
+      )
     );
   };
 
-  const handleDelete = (id: string) => {
+  const handleBlurExisting = (id: string) => {
     if (readOnly) return;
     const target = features.find((f) => f.id === id);
-    if (target?.locked) return;
-    onChange(features.filter((f) => f.id !== id));
-    if (expandedId === id) setExpandedId(null);
+    if (!target || target.locked) return;
+    const line = getLineText(target).trim();
+    if (!line) {
+      onChange(features.filter((f) => f.id !== id));
+      return;
+    }
+    const { key, expr } = parseFeatureLine(line);
+    const normalized = formatFeatureLine(key, expr);
+    if (normalized !== target.raw) {
+      onChange(
+        features.map((f) =>
+          f.id === id ? { ...f, key, expr, raw: normalized, enabled: true } : f
+        )
+      );
+    }
   };
 
-  const handleInsertVariable = (varName: string) => {
-    if (readOnly || !expandedId) return;
-    const target = features.find((f) => f.id === expandedId);
+  const handleRemove = (id: string) => {
+    if (readOnly) return;
+    const target = features.find((f) => f.id === id);
     if (!target || target.locked) return;
-    const nextExpr = target.expr ? `${target.expr} ${varName}` : varName;
-    handleUpdate(expandedId, { expr: nextExpr });
+    onChange(features.filter((f) => f.id !== id));
   };
+
+  const handleEditTrailing = (raw: string) => {
+    if (readOnly || raw.length === 0) return;
+    const { key, expr } = parseFeatureLine(raw);
+    const promoted: ChallengeFeatureDraft = {
+      id: trailingId,
+      key,
+      expr,
+      raw,
+      enabled: true,
+    };
+    onChange([...features, promoted]);
+    setTrailingId(makeFeatureId());
+  };
+
+  const handleKeyDown = (
+    e: React.KeyboardEvent<HTMLInputElement>,
+    idx: number,
+    isTrailing: boolean
+  ) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (isTrailing) return;
+      const nextId = idx + 1 < features.length ? features[idx + 1].id : trailingId;
+      inputRefs.current.get(nextId)?.focus();
+      return;
+    }
+
+    if (e.key === "Backspace" && !isTrailing) {
+      const entry = features[idx];
+      if (!entry || entry.locked) return;
+      if (getLineText(entry) === "") {
+        e.preventDefault();
+        const prevEditable = [...features.slice(0, idx)]
+          .reverse()
+          .find((f) => !f.locked);
+        onChange(features.filter((f) => f.id !== entry.id));
+        if (prevEditable) {
+          requestAnimationFrame(() => {
+            const el = inputRefs.current.get(prevEditable.id);
+            if (el) {
+              el.focus();
+              el.setSelectionRange(el.value.length, el.value.length);
+            }
+          });
+        }
+      }
+    }
+  };
+
+  const variableText =
+    variables.length > 0 ? variables.map((v) => v.name).join(", ") : "none";
+
+  const rows: Array<
+    | { id: string; isTrailing: false; entry: ChallengeFeatureDraft }
+    | { id: string; isTrailing: true; entry: null }
+  > = [
+    ...features.map((entry) => ({
+      id: entry.id,
+      isTrailing: false as const,
+      entry,
+    })),
+    ...(!readOnly
+      ? [{ id: trailingId, isTrailing: true as const, entry: null }]
+      : []),
+  ];
 
   return (
-    <div className="flex flex-col h-full">
-      <VariablesDrawer
-        variables={variables}
-        onInsertVariable={expandedId && !readOnly ? handleInsertVariable : undefined}
-        rightAction={
-          !readOnly ? (
-            <button
-              type="button"
-              onClick={handleAdd}
-              className="inline-flex items-center gap-1 text-[13px] font-medium text-foreground/85 hover:text-foreground cursor-pointer"
-            >
-              <Plus className="size-3.5" />
-              <span>Add feature</span>
-            </button>
-          ) : undefined
-        }
-      />
+    <div className="px-6 py-5 space-y-6">
+      {/* Allowed game variables (plain non-editable text) */}
+      <p className="text-[15px] leading-relaxed text-foreground/85 select-text">
+        <span className="text-muted-foreground">game variables: </span>
+        <span className="font-mono text-sm text-foreground">{variableText}</span>
+      </p>
 
-      <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-border/60">
-        {features.length === 0 ? (
-          <div className="p-10 text-center text-sm text-muted-foreground">
-            No features configured yet.
-          </div>
-        ) : (
-          features.map((entry) => {
-            const expanded = expandedId === entry.id;
-            const err = validation.entryErrors[entry.id];
-            const itemDisabled = readOnly || Boolean(entry.locked);
+      {/* Feature lines (unified list so promoting trailing row keeps DOM focus) */}
+      <div className="space-y-2.5">
+        {rows.map((row, idx) => {
+          const isLocked = !row.isTrailing && (readOnly || Boolean(row.entry.locked));
+          const line = row.isTrailing ? "" : getLineText(row.entry);
+          const err = row.isTrailing ? undefined : entryErrors[row.id];
 
-            return (
-              <div key={entry.id} className="px-6 py-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <Switch
-                      size="default"
-                      checked={entry.enabled}
-                      disabled={itemDisabled}
-                      aria-label={`Toggle ${entry.key}`}
-                      onCheckedChange={(enabled) => handleUpdate(entry.id, { enabled })}
-                      className="cursor-pointer disabled:cursor-not-allowed"
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedId((cur) => (cur === entry.id ? null : entry.id))
-                      }
-                      className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
-                    >
-                      {expanded ? (
-                        <ChevronDown className="size-4 text-muted-foreground shrink-0" />
-                      ) : (
-                        <ChevronRight className="size-4 text-muted-foreground shrink-0" />
-                      )}
-                      <span
-                        className={`font-mono text-sm truncate ${
-                          err
-                            ? "text-destructive font-medium"
-                            : entry.enabled
-                              ? "text-foreground font-medium"
-                              : "text-muted-foreground line-through"
-                        }`}
-                      >
-                        {entry.key || "(unnamed)"}
-                      </span>
-                      {entry.locked && (
-                        <Lock
-                          className="size-3.5 text-muted-foreground shrink-0"
-                          aria-label="Locked"
-                        />
-                      )}
-                    </button>
-                  </div>
-
-                  {!itemDisabled && (
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(entry.id)}
-                      title="Remove feature"
-                      aria-label={`Remove ${entry.key}`}
-                      className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer shrink-0"
-                    >
-                      <Trash2 className="size-4" />
-                    </button>
-                  )}
-                </div>
-
-                {!expanded && entry.expr && (
-                  <p className="mt-1.5 pl-14 font-mono text-[13px] text-muted-foreground truncate">
-                    {entry.expr}
-                  </p>
+          return (
+            <div key={row.id} className="space-y-1">
+              <div className="flex items-center gap-3 min-w-0">
+                {isLocked ? (
+                  <span
+                    className="size-5 shrink-0 inline-flex items-center justify-center text-muted-foreground"
+                    title="Locked feature"
+                  >
+                    <Lock className="size-4" />
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={row.isTrailing}
+                    tabIndex={row.isTrailing ? -1 : 0}
+                    onClick={() => {
+                      if (!row.isTrailing) handleRemove(row.id);
+                    }}
+                    aria-label={
+                      row.isTrailing
+                        ? undefined
+                        : `Remove ${row.entry.key || "feature"}`
+                    }
+                    aria-hidden={row.isTrailing || undefined}
+                    title={row.isTrailing ? undefined : "Remove feature"}
+                    className={
+                      row.isTrailing
+                        ? "size-5 shrink-0 inline-flex items-center justify-center text-muted-foreground/55"
+                        : "size-5 shrink-0 inline-flex items-center justify-center text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
+                    }
+                  >
+                    <X className="size-4" />
+                  </button>
                 )}
 
-                {expanded && (
-                  <div className="mt-3.5 pl-14 space-y-3">
-                    {entry.desc && (
-                      <p className="text-sm text-muted-foreground leading-relaxed">
-                        {entry.desc}
-                      </p>
-                    )}
-
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-muted-foreground">
-                          Name
-                        </label>
-                        <input
-                          type="text"
-                          disabled={itemDisabled}
-                          value={entry.key}
-                          onChange={(e) => handleUpdate(entry.id, { key: e.target.value })}
-                          placeholder="feature_name"
-                          className="w-full h-9 rounded-lg bg-background border border-input px-3 font-mono text-sm text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/25 disabled:opacity-60 disabled:cursor-not-allowed"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-muted-foreground">
-                          Expression
-                        </label>
-                        <input
-                          type="text"
-                          disabled={itemDisabled}
-                          value={entry.expr}
-                          onChange={(e) => handleUpdate(entry.id, { expr: e.target.value })}
-                          placeholder="e.g. obstacle1_dist / speed"
-                          className={`w-full h-9 rounded-lg bg-background border px-3 font-mono text-sm text-foreground outline-none focus:ring-2 disabled:opacity-60 disabled:cursor-not-allowed ${
-                            err
-                              ? "border-destructive focus:border-destructive focus:ring-destructive/25"
-                              : "border-input focus:border-ring focus:ring-ring/25"
-                          }`}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {err && (
-                  <p className="mt-2 pl-14 text-[13px] font-mono text-destructive">
-                    {err}
-                  </p>
+                {isLocked ? (
+                  <span className="flex-1 min-w-0 font-mono text-[15px] text-foreground/85 truncate select-text">
+                    {line}
+                  </span>
+                ) : (
+                  <input
+                    ref={registerInputRef(row.id)}
+                    type="text"
+                    value={line}
+                    placeholder={PLACEHOLDER}
+                    spellCheck={false}
+                    autoComplete="off"
+                    aria-invalid={Boolean(err)}
+                    onChange={(e) =>
+                      row.isTrailing
+                        ? handleEditTrailing(e.target.value)
+                        : handleEditExisting(row.id, e.target.value)
+                    }
+                    onBlur={() => {
+                      if (!row.isTrailing) handleBlurExisting(row.id);
+                    }}
+                    onKeyDown={(e) => handleKeyDown(e, idx, row.isTrailing)}
+                    className={`flex-1 min-w-0 bg-transparent border-0 outline-none focus:outline-none focus:ring-0 p-0 font-mono text-[15px] placeholder:text-muted-foreground/55 ${
+                      err ? "text-destructive" : "text-foreground"
+                    }`}
+                  />
                 )}
               </div>
-            );
-          })
-        )}
-      </div>
 
-      {validation.globalError && Object.keys(validation.entryErrors).length === 0 && (
-        <div className="shrink-0 px-6 py-2.5 border-t border-destructive/30 bg-destructive/10 text-sm text-destructive">
-          {validation.globalError}
-        </div>
-      )}
+              {err && (
+                <p className="pl-8 text-xs font-mono text-destructive">{err}</p>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -46,6 +46,15 @@ Configure input **features**, choose valid **actions**, and tune your supervised
       status: "open",
       options: [
         {
+          key: "obstacle1_y",
+          title: "obstacle1_y",
+          desc: "Height elevation of nearest obstacle",
+          show: true,
+          lock: true,
+          allowed_values: [],
+          default: "obstacle1_y",
+        },
+        {
           key: "speed",
           title: "speed",
           desc: "Current horizontal running speed",
@@ -71,15 +80,6 @@ Configure input **features**, choose valid **actions**, and tune your supervised
           lock: false,
           allowed_values: [],
           default: "obstacle1_x < 0 || speed <= 0 ? -1 : obstacle1_dist / speed",
-        },
-        {
-          key: "obstacle1_y",
-          title: "obstacle1_y",
-          desc: "Height elevation of nearest obstacle",
-          show: true,
-          lock: true,
-          allowed_values: [],
-          default: "obstacle1_y",
         },
       ],
     },

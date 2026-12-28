@@ -163,18 +163,33 @@ export function getVisibleSolutionTabs(
   return templates.filter((tab) => tab && tab.status !== "hidden");
 }
 
+export function formatFeatureLine(key: string, expr: string): string {
+  const k = key.trim();
+  const e = expr.trim();
+  if (!k && !e) return "";
+  if (k && e && k === e) return k;
+  if (k && e) return `${k} = ${e}`;
+  return e || k;
+}
+
 function buildInitialFeatures(tab?: SolutionTemplateTab): ChallengeFeatureDraft[] {
   if (!tab?.options) return [];
   return tab.options
     .filter((opt) => opt.show !== false)
-    .map((opt, idx) => ({
-      id: `feat-${idx}-${normalizeOptionKey(opt)}`,
-      key: normalizeOptionKey(opt),
-      expr: typeof opt.default === "string" ? opt.default : String(opt.default ?? ""),
-      enabled: true,
-      desc: opt.desc ?? undefined,
-      locked: Boolean(opt.lock),
-    }));
+    .map((opt, idx) => {
+      const key = normalizeOptionKey(opt);
+      const expr =
+        typeof opt.default === "string" ? opt.default : String(opt.default ?? "");
+      return {
+        id: `feat-${idx}-${key}`,
+        key,
+        expr,
+        raw: formatFeatureLine(key, expr),
+        enabled: true,
+        desc: opt.desc ?? undefined,
+        locked: Boolean(opt.lock),
+      };
+    });
 }
 
 function buildInitialStates(tab?: SolutionTemplateTab): ChallengeStateDraft[] {

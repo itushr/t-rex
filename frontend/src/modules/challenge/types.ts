@@ -73,6 +73,7 @@ export interface AllowedVariableInfo {
 }
 
 export interface ChallengeFeatureDraft extends FeatureEntryDraft {
+  raw?: string;
   desc?: string;
   locked?: boolean;
 }
