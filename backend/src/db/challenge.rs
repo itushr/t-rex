@@ -279,6 +279,39 @@ pub async fn find_public_by_identifier(
     Ok(row.map(Into::into))
 }
 
+/// Looks up an internal challenge row (including `test_datasets` and `datasets` R2 keys) by `_id`, `slug`, or numeric `frontendId`.
+pub async fn find_internal_by_identifier(
+    db: &PgPool,
+    identifier: &str,
+) -> Result<Option<ChallengeRow>, sqlx::Error> {
+    const ALL_COLS: &str = "id, frontend_id, slug, title, game, difficulty, type, problem, \
+        acceptance_ratio, like_count, dislike_count, models, solution_template, variables, \
+        test_datasets, datasets, created_at, updated_at";
+
+    if let Ok(fid) = identifier.parse::<i32>() {
+        if fid > 0 {
+            let sql = format!(
+                "SELECT {ALL_COLS} FROM challenges \
+                 WHERE id = $1 OR slug = $1 OR frontend_id = $2 LIMIT 1"
+            );
+            return sqlx::query_as::<_, ChallengeRow>(&sql)
+                .bind(identifier)
+                .bind(fid)
+                .fetch_optional(db)
+                .await;
+        }
+    }
+
+    let sql = format!(
+        "SELECT {ALL_COLS} FROM challenges \
+         WHERE id = $1 OR slug = $1 LIMIT 1"
+    );
+    sqlx::query_as::<_, ChallengeRow>(&sql)
+        .bind(identifier)
+        .fetch_optional(db)
+        .await
+}
+
 /// Lists all public challenges ordered by `frontend_id ASC`.
 pub async fn list_public_challenges(db: &PgPool) -> Result<Vec<ChallengeSummary>, sqlx::Error> {
     sqlx::query_as::<_, ChallengeSummary>(

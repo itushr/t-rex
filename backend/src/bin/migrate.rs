@@ -14,9 +14,13 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "003_update_challenge_datasets.sql",
         include_str!("../../migrations/003_update_challenge_datasets.sql"),
     ),
+    (
+        "004_create_challenge_files.sql",
+        include_str!("../../migrations/004_create_challenge_files.sql"),
+    ),
 ];
 
-const TABLES_TO_INSPECT: &[&str] = &["dashboard", "challenges"];
+const TABLES_TO_INSPECT: &[&str] = &["dashboard", "challenges", "challenge_files"];
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {

@@ -1,9 +1,52 @@
 import { apiUrl } from "@/config/api";
-import type { ChallengeData } from "./types";
+import { useAuthStore } from "@/stores/authStore";
+import type { ChallengeData, ChallengeFileItem } from "./types";
 
 interface ChallengeApiResponse {
   challenge_data?: ChallengeData;
   detail?: string;
+}
+
+interface ChallengeFilesResponse {
+  files?: ChallengeFileItem[];
+  detail?: string;
+}
+
+interface SaveDatasetResponse {
+  file?: ChallengeFileItem;
+  user_id?: string;
+  token?: string;
+  detail?: string;
+}
+
+export interface ChallengeFileDownloadResponse {
+  file: ChallengeFileItem;
+  url: string;
+  expires_in: number;
+}
+
+export interface TrainChallengeImitationResponse {
+  file: ChallengeFileItem;
+  url: string;
+  expires_in: number;
+  metrics?: Record<string, unknown>;
+  user_id?: string;
+  token?: string;
+}
+
+function authHeaders(extra?: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = { ...extra };
+  const token = useAuthStore.getState().token;
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+function syncGuestSession(payload: { user_id?: string; token?: string } | null) {
+  if (payload?.user_id && payload?.token) {
+    useAuthStore.getState().setSession(payload.user_id, "guest", payload.token);
+  }
 }
 
 export async function fetchChallengeById(
@@ -20,6 +63,7 @@ export async function fetchChallengeById(
     {
       method: "GET",
       credentials: "include",
+      headers: authHeaders(),
       signal,
     }
   );
@@ -51,4 +95,163 @@ export async function fetchChallengeById(
   }
 
   return challenge;
+}
+
+export async function fetchChallengeFiles(
+  challengeId: string,
+  type?: "dataset" | "model",
+  signal?: AbortSignal
+): Promise<ChallengeFileItem[]> {
+  const qs = type ? `?type=${encodeURIComponent(type)}` : "";
+  const res = await fetch(
+    apiUrl(`/api/challenges/${encodeURIComponent(challengeId)}/files${qs}`),
+    {
+      method: "GET",
+      credentials: "include",
+      headers: authHeaders(),
+      signal,
+    }
+  );
+
+  let payload: ChallengeFilesResponse | null = null;
+  try {
+    payload = (await res.json()) as ChallengeFilesResponse;
+  } catch {
+    payload = null;
+  }
+
+  if (!res.ok) {
+    throw new Error(payload?.detail || `Failed to fetch challenge files (${res.status})`);
+  }
+
+  return Array.isArray(payload?.files) ? payload.files : [];
+}
+
+export interface SaveChallengeDatasetBody {
+  display_name?: string;
+  features?: string[];
+  feature_specs?: Record<string, unknown>;
+  variables?: Record<string, unknown>;
+  actions?: string[];
+  game_settings?: Record<string, unknown>;
+  samples: Array<{
+    features: Record<string, boolean | number | string>;
+    action: string;
+  }>;
+}
+
+export async function saveChallengeDataset(
+  challengeId: string,
+  body: SaveChallengeDatasetBody
+): Promise<ChallengeFileItem> {
+  const res = await fetch(
+    apiUrl(`/api/challenges/${encodeURIComponent(challengeId)}/datasets`),
+    {
+      method: "POST",
+      credentials: "include",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(body),
+    }
+  );
+
+  let payload: SaveDatasetResponse | null = null;
+  try {
+    payload = (await res.json()) as SaveDatasetResponse;
+  } catch {
+    payload = null;
+  }
+
+  if (!res.ok || !payload?.file) {
+    throw new Error(payload?.detail || `Failed to save dataset (${res.status})`);
+  }
+
+  syncGuestSession(payload);
+  return payload.file;
+}
+
+export async function fetchChallengeFileDownload(
+  challengeId: string,
+  fileId: string,
+  signal?: AbortSignal
+): Promise<ChallengeFileDownloadResponse> {
+  const res = await fetch(
+    apiUrl(
+      `/api/challenges/${encodeURIComponent(challengeId)}/files/${encodeURIComponent(fileId)}`
+    ),
+    {
+      method: "GET",
+      credentials: "include",
+      headers: authHeaders(),
+      signal,
+    }
+  );
+
+  const payload = (await res.json().catch(() => null)) as
+    | (ChallengeFileDownloadResponse & { detail?: string })
+    | null;
+
+  if (!res.ok || !payload?.file || !payload?.url) {
+    throw new Error(payload?.detail || `Failed to fetch model file (${res.status})`);
+  }
+
+  return payload;
+}
+
+export async function deleteChallengeFile(
+  challengeId: string,
+  fileId: string
+): Promise<void> {
+  const res = await fetch(
+    apiUrl(
+      `/api/challenges/${encodeURIComponent(challengeId)}/files/${encodeURIComponent(fileId)}`
+    ),
+    {
+      method: "DELETE",
+      credentials: "include",
+      headers: authHeaders(),
+    }
+  );
+
+  if (!res.ok) {
+    const payload = (await res.json().catch(() => null)) as { detail?: string } | null;
+    throw new Error(payload?.detail || `Failed to delete file (${res.status})`);
+  }
+}
+
+export interface TrainChallengeImitationBody {
+  dataset_id?: string;
+  test_dataset_index?: number;
+  model?: string;
+  display_name?: string;
+  features?: string[];
+  feature_specs?: Record<string, unknown>;
+  actions?: string[];
+  params?: Record<string, unknown>;
+  game_settings?: Record<string, unknown>;
+}
+
+export async function trainChallengeImitation(
+  challengeId: string,
+  body: TrainChallengeImitationBody
+): Promise<TrainChallengeImitationResponse> {
+  const res = await fetch(
+    apiUrl(`/api/challenges/${encodeURIComponent(challengeId)}/train`),
+    {
+      method: "POST",
+      credentials: "include",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(body),
+    }
+  );
+
+  const payload = (await res.json().catch(() => null)) as
+    | (TrainChallengeImitationResponse & { detail?: string })
+    | null;
+
+  if (!res.ok || !payload?.file || !payload?.url) {
+    throw new Error(payload?.detail || `Training failed (${res.status})`);
+  }
+
+  syncGuestSession(payload);
+  return payload;
 }

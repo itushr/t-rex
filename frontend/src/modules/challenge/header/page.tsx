@@ -1,17 +1,21 @@
 import { Link } from "react-router";
-import { CloudUpload, Play, User } from "lucide-react";
+import { CloudUpload, Loader2, Play, User, Zap } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import { SkeletonBlock } from "../components/SkeletonBlock";
 
 interface ChallengeHeaderProps {
   loading?: boolean;
+  isTraining?: boolean;
   onRun?: () => void;
+  onFlashTrain?: () => void;
   onSubmit?: () => void;
 }
 
 export function ChallengeHeader({
   loading = false,
+  isTraining = false,
   onRun,
+  onFlashTrain,
   onSubmit,
 }: ChallengeHeaderProps) {
   const userId = useAuthStore((s) => s.userId);
@@ -43,11 +47,14 @@ export function ChallengeHeader({
         </Link>
       </div>
 
-      {/* Center: Segmented Run + Submit */}
+      {/* Center: Segmented Run + Flash Train + Submit */}
       <div className="flex items-center justify-center">
         {loading ? (
-          <div className="inline-flex items-center gap-0.5 h-9 rounded-lg overflow-hidden">
+          <div className="inline-flex items-center gap-0.5 h-10 rounded-lg overflow-hidden">
             <div className="h-full px-3.5 bg-card/90 flex items-center justify-center rounded-l-lg">
+              <SkeletonBlock className="size-4 rounded" />
+            </div>
+            <div className="h-full px-3.5 bg-card/90 flex items-center justify-center">
               <SkeletonBlock className="size-4 rounded" />
             </div>
             <div className="h-full px-4 bg-card/90 flex items-center justify-center rounded-r-lg">
@@ -60,10 +67,29 @@ export function ChallengeHeader({
               type="button"
               onClick={onRun}
               aria-label="Run"
-              title="Run"
+              title="Run test"
               className="h-full px-3.5 rounded-l-lg [corner-shape:squircle] bg-secondary/90 hover:bg-accent border border-border/60 inline-flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
             >
               <Play className="size-4 fill-current" />
+            </button>
+
+            <button
+              type="button"
+              disabled={isTraining}
+              onClick={onFlashTrain}
+              aria-label="Train and fast autoplay"
+              title={
+                isTraining
+                  ? "Training model..."
+                  : "Train on selected dataset & start fast autoplay"
+              }
+              className="h-full px-3.5 bg-secondary/90 hover:bg-accent border border-border/60 inline-flex items-center justify-center text-foreground/85 hover:text-foreground transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+            >
+              {isTraining ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Zap className="size-4 fill-current" />
+              )}
             </button>
 
             <button

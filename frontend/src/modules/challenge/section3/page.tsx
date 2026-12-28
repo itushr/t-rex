@@ -2,7 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { PaneCard } from "../components/PaneCard";
 import { PaneTabs, type PaneTabItem } from "../components/PaneTabs";
 import { SkeletonBlock } from "../components/SkeletonBlock";
-import type { ChallengeData } from "../types";
+import type {
+  ChallengeData,
+  ChallengeFileItem,
+  SelectedDatasetRef,
+} from "../types";
 import { DatasetsTab } from "./DatasetsTab";
 import { ModelsTab } from "./ModelsTab";
 import { TestResultsTab } from "./TestResultsTab";
@@ -13,7 +17,15 @@ interface Section3Props {
   challenge: ChallengeData | null;
   selectedModel?: string;
   loading: boolean;
+  userDatasets: ChallengeFileItem[];
+  userModels: ChallengeFileItem[];
+  selectedDataset: SelectedDatasetRef | null;
+  loadingModelId: string | null;
+  onSelectDataset: (next: SelectedDatasetRef) => void;
+  onAddDataset: () => void;
+  onDeleteFile: (fileId: string, type: "dataset" | "model") => void;
   onSelectModel?: (modelId: string) => void;
+  onRunTrainedModel?: (file: ChallengeFileItem) => void;
 }
 
 function Section3SkeletonBody() {
@@ -35,7 +47,15 @@ export function Section3({
   challenge,
   selectedModel,
   loading,
+  userDatasets,
+  userModels,
+  selectedDataset,
+  loadingModelId,
+  onSelectDataset,
+  onAddDataset,
+  onDeleteFile,
   onSelectModel,
+  onRunTrainedModel,
 }: Section3Props) {
   const tabs: PaneTabItem[] = useMemo(() => {
     const items: PaneTabItem[] = [];
@@ -49,18 +69,13 @@ export function Section3({
     return items;
   }, [challenge?.type]);
 
-  const [activeTab, setActiveTab] = useState<Section3TabId>("models");
+  const [activeTab, setActiveTab] = useState<Section3TabId>("datasets");
 
   useEffect(() => {
     if (!challenge) return;
-    const defaultTab: Section3TabId =
-      challenge.type === "immitation" ? "datasets" : "models";
-    setActiveTab((cur) => {
-      if (challenge.type === "reinforcement" && cur === "datasets") {
-        return "models";
-      }
-      return cur || defaultTab;
-    });
+    if (challenge.type === "reinforcement") {
+      setActiveTab((cur) => (cur === "datasets" ? "models" : cur));
+    }
   }, [challenge]);
 
   return (
@@ -79,13 +94,24 @@ export function Section3({
         ) : (
           <div className="h-full animate-in fade-in duration-300">
             {activeTab === "datasets" && challenge?.type === "immitation" && (
-              <DatasetsTab testDatasets={challenge.test_datasets} />
+              <DatasetsTab
+                testDatasets={challenge.test_datasets}
+                userDatasets={userDatasets}
+                selectedDataset={selectedDataset}
+                onSelectDataset={onSelectDataset}
+                onAddDataset={onAddDataset}
+                onDeleteDataset={(id) => onDeleteFile(id, "dataset")}
+              />
             )}
             {activeTab === "models" && (
               <ModelsTab
                 challenge={challenge}
                 selectedModel={selectedModel}
+                userModels={userModels}
+                loadingModelId={loadingModelId}
                 onSelectModel={onSelectModel}
+                onRunTrainedModel={onRunTrainedModel}
+                onDeleteModel={(id) => onDeleteFile(id, "model")}
               />
             )}
             {activeTab === "test_results" && <TestResultsTab />}

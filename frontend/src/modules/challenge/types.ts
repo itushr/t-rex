@@ -72,6 +72,28 @@ export interface ChallengeData {
   test_datasets?: ChallengeTestDataset[] | null;
 }
 
+export interface ChallengeFileItem {
+  id: string;
+  challenge_id: string;
+  user_id: string;
+  display_name: string;
+  game: string;
+  type: "dataset" | "model";
+  config: Record<string, unknown>;
+  timestamp: string;
+}
+
+export type SelectedDatasetRef =
+  | { source: "user"; id: string; title: string }
+  | { source: "test"; index: number; title: string };
+
+export interface LoadedAutoplayModel {
+  file: ChallengeFileItem;
+  artifactBytes: Uint8Array | null;
+  artifactJson: string | null;
+  autoStartFast: boolean;
+}
+
 export interface AllowedVariableInfo {
   name: string;
   desc?: string;
