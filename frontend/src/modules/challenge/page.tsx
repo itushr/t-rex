@@ -41,6 +41,10 @@ const DEFAULT_LEFT_RATIO = 42;
 const MIN_LEFT_RATIO = 24;
 const MAX_LEFT_RATIO = 72;
 
+const DEFAULT_LEFT_TOP_RATIO = 50;
+const MIN_LEFT_TOP_RATIO = 18;
+const MAX_LEFT_TOP_RATIO = 84;
+
 const DEFAULT_TOP_RATIO = 60;
 const MIN_TOP_RATIO = 18;
 const MAX_TOP_RATIO = 84;
@@ -75,12 +79,14 @@ export function ChallengePage() {
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   const [leftRatio, setLeftRatio] = useState<number>(DEFAULT_LEFT_RATIO);
+  const [leftTopRatio, setLeftTopRatio] = useState<number>(DEFAULT_LEFT_TOP_RATIO);
   const [topRatio, setTopRatio] = useState<number>(DEFAULT_TOP_RATIO);
   const [draggingAxis, setDraggingAxis] = useState<
-    "horizontal" | "vertical" | null
+    "horizontal" | "left-vertical" | "right-vertical" | null
   >(null);
 
   const mainContainerRef = useRef<HTMLDivElement>(null);
+  const leftColumnRef = useRef<HTMLDivElement>(null);
   const rightColumnRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -191,10 +197,38 @@ export function ChallengePage() {
     []
   );
 
+  const startLeftVerticalResize = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      setDraggingAxis("left-vertical");
+
+      const handleMove = (moveEvent: PointerEvent) => {
+        const container = leftColumnRef.current;
+        if (!container) return;
+        const rect = container.getBoundingClientRect();
+        if (rect.height <= 0) return;
+        const nextPct = ((moveEvent.clientY - rect.top) / rect.height) * 100;
+        setLeftTopRatio(clamp(nextPct, MIN_LEFT_TOP_RATIO, MAX_LEFT_TOP_RATIO));
+      };
+
+      const handleUp = () => {
+        setDraggingAxis(null);
+        window.removeEventListener("pointermove", handleMove);
+        window.removeEventListener("pointerup", handleUp);
+        window.removeEventListener("pointercancel", handleUp);
+      };
+
+      window.addEventListener("pointermove", handleMove);
+      window.addEventListener("pointerup", handleUp);
+      window.addEventListener("pointercancel", handleUp);
+    },
+    []
+  );
+
   const startVerticalResize = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
       e.preventDefault();
-      setDraggingAxis("vertical");
+      setDraggingAxis("right-vertical");
 
       const handleMove = (moveEvent: PointerEvent) => {
         const container = rightColumnRef.current;
@@ -404,12 +438,21 @@ export function ChallengePage() {
     setActiveStage(null);
   }, []);
 
+  const hasActiveStage = Boolean(
+    (activeStage === "section4" &&
+      challenge &&
+      draft &&
+      challenge.type === "immitation") ||
+      (activeStage === "section5" && challenge && draft) ||
+      (activeStage === "section6" && challenge && loadedAutoplayModel)
+  );
+
   return (
     <div
       className={`min-h-screen md:h-screen w-full flex flex-col bg-background text-foreground md:overflow-hidden ${
         draggingAxis === "horizontal"
           ? "cursor-col-resize select-none"
-          : draggingAxis === "vertical"
+          : draggingAxis === "left-vertical" || draggingAxis === "right-vertical"
             ? "cursor-row-resize select-none"
             : ""
       }`}
@@ -457,12 +500,67 @@ export function ChallengePage() {
           ref={mainContainerRef}
           className="flex-1 min-h-0 px-2.5 pb-2.5 flex flex-col md:flex-row gap-2 md:gap-0"
         >
-          {/* Left Pane: Section 1 (Challenge / Submissions / Leaderboard / Discussion) */}
+          {/* Left Column: Section 1 (+ vertically resizable Section 4 / 5 / 6 when open) */}
           <div
+            ref={leftColumnRef}
             style={{ flexBasis: `${leftRatio}%` }}
-            className="w-full md:w-auto md:shrink-0 md:grow-0 min-h-105 md:min-h-0 min-w-0 flex flex-col"
+            className="w-full md:w-auto md:shrink-0 md:grow-0 min-h-105 md:min-h-0 min-w-0 flex flex-col gap-2 md:gap-0 overflow-hidden"
           >
-            <Section1 challenge={challenge} loading={loading} />
+            <div
+              style={hasActiveStage ? { flexBasis: `${leftTopRatio}%` } : undefined}
+              className={
+                hasActiveStage
+                  ? "md:shrink-0 md:grow-0 min-h-60 md:min-h-0 min-w-0 flex flex-col overflow-hidden"
+                  : "flex-1 min-h-105 md:min-h-0 min-w-0 flex flex-col overflow-hidden"
+              }
+            >
+              <Section1 challenge={challenge} loading={loading} />
+            </div>
+
+            {hasActiveStage && (
+              <>
+                <ResizeHandle
+                  orientation="vertical"
+                  isDragging={draggingAxis === "left-vertical"}
+                  onPointerDown={startLeftVerticalResize}
+                  onDoubleClick={() => setLeftTopRatio(DEFAULT_LEFT_TOP_RATIO)}
+                  ariaLabel="Resize challenge description and game section"
+                  className="hidden md:flex"
+                />
+
+                <div className="flex-1 min-h-72 md:min-h-0 min-w-0 flex flex-col overflow-hidden">
+                  {activeStage === "section4" &&
+                    challenge &&
+                    draft &&
+                    challenge.type === "immitation" && (
+                      <Section4
+                        challenge={challenge}
+                        draft={draft}
+                        onSaved={handleDatasetSaved}
+                        onClose={handleCloseStage}
+                      />
+                    )}
+
+                  {activeStage === "section5" && challenge && draft && (
+                    <Section5
+                      challenge={challenge}
+                      draft={draft}
+                      onClose={handleCloseStage}
+                    />
+                  )}
+
+                  {activeStage === "section6" &&
+                    challenge &&
+                    loadedAutoplayModel && (
+                      <Section6
+                        challenge={challenge}
+                        loadedModel={loadedAutoplayModel}
+                        onClose={handleCloseStage}
+                      />
+                    )}
+                </div>
+              </>
+            )}
           </div>
 
           {/* Horizontal Divider (Desktop) */}
@@ -475,83 +573,49 @@ export function ChallengePage() {
             className="hidden md:flex"
           />
 
-          {/* Right Column: Active Stage (Section 4 / 5 / 6) OR Section 2 + Section 3 */}
+          {/* Right Column: Section 2 (Top) + Section 3 (Bottom) */}
           <div
             ref={rightColumnRef}
             className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 md:gap-0 overflow-hidden"
           >
-            {activeStage === "section4" &&
-            challenge &&
-            draft &&
-            challenge.type === "immitation" ? (
-              <div className="flex-1 min-h-105 md:min-h-0 min-w-0 flex flex-col overflow-hidden">
-                <Section4
-                  challenge={challenge}
-                  draft={draft}
-                  onSaved={handleDatasetSaved}
-                  onClose={handleCloseStage}
-                />
-              </div>
-            ) : activeStage === "section5" && challenge && draft ? (
-              <div className="flex-1 min-h-105 md:min-h-0 min-w-0 flex flex-col overflow-hidden">
-                <Section5
-                  challenge={challenge}
-                  draft={draft}
-                  onClose={handleCloseStage}
-                />
-              </div>
-            ) : activeStage === "section6" &&
-              challenge &&
-              loadedAutoplayModel ? (
-              <div className="flex-1 min-h-105 md:min-h-0 min-w-0 flex flex-col overflow-hidden">
-                <Section6
-                  challenge={challenge}
-                  loadedModel={loadedAutoplayModel}
-                  onClose={handleCloseStage}
-                />
-              </div>
-            ) : (
-              <>
-                <div
-                  style={{ flexBasis: `${topRatio}%` }}
-                  className="md:shrink-0 md:grow-0 min-h-85 md:min-h-0 min-w-0 flex flex-col overflow-hidden"
-                >
-                  <Section2
-                    challenge={challenge}
-                    draft={draft}
-                    loading={loading}
-                    onChangeDraft={setDraft}
-                  />
-                </div>
+            <div
+              style={{ flexBasis: `${topRatio}%` }}
+              className="md:shrink-0 md:grow-0 min-h-85 md:min-h-0 min-w-0 flex flex-col overflow-hidden"
+            >
+              <Section2
+                challenge={challenge}
+                draft={draft}
+                loading={loading}
+                onChangeDraft={setDraft}
+              />
+            </div>
 
-                {/* Vertical Divider (Desktop) */}
-                <ResizeHandle
-                  orientation="vertical"
-                  isDragging={draggingAxis === "vertical"}
-                  onPointerDown={startVerticalResize}
-                  onDoubleClick={() => setTopRatio(DEFAULT_TOP_RATIO)}
-                  ariaLabel="Resize solution and results panes"
-                  className="hidden md:flex"
-                />
+            {/* Vertical Divider (Desktop) */}
+            <ResizeHandle
+              orientation="vertical"
+              isDragging={draggingAxis === "right-vertical"}
+              onPointerDown={startVerticalResize}
+              onDoubleClick={() => setTopRatio(DEFAULT_TOP_RATIO)}
+              ariaLabel="Resize solution and results panes"
+              className="hidden md:flex"
+            />
 
-                <div className="flex-1 min-h-60 md:min-h-0 min-w-0 flex flex-col overflow-hidden">
-                  <Section3
-                    challenge={challenge}
-                    selectedModel={draft?.selectedModel}
-                    loading={loading}
-                    userDatasets={userDatasets}
-                    userModels={userModels}
-                    selectedDataset={selectedDataset}
-                    loadingModelId={loadingModelId}
-                    onSelectDataset={setSelectedDataset}
-                    onAddDataset={handleOpenRecorder}
-                    onDeleteFile={handleDeleteFile}
-                    onSelectModel={handleSelectModel}
-                    onRunTrainedModel={handleRunTrainedModel}
-                  />
-                </div>
-              </>
-            )}
+            <div className="flex-1 min-h-60 md:min-h-0 min-w-0 flex flex-col overflow-hidden">
+              <Section3
+                challenge={challenge}
+                selectedModel={draft?.selectedModel}
+                loading={loading}
+                userDatasets={userDatasets}
+                userModels={userModels}
+                selectedDataset={selectedDataset}
+                loadingModelId={loadingModelId}
+                onSelectDataset={setSelectedDataset}
+                onAddDataset={handleOpenRecorder}
+                onDeleteFile={handleDeleteFile}
+                onSelectModel={handleSelectModel}
+                onRunTrainedModel={handleRunTrainedModel}
+              />
+            </div>
           </div>
         </main>
       )}
