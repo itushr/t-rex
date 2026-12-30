@@ -9,17 +9,22 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import type { DerivedSpecMap } from "@/components/modules/derivedTypes";
+import type { DerivedSpecInput, DerivedSpecMap } from "@/components/modules/derivedTypes";
 import { resolveGame } from "@/components/modules/gameLoader";
+import { loadRLModelInstance, resolveModel } from "@/components/modules/modelLoader";
 import { useWasmGame } from "@/components/modules/useWasmGame";
 import { extractAllowedVariables } from "../challengeState";
 import { PaneCard } from "../components/PaneCard";
 import type { ChallengeData, LoadedAutoplayModel } from "../types";
 import {
+  Section6OnnxDqnRunner,
+  type Section6DqnEncoderConfig,
+} from "./onnxDqnRunner";
+import {
   Section6OnnxImitationRunner,
   type Section6FeatureEncoder,
 } from "./onnxImitationRunner";
-import { useSection6Loop } from "./useSection6Loop";
+import { useSection6Loop, type Section6ActiveRunner } from "./useSection6Loop";
 
 interface Section6Props {
   challenge: ChallengeData;
@@ -56,6 +61,29 @@ function parseEncoder(cfg: Record<string, unknown>): Section6FeatureEncoder | nu
   };
 }
 
+function parseDqnEncoder(
+  cfg: Record<string, unknown>
+): Section6DqnEncoderConfig | null {
+  const raw = asObj(cfg.stateEncoder ?? cfg.state_encoder);
+  const dim = Number(raw.input_dim);
+  if (!Number.isFinite(dim) || dim <= 0) return null;
+
+  const toNumMap = (v: unknown): Record<string, number> => {
+    const out: Record<string, number> = {};
+    for (const [k, n] of Object.entries(asObj(v))) {
+      if (typeof n === "number" && Number.isFinite(n)) out[k] = n;
+    }
+    return out;
+  };
+
+  return {
+    input_dim: dim,
+    numeric_slots: toNumMap(raw.numeric_slots),
+    token_slots: toNumMap(raw.token_slots),
+    next_free: Number(raw.next_free) || 0,
+  };
+}
+
 export function Section6({
   challenge,
   loadedModel,
@@ -68,7 +96,7 @@ export function Section6({
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const externalSteppingRef = useRef(true);
-  const onnxRunnerRef = useRef<Section6OnnxImitationRunner | null>(null);
+  const runnerRef = useRef<Section6ActiveRunner | null>(null);
   const autoStartedRef = useRef(false);
 
   const game = useWasmGame(gameConfig, canvasRef, externalSteppingRef);
@@ -109,6 +137,27 @@ export function Section6({
   );
 
   const savedEncoder = useMemo(() => parseEncoder(modelCfg), [modelCfg]);
+  const savedDqnEncoder = useMemo(() => parseDqnEncoder(modelCfg), [modelCfg]);
+
+  const savedStates = useMemo(
+    () => (modelCfg.states !== undefined && modelCfg.states !== null ? (modelCfg.states as DerivedSpecInput) : undefined),
+    [modelCfg.states]
+  );
+
+  const modelFlavor = useMemo(() => {
+    const raw = String(
+      modelCfg.modelType ?? modelCfg.model ?? ""
+    )
+      .trim()
+      .toLowerCase();
+    if (raw === "q_learning" || raw === "q-learning" || raw === "qlearning") {
+      return "q_learning" as const;
+    }
+    if (raw === "dqn" || raw === "deep_q_network" || raw === "deep-q-network") {
+      return "dqn" as const;
+    }
+    return "imitation" as const;
+  }, [modelCfg.modelType, modelCfg.model]);
 
   const savedFeatureSpecs = useMemo(() => {
     const raw = modelCfg.featureSpecs ?? modelCfg.feature_specs;
@@ -137,7 +186,7 @@ export function Section6({
     [challenge.variables]
   );
 
-  // Mount ONNX imitation runner from loaded bytes
+  // Mount imitation ONNX, DQN ONNX, or Q-Learning WASM policy runner
   useEffect(() => {
     let cancelled = false;
     setRunnerReady(false);
@@ -145,9 +194,57 @@ export function Section6({
 
     async function initRunner() {
       try {
+        if (modelFlavor === "q_learning") {
+          if (!loadedModel.artifactJson) {
+            throw new Error("Q-Learning policy JSON is missing");
+          }
+          const qConfig = resolveModel("q-learning", "reinforcement");
+          if (!qConfig) {
+            throw new Error("Q-Learning WASM runtime is not configured");
+          }
+          const agent = await loadRLModelInstance(qConfig, {
+            ...asObj(modelCfg.params),
+            actions: savedActions,
+          });
+          if (!agent) {
+            throw new Error("Failed to initialize Q-Learning WASM agent");
+          }
+          if (cancelled) {
+            agent.destroy();
+            return;
+          }
+          const loadErr = agent.loadPolicy(loadedModel.artifactJson);
+          if (typeof loadErr === "string" && loadErr.length > 0) {
+            agent.destroy();
+            throw new Error(loadErr);
+          }
+          runnerRef.current = { kind: "q_learning", agent };
+          setRunnerReady(true);
+          return;
+        }
+
         if (!loadedModel.artifactBytes) {
           throw new Error("Model ONNX artifact bytes are missing");
         }
+
+        if (modelFlavor === "dqn") {
+          if (!savedDqnEncoder) {
+            throw new Error("DQN stateEncoder metadata is missing");
+          }
+          const runner = await Section6OnnxDqnRunner.create(
+            loadedModel.artifactBytes,
+            savedClasses,
+            savedDqnEncoder
+          );
+          if (cancelled) {
+            void runner.dispose();
+            return;
+          }
+          runnerRef.current = { kind: "dqn", runner };
+          setRunnerReady(true);
+          return;
+        }
+
         const runner = await Section6OnnxImitationRunner.create(
           loadedModel.artifactBytes,
           savedClasses,
@@ -158,12 +255,12 @@ export function Section6({
           void runner.dispose();
           return;
         }
-        onnxRunnerRef.current = runner;
+        runnerRef.current = { kind: "imitation", runner };
         setRunnerReady(true);
       } catch (err) {
         if (!cancelled) {
           setRunnerError(
-            err instanceof Error ? err.message : "Failed to initialize ONNX runtime"
+            err instanceof Error ? err.message : "Failed to initialize model runtime"
           );
         }
       }
@@ -172,18 +269,25 @@ export function Section6({
     void initRunner();
     return () => {
       cancelled = true;
-      const cur = onnxRunnerRef.current;
-      onnxRunnerRef.current = null;
-      if (cur) void cur.dispose();
+      const cur = runnerRef.current;
+      runnerRef.current = null;
+      if (!cur) return;
+      if (cur.kind === "q_learning") cur.agent.destroy();
+      else void cur.runner.dispose();
     };
   }, [
+    modelFlavor,
+    modelCfg.params,
     loadedModel.artifactBytes,
+    loadedModel.artifactJson,
+    savedActions,
     savedClasses,
     savedEncoder,
+    savedDqnEncoder,
     savedFeatureNames,
   ]);
 
-  // Configure game observations, features, and settings
+  // Configure game observations, features/states, and settings
   useEffect(() => {
     const inst = game.gameRef.current;
     if (!game.ready || !inst) return;
@@ -195,6 +299,9 @@ export function Section6({
     if (allowedList) inst.setAllowedObservations(allowedList);
     if (savedFeatureSpecs && Object.keys(savedFeatureSpecs).length > 0) {
       inst.setFeatures(savedFeatureSpecs);
+    }
+    if (savedStates) {
+      inst.setState(savedStates);
     }
     for (const [k, v] of Object.entries(savedGameSettings)) {
       if (k === "rendering" || k === "sound") continue;
@@ -208,6 +315,7 @@ export function Section6({
     knownVars,
     gameConfig,
     savedFeatureSpecs,
+    savedStates,
     savedGameSettings,
     soundEnabled,
     fastMode,
@@ -215,7 +323,7 @@ export function Section6({
 
   const isReady = game.ready && runnerReady;
   const speed = Number(savedGameSettings.speed ?? 1) || 1;
-  const tickMs = gameConfig?.rl?.tickMs ?? 50;
+  const tickMs = Number(asObj(modelCfg.rl).tickMs) || gameConfig?.rl?.tickMs || 50;
 
   // Auto-start gameplay once both game and ONNX runner are ready
   useEffect(() => {
@@ -230,7 +338,7 @@ export function Section6({
 
   const { score } = useSection6Loop({
     gameRef: game.gameRef,
-    onnxRunnerRef,
+    runnerRef,
     actions: savedActions,
     speed,
     fastMode,

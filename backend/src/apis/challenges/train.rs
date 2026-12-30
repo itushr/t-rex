@@ -21,6 +21,7 @@ use crate::middleware::auth::OptionalAuthUser;
 use crate::modules::datasets::csv::collect_distinct_actions;
 use crate::modules::datasets::features::apply_feature_specs;
 use crate::modules::training::imitation::{fit_imitation_model, ImitationAlgo};
+use crate::modules::training::reinforcement::{fit_rl_model, RlAlgo, RlTrainInput};
 use crate::storage::r2::R2Client;
 use crate::utils::cookies::build_session_cookie;
 use crate::utils::guest_session::resolve_or_create_guest_user;
@@ -39,9 +40,32 @@ pub struct TrainChallengeImitationBody {
     pub display_name: Option<String>,
     pub features: Option<Vec<String>>,
     pub feature_specs: Option<Value>,
+    pub states: Option<Value>,
+    pub rewards: Option<Value>,
     pub actions: Option<Vec<String>>,
     pub params: Option<Value>,
     pub game_settings: Option<Value>,
+}
+
+fn is_rl_model_allowed_by_challenge(challenge: &ChallengeRow, algo: RlAlgo) -> bool {
+    let Some(arr) = challenge.models.as_array() else {
+        return true;
+    };
+    if arr.is_empty() {
+        return true;
+    }
+    arr.iter()
+        .filter_map(Value::as_str)
+        .filter_map(RlAlgo::parse)
+        .any(|allowed| allowed == algo)
+}
+
+fn extract_challenge_allowed_vars(challenge: &ChallengeRow) -> Option<Vec<String>> {
+    let obj = challenge.variables.as_object()?;
+    if obj.is_empty() {
+        return None;
+    }
+    Some(obj.keys().cloned().collect())
 }
 
 pub struct TrainedChallengeArtifact {
@@ -333,9 +357,199 @@ pub async fn train_and_persist_imitation(
     })
 }
 
+/// Trains a reinforcement learning model headlessly inside the challenge `training_time_limit`,
+/// exports the artifact (`.json` for Q-Learning, `.onnx` for DQN), uploads it to R2, and
+/// stores the record in `challenge_files`.
+pub async fn train_and_persist_reinforcement(
+    db: &PgPool,
+    r2: &R2Client,
+    challenge: &ChallengeRow,
+    user_id: &str,
+    body: &TrainChallengeImitationBody,
+) -> Result<TrainedChallengeArtifact, (StatusCode, String)> {
+    let raw_model = body
+        .model
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            challenge
+                .models
+                .as_array()
+                .and_then(|arr| arr.first())
+                .and_then(Value::as_str)
+        })
+        .unwrap_or("q-learning");
+
+    let algo = RlAlgo::parse(raw_model).ok_or_else(|| {
+        (
+            StatusCode::BAD_REQUEST,
+            format!("Unsupported reinforcement model '{raw_model}'"),
+        )
+    })?;
+
+    if !is_rl_model_allowed_by_challenge(challenge, algo) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            format!("Model '{raw_model}' is not allowed for this challenge"),
+        ));
+    }
+
+    let limits = challenge.execution_limits();
+    let allowed_variables = extract_challenge_allowed_vars(challenge);
+    let actions = body.actions.clone().unwrap_or_default();
+    let params = body.params.clone().unwrap_or_else(|| json!({}));
+    let states = body.states.clone();
+    let rewards = body.rewards.clone();
+    let game_settings = body.game_settings.clone();
+    let game_id = challenge.game.clone();
+    let train_limit = limits.training_time_limit;
+
+    let out = tokio::task::spawn_blocking(move || {
+        fit_rl_model(RlTrainInput {
+            game_id,
+            algo,
+            actions,
+            params,
+            allowed_variables,
+            states,
+            rewards,
+            game_settings,
+            training_time_limit: train_limit,
+            tick_ms: None,
+            seed: Some(42),
+        })
+    })
+    .await
+    .map_err(|err| {
+        error!("error @apis/challenges/train rl join: {}", err);
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "RL training task failed unexpectedly".to_string(),
+        )
+    })?
+    .map_err(|msg| (StatusCode::BAD_REQUEST, msg))?;
+
+    let model_id = generate_file_id();
+    let category = format!("challenges/{}/models", challenge.id);
+    let ext = out.format;
+    let content_type = if ext == "onnx" {
+        "application/octet-stream"
+    } else {
+        "application/json"
+    };
+    let target_key = make_r2_key(
+        user_id,
+        &challenge.game,
+        &category,
+        &format!("{model_id}.{ext}"),
+    );
+
+    let model_r2_key = r2
+        .put_bytes(&target_key, out.artifact_bytes.clone(), content_type)
+        .await
+        .map_err(|err| {
+            error!("error @apis/challenges/train r2 put rl model: {}", err);
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to save trained model to storage".to_string(),
+            )
+        })?;
+
+    let now_ts = Utc::now().timestamp();
+    let display_name = body
+        .display_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.chars().take(128).collect::<String>())
+        .unwrap_or_else(|| format!("{}_{now_ts}", algo.save_model_type()));
+
+    let metrics_json = json!({
+        "episodes": out.episodes,
+        "total_steps": out.total_steps,
+        "best_score": out.best_score,
+        "avg_score": out.avg_score,
+        "last_scores": out.last_scores,
+        "elapsed_ms": out.elapsed_ms,
+    });
+
+    let mut config_obj = serde_json::Map::new();
+    config_obj.insert("model".into(), Value::String(algo.canonical_name().into()));
+    config_obj.insert(
+        "modelType".into(),
+        Value::String(algo.save_model_type().into()),
+    );
+    config_obj.insert("stateType".into(), Value::String(algo.state_type().into()));
+    config_obj.insert("learningType".into(), Value::String("reinforcement".into()));
+    config_obj.insert("format".into(), Value::String(out.format.into()));
+    config_obj.insert(
+        "params".into(),
+        body.params.clone().unwrap_or_else(|| json!({})),
+    );
+    config_obj.insert("actions".into(), json!(out.actions));
+    config_obj.insert("classes".into(), json!(out.actions));
+    config_obj.insert("variables".into(), challenge.variables.clone());
+    config_obj.insert("states".into(), out.resolved_states);
+    config_obj.insert("rewards".into(), out.resolved_rewards);
+    config_obj.insert("gameSettings".into(), out.resolved_game_settings);
+    config_obj.insert("rl".into(), json!({ "tickMs": out.tick_ms }));
+    config_obj.insert("metrics".into(), metrics_json.clone());
+    if let Some(ref enc) = out.state_encoder {
+        config_obj.insert("stateEncoder".into(), json!(enc));
+    }
+    if let Some(dim) = out.input_dim {
+        config_obj.insert("inputDim".into(), json!(dim));
+    }
+    if let Some(ref shape) = out.layer_shape {
+        config_obj.insert("layerShape".into(), json!(shape));
+    }
+    let model_config = Value::Object(config_obj);
+
+    let inserted = insert_challenge_file(
+        db,
+        NewChallengeFileParams {
+            id: model_id,
+            challenge_id: challenge.id.clone(),
+            user_id: user_id.to_string(),
+            display_name,
+            game: challenge.game.clone(),
+            file_type: "model".to_string(),
+            config: model_config.clone(),
+            key: model_r2_key.clone(),
+        },
+    )
+    .await
+    .map_err(|err| {
+        error!("error @apis/challenges/train db insert rl: {}", err);
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Failed to save trained model record".to_string(),
+        )
+    });
+
+    let inserted = match inserted {
+        Ok(f) => f,
+        Err(e) => {
+            let _ = r2.delete_object(&model_r2_key).await;
+            return Err(e);
+        }
+    };
+
+    let signed_url = r2.create_presigned_get_url(&model_r2_key, MODEL_URL_TTL_SECONDS);
+
+    Ok(TrainedChallengeArtifact {
+        file: inserted,
+        model_config,
+        model_bytes: out.artifact_bytes,
+        signed_url,
+        metrics: metrics_json,
+    })
+}
+
 /// `POST /api/challenges/{id}/train`
-/// Trains an imitation model on the selected challenge dataset, uploads the ONNX artifact to R2,
-/// stores the model record in `challenge_files`, and returns the model metadata + presigned URL.
+/// Trains an imitation or reinforcement model from the challenge workspace configuration,
+/// uploads the artifact to R2, stores the record in `challenge_files`, and returns a presigned URL.
 pub async fn train_challenge_model(
     State(state): State<AppState>,
     auth: OptionalAuthUser,
@@ -369,13 +583,6 @@ pub async fn train_challenge_model(
         }
     };
 
-    if challenge.challenge_type != "immitation" {
-        return err_res(
-            StatusCode::BAD_REQUEST,
-            "Imitation training endpoint is only supported for immitation challenges",
-        );
-    }
-
     let session = match resolve_or_create_guest_user(
         db,
         &state.config.jwt_secret,
@@ -390,7 +597,22 @@ pub async fn train_challenge_model(
         }
     };
 
-    let trained = match train_and_persist_imitation(db, r2, &challenge, &session.user_id, &body).await {
+    let trained = match challenge.challenge_type.as_str() {
+        "immitation" => {
+            train_and_persist_imitation(db, r2, &challenge, &session.user_id, &body).await
+        }
+        "reinforcement" => {
+            train_and_persist_reinforcement(db, r2, &challenge, &session.user_id, &body).await
+        }
+        other => {
+            return err_res(
+                StatusCode::BAD_REQUEST,
+                &format!("Unsupported challenge type '{other}'"),
+            );
+        }
+    };
+
+    let trained = match trained {
         Ok(t) => t,
         Err((status, msg)) => return err_res(status, &msg),
     };

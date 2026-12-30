@@ -11,7 +11,9 @@ use serde_json::{json, Value};
 use tracing::error;
 use uuid::Uuid;
 
-use crate::apis::challenges::train::{train_and_persist_imitation, TrainChallengeImitationBody};
+use crate::apis::challenges::train::{
+    train_and_persist_imitation, train_and_persist_reinforcement, TrainChallengeImitationBody,
+};
 use crate::app::AppState;
 use crate::db::challenge::{find_internal_by_identifier, ChallengeRow};
 use crate::db::challenge_file::find_challenge_file_internal;
@@ -37,6 +39,8 @@ pub struct EvaluateChallengeBody {
     pub display_name: Option<String>,
     pub features: Option<Vec<String>>,
     pub feature_specs: Option<Value>,
+    pub states: Option<Value>,
+    pub rewards: Option<Value>,
     pub actions: Option<Vec<String>>,
     pub params: Option<Value>,
     pub game_settings: Option<Value>,
@@ -53,6 +57,8 @@ impl EvaluateChallengeBody {
             display_name: self.display_name.clone(),
             features: self.features.clone(),
             feature_specs: self.feature_specs.clone(),
+            states: self.states.clone(),
+            rewards: self.rewards.clone(),
             actions: self.actions.clone(),
             params: self.params.clone(),
             game_settings: self.game_settings.clone(),
@@ -160,19 +166,37 @@ pub async fn run_test_challenge(
     let started_at = Instant::now();
 
     let (model_file, mut sim_config, policy_bytes, signed_url, metrics) =
-        if challenge.challenge_type == "immitation" {
-            let train_req = body.as_train_imitation_body();
-            match train_and_persist_imitation(db, r2, &challenge, &session.user_id, &train_req)
-                .await
-            {
-                Ok(t) => (t.file, t.model_config, t.model_bytes, t.signed_url, t.metrics),
-                Err((status, msg)) => return err_res(status, &msg),
+        match challenge.challenge_type.as_str() {
+            "immitation" => {
+                let train_req = body.as_train_imitation_body();
+                match train_and_persist_imitation(db, r2, &challenge, &session.user_id, &train_req)
+                    .await
+                {
+                    Ok(t) => (t.file, t.model_config, t.model_bytes, t.signed_url, t.metrics),
+                    Err((status, msg)) => return err_res(status, &msg),
+                }
             }
-        } else {
-            return err_res(
-                StatusCode::BAD_REQUEST,
-                "Reinforcement server test will be enabled shortly",
-            );
+            "reinforcement" => {
+                let train_req = body.as_train_imitation_body();
+                match train_and_persist_reinforcement(
+                    db,
+                    r2,
+                    &challenge,
+                    &session.user_id,
+                    &train_req,
+                )
+                .await
+                {
+                    Ok(t) => (t.file, t.model_config, t.model_bytes, t.signed_url, t.metrics),
+                    Err((status, msg)) => return err_res(status, &msg),
+                }
+            }
+            other => {
+                return err_res(
+                    StatusCode::BAD_REQUEST,
+                    &format!("Unsupported challenge type '{other}'"),
+                );
+            }
         };
 
     if let Some(obj) = sim_config.as_object_mut() {
@@ -421,9 +445,16 @@ async fn run_submission_pipeline(
 
         let cfg = row.config.clone();
         (row.into(), cfg, bytes)
-    } else if challenge.challenge_type == "immitation" {
+    } else if challenge.challenge_type == "immitation"
+        || challenge.challenge_type == "reinforcement"
+    {
         let train_req = body.as_train_imitation_body();
-        match train_and_persist_imitation(&db, &r2, &challenge, &user_id, &train_req).await {
+        let train_res = if challenge.challenge_type == "immitation" {
+            train_and_persist_imitation(&db, &r2, &challenge, &user_id, &train_req).await
+        } else {
+            train_and_persist_reinforcement(&db, &r2, &challenge, &user_id, &train_req).await
+        };
+        match train_res {
             Ok(trained) => (trained.file, trained.model_config, trained.model_bytes),
             Err((_, detail)) => {
                 emit_submit_step(
@@ -450,7 +481,7 @@ async fn run_submission_pipeline(
             }
         }
     } else {
-        let detail = "Reinforcement server training will be enabled shortly".to_string();
+        let detail = format!("Unsupported challenge type '{}'", challenge.challenge_type);
         emit_submit_step(
             &state,
             cid,
@@ -480,16 +511,29 @@ async fn run_submission_pipeline(
         }
     }
 
-    let acc_chip = model_file
+    let mut prep_chips = vec![json!({ "label": model_file.display_name })];
+    if let Some(acc) = model_file
         .config
         .get("metrics")
         .and_then(|m| m.get("accuracy"))
         .and_then(Value::as_f64)
-        .map(|a| json!({ "label": format!("Accuracy: {:.1}%", a * 100.0) }));
-
-    let mut prep_chips = vec![json!({ "label": model_file.display_name })];
-    if let Some(c) = acc_chip {
-        prep_chips.push(c);
+    {
+        prep_chips.push(json!({ "label": format!("Accuracy: {:.1}%", acc * 100.0) }));
+    } else if let Some(ep) = model_file
+        .config
+        .get("metrics")
+        .and_then(|m| m.get("episodes"))
+        .and_then(Value::as_u64)
+    {
+        prep_chips.push(json!({ "label": format!("Episodes: {ep}") }));
+        if let Some(best) = model_file
+            .config
+            .get("metrics")
+            .and_then(|m| m.get("best_score"))
+            .and_then(Value::as_u64)
+        {
+            prep_chips.push(json!({ "label": format!("Train Best: {best}") }));
+        }
     }
 
     emit_submit_step(

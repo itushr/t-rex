@@ -115,6 +115,7 @@ dependencies = [
  "immitation-shared",
  "onnx-export-rs",
  "prost",
+ "q-learning",
  "random-forest",
  "reqwest",
  "rl-shared",
@@ -1296,6 +1297,17 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "q-learning"
+version = "0.1.0"
+dependencies = [
+ "js-sys",
+ "rl-shared",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
 ]
 
 [[package]]

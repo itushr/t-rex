@@ -225,6 +225,8 @@ export interface TrainChallengeImitationBody {
   display_name?: string;
   features?: string[];
   feature_specs?: Record<string, unknown>;
+  states?: unknown;
+  rewards?: unknown;
   actions?: string[];
   params?: Record<string, unknown>;
   game_settings?: Record<string, unknown>;

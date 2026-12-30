@@ -241,7 +241,7 @@ fn run_loop(
     }
 }
 
-fn advance_tick_1x(game: &mut dyn GameEngine, tick_secs: f64) {
+pub(crate) fn advance_tick_1x(game: &mut dyn GameEngine, tick_secs: f64) {
     const EPS: f64 = 1e-9;
     let mut rem = tick_secs;
     while rem > EPS && game.status() == GameStatus::Playing {
@@ -255,7 +255,7 @@ fn advance_tick_1x(game: &mut dyn GameEngine, tick_secs: f64) {
     }
 }
 
-fn filter_valid_actions(game: &dyn GameEngine, configured: &[String]) -> Vec<String> {
+pub(crate) fn filter_valid_actions(game: &dyn GameEngine, configured: &[String]) -> Vec<String> {
     let raw_valid = game.valid_controls();
     if configured.is_empty() {
         return raw_valid.into_iter().map(String::from).collect();
@@ -272,7 +272,7 @@ fn filter_valid_actions(game: &dyn GameEngine, configured: &[String]) -> Vec<Str
     }
 }
 
-fn extract_score(obs: &ObservationMap) -> u32 {
+pub(crate) fn extract_score(obs: &ObservationMap) -> u32 {
     for entry in &obs.entries {
         if entry.key == "score" {
             if let ObservationValue::Number(n) = entry.value {
@@ -285,7 +285,7 @@ fn extract_score(obs: &ObservationMap) -> u32 {
     0
 }
 
-fn resolve_actions(config: &Value, blueprint: &GameBlueprint) -> Result<Vec<String>, String> {
+pub(crate) fn resolve_actions(config: &Value, blueprint: &GameBlueprint) -> Result<Vec<String>, String> {
     if let Some(arr) = config.get("actions").and_then(Value::as_array) {
         if arr.len() > MAX_ACTIONS {
             return Err("Configured actions list exceeds maximum allowed size".into());
@@ -312,7 +312,7 @@ fn resolve_actions(config: &Value, blueprint: &GameBlueprint) -> Result<Vec<Stri
         .collect())
 }
 
-fn resolve_tick_ms(config: &Value, blueprint: &GameBlueprint) -> f64 {
+pub(crate) fn resolve_tick_ms(config: &Value, blueprint: &GameBlueprint) -> f64 {
     let raw = config
         .get("rl")
         .and_then(|v| v.get("tickMs").or_else(|| v.get("tick_ms")))
@@ -337,7 +337,7 @@ fn build_feature_map(derived: &DerivedContext, obs: &ObservationMap) -> FeatureM
     map
 }
 
-fn normalize_spec_entries(raw: &Value, err_label: &str) -> Result<Vec<Value>, String> {
+pub(crate) fn normalize_spec_entries(raw: &Value, err_label: &str) -> Result<Vec<Value>, String> {
     if let Some(arr) = raw.as_array() {
         if arr.len() > MAX_STATE_ENTRIES {
             return Err(format!("{err_label} exceeds maximum entry count"));
@@ -356,7 +356,7 @@ fn normalize_spec_entries(raw: &Value, err_label: &str) -> Result<Vec<Value>, St
     Ok(Vec::new())
 }
 
-fn build_derived_context(
+pub(crate) fn build_derived_context(
     config: &Value,
     blueprint: &GameBlueprint,
 ) -> Result<DerivedContext, String> {
@@ -482,7 +482,7 @@ fn normalize_states_spec(
     Ok(out)
 }
 
-fn validate_states_spec(entries: &[Value]) -> Result<(), String> {
+pub(crate) fn validate_states_spec(entries: &[Value]) -> Result<(), String> {
     if entries.len() > MAX_STATE_ENTRIES {
         return Err("State specification exceeds maximum entry count".into());
     }

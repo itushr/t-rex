@@ -49,6 +49,12 @@ export function TestResultsTab({
     typeof result.metrics?.accuracy === "number"
       ? `${(result.metrics.accuracy * 100).toFixed(1)}%`
       : null;
+  const rlEpisodes =
+    typeof result.metrics?.episodes === "number" ? result.metrics.episodes : null;
+  const rlTrainBest =
+    typeof result.metrics?.best_score === "number"
+      ? result.metrics.best_score
+      : null;
 
   return (
     <div className="px-6 py-5 space-y-4">
@@ -96,10 +102,19 @@ export function TestResultsTab({
 
         <div className="space-y-1">
           <div className="text-xs font-medium text-muted-foreground">
-            {acc ? "Train Accuracy" : "Episodes"}
+            {acc
+              ? "Train Accuracy"
+              : rlEpisodes !== null
+                ? "Train Episodes"
+                : "Episodes"}
           </div>
           <div className="rounded-lg bg-muted/60 px-3 py-2 font-mono text-sm text-foreground tabular-nums">
-            {acc ?? result.scores.length}
+            {acc ??
+              (rlEpisodes !== null
+                ? rlTrainBest !== null
+                  ? `${rlEpisodes} (best ${rlTrainBest})`
+                  : rlEpisodes
+                : result.scores.length)}
           </div>
         </div>
       </div>

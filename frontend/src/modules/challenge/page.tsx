@@ -9,6 +9,8 @@ import { useParams } from "react-router";
 import { X } from "lucide-react";
 import { wsClient } from "@/services/ws";
 import { draftsToFeatureSpec } from "../immitation/featureTypes";
+import { draftsToRewardPolicy } from "../reinforcement/rewardTypes";
+import { draftsToOrderedStateSpec } from "../reinforcement/stateTypes";
 import {
   deleteChallengeFile,
   fetchChallengeById,
@@ -398,31 +400,47 @@ export function ChallengePage() {
     };
   }, []);
 
-  const handleRun = useCallback(async () => {
-    if (!challenge || !draft || isTesting || isTraining || isSubmitting) return;
-    setActionNotice(null);
-    setTestError(null);
+  const buildTrainPayload = useCallback(():
+    | { error: string }
+    | {
+        payload: {
+          dataset_id?: string;
+          test_dataset_index?: number;
+          model: string;
+          features: string[];
+          feature_specs: Record<string, unknown>;
+          states?: unknown;
+          rewards?: unknown;
+          actions: string[];
+          params: Record<string, unknown>;
+          game_settings: Record<string, unknown>;
+        };
+      }
+    | null => {
+    if (!challenge || !draft) return null;
 
     if (challenge.type === "immitation" && !selectedDataset) {
-      setActionNotice(
-        "Select or record a dataset first (click '+' in Datasets to record gameplay)."
-      );
-      return;
+      return {
+        error:
+          "Select or record a dataset first (click '+' in Datasets to record gameplay).",
+      };
     }
 
     const featureSpecs = draftsToFeatureSpec(draft.features);
     const featureNames = Object.keys(featureSpecs);
     if (challenge.type === "immitation" && featureNames.length === 0) {
-      setActionNotice("Configure at least one feature before running a test.");
-      return;
+      return {
+        error: "Configure at least one feature before continuing.",
+      };
     }
 
     const activeActions = Object.entries(draft.actions)
       .filter(([, enabled]) => Boolean(enabled))
       .map(([k]) => k);
     if (activeActions.length === 0) {
-      setActionNotice("Enable at least one action before running a test.");
-      return;
+      return {
+        error: "Enable at least one action before continuing.",
+      };
     }
 
     const paramsTab = challenge.solution_template?.find(
@@ -435,14 +453,19 @@ export function ChallengePage() {
       allowedModels[0]?.value ||
       (challenge.type === "immitation" ? "decision_tree_classifier" : "q_learning");
 
-    setIsTesting(true);
-    setSection3TabReq((cur) => ({
-      tab: "test_results",
-      nonce: cur.nonce + 1,
-    }));
+    const enabledStates = draft.states.filter((s) => s.enabled);
+    const statesSpec =
+      challenge.type === "reinforcement" && enabledStates.length > 0
+        ? draftsToOrderedStateSpec(enabledStates)
+        : undefined;
+    const enabledRewards = draft.rewards.filter((r) => r.enabled);
+    const rewardsSpec =
+      challenge.type === "reinforcement" && enabledRewards.length > 0
+        ? draftsToRewardPolicy(enabledRewards)
+        : undefined;
 
-    try {
-      const res = await runChallengeTest(challenge._id, {
+    return {
+      payload: {
         dataset_id:
           selectedDataset?.source === "user" ? selectedDataset.id : undefined,
         test_dataset_index:
@@ -450,10 +473,35 @@ export function ChallengePage() {
         model: chosenModel,
         features: featureNames,
         feature_specs: featureSpecs,
+        states: statesSpec,
+        rewards: rewardsSpec,
         actions: activeActions,
         params: draft.parameters,
         game_settings: draft.gameConfig,
-      });
+      },
+    } as const;
+  }, [challenge, draft, selectedDataset]);
+
+  const handleRun = useCallback(async () => {
+    if (!challenge || !draft || isTesting || isTraining || isSubmitting) return;
+    setActionNotice(null);
+    setTestError(null);
+
+    const built = buildTrainPayload();
+    if (!built) return;
+    if ("error" in built) {
+      setActionNotice(built.error);
+      return;
+    }
+
+    setIsTesting(true);
+    setSection3TabReq((cur) => ({
+      tab: "test_results",
+      nonce: cur.nonce + 1,
+    }));
+
+    try {
+      const res = await runChallengeTest(challenge._id, built.payload);
 
       setUserModels((prev) => [
         res.file,
@@ -475,43 +523,18 @@ export function ChallengePage() {
     } finally {
       setIsTesting(false);
     }
-  }, [challenge, draft, isTesting, isTraining, isSubmitting, selectedDataset]);
+  }, [challenge, draft, isTesting, isTraining, isSubmitting, buildTrainPayload]);
 
   const handleSubmit = useCallback(async () => {
     if (!challenge || !draft || isSubmitting || isTraining) return;
     setActionNotice(null);
 
-    if (challenge.type === "immitation" && !selectedDataset) {
-      setActionNotice(
-        "Select or record a dataset first (click '+' in Datasets to record gameplay)."
-      );
+    const built = buildTrainPayload();
+    if (!built) return;
+    if ("error" in built) {
+      setActionNotice(built.error);
       return;
     }
-
-    const featureSpecs = draftsToFeatureSpec(draft.features);
-    const featureNames = Object.keys(featureSpecs);
-    if (challenge.type === "immitation" && featureNames.length === 0) {
-      setActionNotice("Configure at least one feature before submitting.");
-      return;
-    }
-
-    const activeActions = Object.entries(draft.actions)
-      .filter(([, enabled]) => Boolean(enabled))
-      .map(([k]) => k);
-    if (activeActions.length === 0) {
-      setActionNotice("Enable at least one action before submitting.");
-      return;
-    }
-
-    const paramsTab = challenge.solution_template?.find(
-      (t) => t.type === "parameters"
-    );
-    const modelOpt = paramsTab?.options?.find(isModelOption);
-    const allowedModels = getAllowedModelChoices(challenge, modelOpt);
-    const chosenModel =
-      draft.selectedModel ||
-      allowedModels[0]?.value ||
-      (challenge.type === "immitation" ? "decision_tree_classifier" : "q_learning");
 
     setIsSubmitting(true);
     try {
@@ -520,16 +543,7 @@ export function ChallengePage() {
 
       const res = await submitChallenge(challenge._id, {
         connection_id: connectionId,
-        dataset_id:
-          selectedDataset?.source === "user" ? selectedDataset.id : undefined,
-        test_dataset_index:
-          selectedDataset?.source === "test" ? selectedDataset.index : undefined,
-        model: chosenModel,
-        features: featureNames,
-        feature_specs: featureSpecs,
-        actions: activeActions,
-        params: draft.parameters,
-        game_settings: draft.gameConfig,
+        ...built.payload,
       });
 
       const resolvedLimits = resolveChallengeLimits(challenge);
@@ -564,7 +578,7 @@ export function ChallengePage() {
       );
       setIsSubmitting(false);
     }
-  }, [challenge, draft, isSubmitting, isTraining, selectedDataset]);
+  }, [challenge, draft, isSubmitting, isTraining, buildTrainPayload]);
 
   const handleSelectModel = useCallback((modelId: string) => {
     setDraft((prev) => (prev ? selectChallengeModel(prev, modelId) : prev));
@@ -643,13 +657,35 @@ export function ChallengePage() {
       if (!artifactRes.ok) {
         throw new Error(`Failed to download model artifact (${artifactRes.status})`);
       }
-      const bytes = new Uint8Array(await artifactRes.arrayBuffer());
-      setLoadedAutoplayModel({
-        file,
-        artifactBytes: bytes,
-        artifactJson: null,
-        autoStartFast,
-      });
+
+      const rawModel = String(
+        file.config?.modelType ?? file.config?.model ?? ""
+      ).toLowerCase();
+      const format = String(file.config?.format ?? "").toLowerCase();
+      const isJsonArtifact =
+        format === "json" ||
+        (format !== "onnx" &&
+          (rawModel === "q_learning" ||
+            rawModel === "q-learning" ||
+            rawModel === "qlearning"));
+
+      if (isJsonArtifact) {
+        const text = await artifactRes.text();
+        setLoadedAutoplayModel({
+          file,
+          artifactBytes: null,
+          artifactJson: text,
+          autoStartFast,
+        });
+      } else {
+        const bytes = new Uint8Array(await artifactRes.arrayBuffer());
+        setLoadedAutoplayModel({
+          file,
+          artifactBytes: bytes,
+          artifactJson: null,
+          autoStartFast,
+        });
+      }
       setActiveStage("section6");
     },
     []
@@ -674,60 +710,21 @@ export function ChallengePage() {
     [challenge, loadingModelId, openAutoplayWithUrl]
   );
 
-  // Flash button: train imitation model on selected dataset -> load ONNX -> start Section 6 in fast mode
+  // Flash button: train model on server (imitation or RL) -> load artifact -> start Section 6 in fast mode
   const handleFlashTrain = useCallback(async () => {
-    if (!challenge || !draft || isTraining) return;
+    if (!challenge || !draft || isTraining || isTesting || isSubmitting) return;
     setActionNotice(null);
 
-    if (challenge.type !== "immitation") {
-      setActionNotice("Flash training is currently available for immitation challenges.");
+    const built = buildTrainPayload();
+    if (!built) return;
+    if ("error" in built) {
+      setActionNotice(built.error);
       return;
     }
-
-    if (!selectedDataset) {
-      setActionNotice(
-        "Select or record a dataset first (click '+' in Datasets to record gameplay)."
-      );
-      return;
-    }
-
-    const featureSpecs = draftsToFeatureSpec(draft.features);
-    const featureNames = Object.keys(featureSpecs);
-    if (featureNames.length === 0) {
-      setActionNotice("Configure at least one feature before training.");
-      return;
-    }
-
-    const activeActions = Object.entries(draft.actions)
-      .filter(([, enabled]) => Boolean(enabled))
-      .map(([k]) => k);
-    if (activeActions.length === 0) {
-      setActionNotice("Enable at least one action before training.");
-      return;
-    }
-
-    const paramsTab = challenge.solution_template?.find(
-      (t) => t.type === "parameters"
-    );
-    const modelOpt = paramsTab?.options?.find(isModelOption);
-    const allowedModels = getAllowedModelChoices(challenge, modelOpt);
-    const chosenModel =
-      draft.selectedModel || allowedModels[0]?.value || "decision_tree_classifier";
 
     setIsTraining(true);
     try {
-      const trained = await trainChallengeImitation(challenge._id, {
-        dataset_id:
-          selectedDataset.source === "user" ? selectedDataset.id : undefined,
-        test_dataset_index:
-          selectedDataset.source === "test" ? selectedDataset.index : undefined,
-        model: chosenModel,
-        features: featureNames,
-        feature_specs: featureSpecs,
-        actions: activeActions,
-        params: draft.parameters,
-        game_settings: draft.gameConfig,
-      });
+      const trained = await trainChallengeImitation(challenge._id, built.payload);
 
       setUserModels((prev) => [
         trained.file,
@@ -737,12 +734,20 @@ export function ChallengePage() {
       await openAutoplayWithUrl(trained.file, trained.url, true);
     } catch (err) {
       setActionNotice(
-        err instanceof Error ? err.message : "Imitation training failed"
+        err instanceof Error ? err.message : "Training failed"
       );
     } finally {
       setIsTraining(false);
     }
-  }, [challenge, draft, isTraining, selectedDataset, openAutoplayWithUrl]);
+  }, [
+    challenge,
+    draft,
+    isTraining,
+    isTesting,
+    isSubmitting,
+    buildTrainPayload,
+    openAutoplayWithUrl,
+  ]);
 
   const handleCloseStage = useCallback(() => {
     setActiveStage(null);

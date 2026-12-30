@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { WasmGameInstance } from "@/components/modules/gameTypes";
+import type { WasmRLAgentInstance } from "@/components/modules/modelTypes";
+import type { Section6OnnxDqnRunner } from "./onnxDqnRunner";
 import type { Section6OnnxImitationRunner } from "./onnxImitationRunner";
 
 const FRAME_MS = 1000 / 60;
 const BATCH_BUDGET_MS = 10;
 
+export type Section6ActiveRunner =
+  | { kind: "imitation"; runner: Section6OnnxImitationRunner }
+  | { kind: "dqn"; runner: Section6OnnxDqnRunner }
+  | { kind: "q_learning"; agent: WasmRLAgentInstance };
+
 interface UseSection6LoopArgs {
   gameRef: RefObject<WasmGameInstance | null>;
-  onnxRunnerRef: RefObject<Section6OnnxImitationRunner | null>;
+  runnerRef: RefObject<Section6ActiveRunner | null>;
   actions: readonly string[];
   speed: number;
   fastMode: boolean;
@@ -46,16 +53,28 @@ function resolveValidActions(
 
 async function dispatchAction(
   game: WasmGameInstance,
-  runner: Section6OnnxImitationRunner,
+  active: Section6ActiveRunner,
   actions: readonly string[]
 ): Promise<void> {
   const valid = resolveValidActions(game, actions);
-  const featureMap: Record<string, boolean | number | string> = {
-    ...game.observations,
-    ...game.variables,
-    ...game.features,
-  };
-  const { action } = await runner.predict(featureMap, valid);
+  let action = "";
+
+  if (active.kind === "imitation") {
+    const featureMap: Record<string, boolean | number | string> = {
+      ...game.observations,
+      ...game.variables,
+      ...game.features,
+    };
+    const res = await active.runner.predict(featureMap, valid);
+    action = res.action;
+  } else if (active.kind === "dqn") {
+    const stateKey = game.stateKey();
+    action = await active.runner.predict(stateKey, valid);
+  } else {
+    const stateKey = game.stateKey();
+    action = active.agent.predict(stateKey, valid);
+  }
+
   if (action && game.lifecycle.status() === "playing") {
     game.controls.action(action, true);
   }
@@ -63,7 +82,7 @@ async function dispatchAction(
 
 export function useSection6Loop({
   gameRef,
-  onnxRunnerRef,
+  runnerRef,
   actions,
   speed,
   fastMode,
@@ -94,7 +113,7 @@ export function useSection6Loop({
       const runBatch = async () => {
         if (cancelled) return;
         const g = gameRef.current;
-        const r = onnxRunnerRef.current;
+        const r = runnerRef.current;
         if (!g || !r) {
           timer = setTimeout(runBatch, 50);
           return;
@@ -130,7 +149,7 @@ export function useSection6Loop({
       const dt = Math.min(now - lastTime, 100);
       lastTime = now;
       const g = gameRef.current;
-      const r = onnxRunnerRef.current;
+      const r = runnerRef.current;
       if (g && r) {
         const status = g.lifecycle.status();
         if (status === "waiting") {
@@ -167,7 +186,7 @@ export function useSection6Loop({
       cancelled = true;
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [ready, fastMode, gameRef, onnxRunnerRef, actions, tickMs]);
+  }, [ready, fastMode, gameRef, runnerRef, actions, tickMs]);
 
   return { score };
 }
