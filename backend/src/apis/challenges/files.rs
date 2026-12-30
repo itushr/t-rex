@@ -5,7 +5,6 @@ use axum::{
     Json,
 };
 use chrono::Utc;
-use immitation_shared::{Dataset, FeatureValue};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tracing::error;
@@ -17,6 +16,9 @@ use crate::db::challenge_file::{
     list_challenge_files, ChallengeFilePublic, NewChallengeFileParams,
 };
 use crate::middleware::auth::{AuthUser, OptionalAuthUser};
+use crate::modules::datasets::csv::{
+    collect_distinct_actions, parse_dataset_input, serialize_dataset_csv,
+};
 use crate::utils::cookies::build_session_cookie;
 use crate::utils::guest_session::resolve_or_create_guest_user;
 use crate::utils::id::generate_file_id;
@@ -39,47 +41,6 @@ pub struct CreateChallengeDatasetBody {
     pub game_settings: Option<Value>,
     pub samples: Option<Value>,
     pub csv: Option<String>,
-}
-
-fn escape_csv_field(raw: &str) -> String {
-    if raw.contains([',', '"', '\n', '\r']) {
-        format!("\"{}\"", raw.replace('"', "\"\""))
-    } else {
-        raw.to_string()
-    }
-}
-
-fn feature_value_to_csv(v: Option<&FeatureValue>) -> String {
-    match v {
-        Some(FeatureValue::Bool(b)) => b.to_string(),
-        Some(FeatureValue::Number(n)) if n.is_finite() => n.to_string(),
-        Some(FeatureValue::Text(s)) => escape_csv_field(s),
-        _ => "0".to_string(),
-    }
-}
-
-pub fn serialize_dataset_csv(dataset: &Dataset) -> Vec<u8> {
-    let mut out = String::with_capacity(dataset.samples.len().saturating_mul(64));
-    for (idx, feat) in dataset.features.iter().enumerate() {
-        if idx > 0 {
-            out.push(',');
-        }
-        out.push_str(&escape_csv_field(feat));
-    }
-    out.push_str(",action\n");
-
-    for sample in &dataset.samples {
-        for (idx, feat) in dataset.features.iter().enumerate() {
-            if idx > 0 {
-                out.push(',');
-            }
-            out.push_str(&feature_value_to_csv(sample.features.get(feat)));
-        }
-        out.push(',');
-        out.push_str(&escape_csv_field(&sample.action));
-        out.push('\n');
-    }
-    out.into_bytes()
 }
 
 /// `GET /api/challenges/{id}/files?type=dataset|model`
@@ -189,53 +150,16 @@ pub async fn save_dataset(
         }
     };
 
-    let mut dataset = if let Some(ref csv_raw) = body.csv {
-        match Dataset::from_csv(csv_raw, None, body.features.as_deref()) {
-            Ok(ds) => ds,
-            Err(e) => return err_res(StatusCode::BAD_REQUEST, &e),
-        }
-    } else if let Some(ref samples_val) = body.samples {
-        match Dataset::from_json_value(samples_val) {
-            Ok(mut parsed) => {
-                if let Some(ref requested) = body.features {
-                    let filtered: Vec<String> = requested
-                        .iter()
-                        .map(|s| s.trim().to_string())
-                        .filter(|s| !s.is_empty())
-                        .collect();
-                    if !filtered.is_empty() {
-                        // Keep all captured observation/feature columns if present so re-featurizing works later
-                        let mut union = parsed.features.clone();
-                        for f in filtered {
-                            if !union.contains(&f) {
-                                union.push(f);
-                            }
-                        }
-                        parsed.features = union;
-                    }
-                }
-                parsed
-            }
-            Err(e) => return err_res(StatusCode::BAD_REQUEST, &e),
-        }
-    } else {
-        return err_res(StatusCode::BAD_REQUEST, "Gameplay samples or CSV dataset is required");
+    let dataset = match parse_dataset_input(
+        body.csv.as_deref(),
+        body.samples.as_ref(),
+        body.features.as_deref(),
+        body.actions.as_deref(),
+        true,
+    ) {
+        Ok(ds) => ds,
+        Err(e) => return err_res(StatusCode::BAD_REQUEST, &e),
     };
-
-    if let Some(ref allowed_actions) = body.actions {
-        if !allowed_actions.is_empty() {
-            dataset
-                .samples
-                .retain(|s| allowed_actions.iter().any(|a| a == &s.action));
-        }
-    }
-
-    if dataset.samples.is_empty() {
-        return err_res(StatusCode::BAD_REQUEST, "No gameplay samples recorded yet");
-    }
-    if dataset.features.is_empty() {
-        return err_res(StatusCode::BAD_REQUEST, "Recorded dataset contains no features");
-    }
 
     let session = match resolve_or_create_guest_user(
         db,
@@ -251,13 +175,7 @@ pub async fn save_dataset(
         }
     };
 
-    let mut distinct_actions: Vec<String> = Vec::new();
-    for s in &dataset.samples {
-        if !distinct_actions.iter().any(|a| a == &s.action) {
-            distinct_actions.push(s.action.clone());
-        }
-    }
-    distinct_actions.sort();
+    let distinct_actions = collect_distinct_actions(&dataset);
 
     let dataset_id = generate_file_id();
     let csv_bytes = serialize_dataset_csv(&dataset);

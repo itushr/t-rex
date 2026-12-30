@@ -2,7 +2,7 @@ use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
 };
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use axum::{
     extract::State,
@@ -11,18 +11,20 @@ use axum::{
     Json,
 };
 use chrono::Utc;
-use decision_tree::{DecisionTreeClassifier, DecisionTreeConfig};
-use immitation_shared::{Dataset, FeatureValue, ImitationModel, ParamValue};
-use random_forest::{RandomForestClassifier, RandomForestConfig};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tracing::error;
 use uuid::Uuid;
 
-use crate::apis::models::onnx_export::{export_decision_tree_onnx, export_random_forest_onnx};
 use crate::apis::models::save_rl_dto::normalize_slug;
 use crate::app::AppState;
 use crate::middleware::auth::{AuthUser, OptionalAuthUser};
+use crate::modules::datasets::csv::{
+    collect_distinct_actions, parse_dataset_input, serialize_dataset_csv,
+};
+use crate::modules::training::imitation::{
+    ImitationAlgo, fit_imitation_model, format_algo_display_name,
+};
 use crate::storage::r2::R2Client;
 use crate::utils::cookies::build_session_cookie;
 use crate::utils::guest_session::resolve_or_create_guest_user;
@@ -57,64 +59,6 @@ fn err_res(status: StatusCode, msg: &str) -> (StatusCode, HeaderMap, Json<Value>
     (status, HeaderMap::new(), Json(json!({ "detail": msg })))
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ImitationAlgo {
-    DecisionTree,
-    RandomForest,
-}
-
-impl ImitationAlgo {
-    fn parse(raw: &str) -> Option<Self> {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "decision-tree" | "decision_tree" | "decisiontree" | "dt" | "cart" => {
-                Some(Self::DecisionTree)
-            }
-            "random-forest" | "random_forest" | "randomforest" | "rf" => Some(Self::RandomForest),
-            _ => None,
-        }
-    }
-
-    fn slug(self) -> &'static str {
-        match self {
-            Self::DecisionTree => "decision-tree",
-            Self::RandomForest => "random-forest",
-        }
-    }
-
-    fn model_type(self) -> &'static str {
-        match self {
-            Self::DecisionTree => "decision_tree",
-            Self::RandomForest => "random_forest",
-        }
-    }
-
-    fn display_name(self) -> &'static str {
-        match self {
-            Self::DecisionTree => "Decision Tree",
-            Self::RandomForest => "Random Forest",
-        }
-    }
-}
-
-fn format_algo_display_name(raw: &str) -> String {
-    if let Some(algo) = ImitationAlgo::parse(raw) {
-        return algo.display_name().to_string();
-    }
-    raw.trim()
-        .to_ascii_lowercase()
-        .split(['-', '_', ' '])
-        .filter(|s| !s.is_empty())
-        .map(|part| {
-            let mut chars = part.chars();
-            match chars.next() {
-                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
-                None => String::new(),
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
 fn format_elapsed(d: Duration) -> String {
     let secs = d.as_secs_f64();
     if secs < 1.0 {
@@ -126,47 +70,6 @@ fn format_elapsed(d: Duration) -> String {
     }
 }
 
-fn escape_csv_field(raw: &str) -> String {
-    if raw.contains([',', '"', '\n', '\r']) {
-        format!("\"{}\"", raw.replace('"', "\"\""))
-    } else {
-        raw.to_string()
-    }
-}
-
-fn feature_value_to_csv(v: Option<&FeatureValue>) -> String {
-    match v {
-        Some(FeatureValue::Bool(b)) => b.to_string(),
-        Some(FeatureValue::Number(n)) if n.is_finite() => n.to_string(),
-        Some(FeatureValue::Text(s)) => escape_csv_field(s),
-        _ => "0".to_string(),
-    }
-}
-
-fn serialize_dataset_csv(dataset: &Dataset) -> Vec<u8> {
-    let mut out = String::with_capacity(dataset.samples.len().saturating_mul(64));
-    for (idx, feat) in dataset.features.iter().enumerate() {
-        if idx > 0 {
-            out.push(',');
-        }
-        out.push_str(&escape_csv_field(feat));
-    }
-    out.push_str(",action\n");
-
-    for sample in &dataset.samples {
-        for (idx, feat) in dataset.features.iter().enumerate() {
-            if idx > 0 {
-                out.push(',');
-            }
-            out.push_str(&feature_value_to_csv(sample.features.get(feat)));
-        }
-        out.push(',');
-        out.push_str(&escape_csv_field(&sample.action));
-        out.push('\n');
-    }
-    out.into_bytes()
-}
-
 fn emit_ws(state: &AppState, connection_id: Option<&str>, user_id: &str, msg: ServerMessage) {
     if let Some(cid) = connection_id {
         if state.ws_hub.send_to_connection(cid, msg.clone()) {
@@ -176,6 +79,7 @@ fn emit_ws(state: &AppState, connection_id: Option<&str>, user_id: &str, msg: Se
     let _ = state.ws_hub.send_to_user(user_id, msg);
 }
 
+#[allow(clippy::too_many_arguments)]
 fn emit_step(
     state: &AppState,
     connection_id: Option<&str>,
@@ -209,148 +113,6 @@ async fn rollback_r2(r2: &R2Client, keys: &[String]) {
     for key in keys {
         if let Err(err) = r2.delete_object(key).await {
             error!("error @apis/models/train rollback r2 delete '{}': {}", key, err);
-        }
-    }
-}
-
-fn parse_input_dataset(body: &TrainImitationBody) -> Result<Dataset, String> {
-    let mut ds = if let Some(ref csv_raw) = body.csv {
-        Dataset::from_csv(csv_raw, None, body.features.as_deref())?
-    } else if let Some(ref samples_val) = body.samples {
-        let mut parsed = Dataset::from_json_value(samples_val)?;
-        if let Some(ref requested_features) = body.features {
-            let filtered: Vec<String> = requested_features
-                .iter()
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-                .collect();
-            if !filtered.is_empty() {
-                parsed.features = filtered;
-            }
-        }
-        parsed
-    } else {
-        return Err("Gameplay samples or CSV dataset is required".into());
-    };
-
-    if let Some(ref allowed_actions) = body.actions {
-        if !allowed_actions.is_empty() {
-            ds.samples
-                .retain(|s| allowed_actions.iter().any(|a| a == &s.action));
-        }
-    }
-
-    if ds.samples.is_empty() {
-        return Err("No valid gameplay samples available for training".into());
-    }
-    if ds.features.is_empty() {
-        return Err("Dataset contains no features".into());
-    }
-    Ok(ds)
-}
-
-fn apply_imitation_params<M: ImitationModel>(
-    clf: &mut M,
-    params: Option<&Value>,
-    actions: &[String],
-) {
-    if !actions.is_empty() {
-        let _ = clf.set_param("actions", ParamValue::StringList(actions.to_vec()));
-    }
-    let Some(obj) = params.and_then(Value::as_object) else {
-        return;
-    };
-    for (k, v) in obj {
-        let parsed = match v {
-            Value::Bool(b) => Some(ParamValue::Bool(*b)),
-            Value::Number(n) => n.as_f64().filter(|f| f.is_finite()).map(ParamValue::Number),
-            Value::String(s) => Some(ParamValue::Text(s.clone())),
-            Value::Array(arr) => Some(ParamValue::StringList(
-                arr.iter()
-                    .filter_map(|x| x.as_str().map(String::from))
-                    .collect(),
-            )),
-            _ => None,
-        };
-        if let Some(pv) = parsed {
-            let _ = clf.set_param(k, pv);
-        }
-    }
-}
-
-enum TrainedImitationModel {
-    DecisionTree(DecisionTreeClassifier),
-    RandomForest(RandomForestClassifier),
-}
-
-impl TrainedImitationModel {
-    fn export_onnx(&self) -> Result<Vec<u8>, String> {
-        match self {
-            Self::DecisionTree(clf) => export_decision_tree_onnx(clf),
-            Self::RandomForest(clf) => export_random_forest_onnx(clf),
-        }
-    }
-
-    fn eval_summary_line(&self) -> String {
-        match self {
-            Self::DecisionTree(clf) => format!(
-                "depth: {} · nodes: {} · leaves: {} · criterion: {}",
-                clf.depth,
-                clf.node_count,
-                clf.leaf_count,
-                clf.config.criterion.as_str()
-            ),
-            Self::RandomForest(clf) => format!(
-                "trees: {} · depth: {} · nodes: {} · leaves: {} · criterion: {}",
-                clf.trees.len(),
-                clf.max_depth_reached,
-                clf.total_node_count,
-                clf.total_leaf_count,
-                clf.config.criterion.as_str()
-            ),
-        }
-    }
-
-    fn params_json(&self) -> Value {
-        match self {
-            Self::DecisionTree(clf) => serde_json::to_value(&clf.config).unwrap_or(Value::Null),
-            Self::RandomForest(clf) => serde_json::to_value(&clf.config).unwrap_or(Value::Null),
-        }
-    }
-
-    fn classes(&self) -> &[String] {
-        match self {
-            Self::DecisionTree(clf) => &clf.classes,
-            Self::RandomForest(clf) => &clf.classes,
-        }
-    }
-
-    fn encoder_json(&self) -> Value {
-        match self {
-            Self::DecisionTree(clf) => serde_json::to_value(&clf.encoder).unwrap_or(Value::Null),
-            Self::RandomForest(clf) => serde_json::to_value(&clf.encoder).unwrap_or(Value::Null),
-        }
-    }
-
-    fn metrics_json(&self, accuracy: f64, samples: usize) -> Value {
-        match self {
-            Self::DecisionTree(clf) => json!({
-                "accuracy": accuracy,
-                "samples": samples,
-                "depth": clf.depth,
-                "nodeCount": clf.node_count,
-                "leafCount": clf.leaf_count,
-                "featureImportances": clf.feature_importances,
-            }),
-            Self::RandomForest(clf) => json!({
-                "accuracy": accuracy,
-                "samples": samples,
-                "nEstimators": clf.trees.len(),
-                "depth": clf.max_depth_reached,
-                "nodeCount": clf.total_node_count,
-                "leafCount": clf.total_leaf_count,
-                "featureImportances": clf.feature_importances,
-            }),
         }
     }
 }
@@ -528,7 +290,13 @@ async fn run_training_pipeline(
         None,
     );
 
-    let dataset = match parse_input_dataset(&body) {
+    let dataset = match parse_dataset_input(
+        body.csv.as_deref(),
+        body.samples.as_ref(),
+        body.features.as_deref(),
+        body.actions.as_deref(),
+        false,
+    ) {
         Ok(ds) => ds,
         Err(msg) => {
             emit_step(
@@ -546,20 +314,16 @@ async fn run_training_pipeline(
                 &state,
                 cid,
                 &user_id,
-                ServerMessage::new("train.failed", json!({ "job_id": job_id, "step": 1, "detail": msg })),
+                ServerMessage::new(
+                    "train.failed",
+                    json!({ "job_id": job_id, "step": 1, "detail": msg }),
+                ),
             );
             return;
         }
     };
 
-    let mut distinct_actions: Vec<String> = Vec::new();
-    for s in &dataset.samples {
-        if !distinct_actions.iter().any(|a| a == &s.action) {
-            distinct_actions.push(s.action.clone());
-        }
-    }
-    distinct_actions.sort();
-
+    let distinct_actions = collect_distinct_actions(&dataset);
     let features_preview = if dataset.features.len() > 6 {
         format!("{}, ...", dataset.features[..6].join(", "))
     } else {
@@ -580,7 +344,7 @@ async fn run_training_pipeline(
         None,
     );
 
-    // Step 02: Building training dataset (upload CSV to R2; DB commit deferred to atomic Step 06)
+    // Step 02: Building training dataset
     check_abort!();
     emit_step(
         &state,
@@ -624,7 +388,10 @@ async fn run_training_pipeline(
                 &state,
                 cid,
                 &user_id,
-                ServerMessage::new("train.failed", json!({ "job_id": job_id, "step": 2, "detail": msg })),
+                ServerMessage::new(
+                    "train.failed",
+                    json!({ "job_id": job_id, "step": 2, "detail": msg }),
+                ),
             );
             return;
         }
@@ -678,22 +445,12 @@ async fn run_training_pipeline(
             &state,
             cid,
             &user_id,
-            ServerMessage::new("train.failed", json!({ "job_id": job_id, "step": 3, "detail": msg })),
+            ServerMessage::new(
+                "train.failed",
+                json!({ "job_id": job_id, "step": 3, "detail": msg }),
+            ),
         );
         return;
-    };
-
-    let init_model = match algo {
-        ImitationAlgo::DecisionTree => {
-            let mut clf = DecisionTreeClassifier::new(DecisionTreeConfig::default());
-            apply_imitation_params(&mut clf, body.params.as_ref(), &distinct_actions);
-            TrainedImitationModel::DecisionTree(clf)
-        }
-        ImitationAlgo::RandomForest => {
-            let mut clf = RandomForestClassifier::new(RandomForestConfig::default());
-            apply_imitation_params(&mut clf, body.params.as_ref(), &distinct_actions);
-            TrainedImitationModel::RandomForest(clf)
-        }
     };
 
     emit_step(
@@ -722,23 +479,16 @@ async fn run_training_pipeline(
         None,
     );
 
-    let train_start = Instant::now();
-    let fit_dataset = dataset.clone();
-    let fit_res = tokio::task::spawn_blocking(move || match init_model {
-        TrainedImitationModel::DecisionTree(mut clf) => {
-            let metrics = clf.fit(&fit_dataset)?;
-            Ok::<_, String>((TrainedImitationModel::DecisionTree(clf), metrics))
-        }
-        TrainedImitationModel::RandomForest(mut clf) => {
-            let metrics = clf.fit(&fit_dataset)?;
-            Ok::<_, String>((TrainedImitationModel::RandomForest(clf), metrics))
-        }
-    })
-    .await;
-
-    let (trained_clf, metrics) = match fit_res {
-        Ok(Ok(pair)) => pair,
-        Ok(Err(msg)) => {
+    let fit_out = match fit_imitation_model(
+        algo,
+        dataset.clone(),
+        body.params.clone(),
+        distinct_actions.clone(),
+    )
+    .await
+    {
+        Ok(out) => out,
+        Err(msg) => {
             rollback_r2(&r2, &uploaded_r2_keys).await;
             emit_step(
                 &state,
@@ -755,36 +505,20 @@ async fn run_training_pipeline(
                 &state,
                 cid,
                 &user_id,
-                ServerMessage::new("train.failed", json!({ "job_id": job_id, "step": 4, "detail": msg })),
-            );
-            return;
-        }
-        Err(_) => {
-            rollback_r2(&r2, &uploaded_r2_keys).await;
-            let msg = "Training worker terminated unexpectedly".to_string();
-            emit_step(
-                &state,
-                cid,
-                &user_id,
-                &job_id,
-                4,
-                "error",
-                &step4_title,
-                vec![],
-                Some(msg.clone()),
-            );
-            emit_ws(
-                &state,
-                cid,
-                &user_id,
-                ServerMessage::new("train.failed", json!({ "job_id": job_id, "step": 4, "detail": msg })),
+                ServerMessage::new(
+                    "train.failed",
+                    json!({ "job_id": job_id, "step": 4, "detail": msg }),
+                ),
             );
             return;
         }
     };
 
+    let trained_clf = fit_out.model;
+    let metrics = fit_out.metrics;
+    let train_elapsed = format_elapsed(fit_out.elapsed);
+
     check_abort!();
-    let train_elapsed = format_elapsed(train_start.elapsed());
     emit_step(
         &state,
         cid,
@@ -829,7 +563,7 @@ async fn run_training_pipeline(
         None,
     );
 
-    // Step 06: Saving trained model (upload ONNX to R2 + atomic DB commit of dataset & model)
+    // Step 06: Saving trained model
     check_abort!();
     emit_step(
         &state,
@@ -864,13 +598,17 @@ async fn run_training_pipeline(
                 &state,
                 cid,
                 &user_id,
-                ServerMessage::new("train.failed", json!({ "job_id": job_id, "step": 6, "detail": msg })),
+                ServerMessage::new(
+                    "train.failed",
+                    json!({ "job_id": job_id, "step": 6, "detail": msg }),
+                ),
             );
             return;
         }
     };
 
-    let target_model_key = make_r2_key(&user_id, &game_id, "models", &format!("{model_id}.onnx"));
+    let target_model_key =
+        make_r2_key(&user_id, &game_id, "models", &format!("{model_id}.onnx"));
     let model_r2_key = match r2
         .put_bytes(&target_model_key, model_bytes, "application/octet-stream")
         .await
@@ -898,7 +636,10 @@ async fn run_training_pipeline(
                 &state,
                 cid,
                 &user_id,
-                ServerMessage::new("train.failed", json!({ "job_id": job_id, "step": 6, "detail": msg })),
+                ServerMessage::new(
+                    "train.failed",
+                    json!({ "job_id": job_id, "step": 6, "detail": msg }),
+                ),
             );
             return;
         }
@@ -941,10 +682,9 @@ async fn run_training_pipeline(
         "featureSpecs": body.feature_specs,
         "actions": distinct_actions,
         "gameSettings": body.game_settings,
-        "metrics": trained_clf.metrics_json(metrics.accuracy, metrics.samples),
+        "metrics": trained_clf.metrics_json(metrics.accuracy, metrics.samples, None),
     });
 
-    // Atomic DB transaction inserting BOTH dataset (list: true) and model (list: true).
     let tx_outcome: Result<bool, sqlx::Error> = async {
         let mut tx = db.begin().await?;
         sqlx::query(
@@ -973,7 +713,6 @@ async fn run_training_pipeline(
         .execute(&mut *tx)
         .await?;
 
-        // Final transactional abort check right before committing.
         if cancel_flag.load(Ordering::SeqCst) {
             tx.rollback().await?;
             return Ok(false);
@@ -1047,7 +786,10 @@ async fn run_training_pipeline(
                 &state,
                 cid,
                 &user_id,
-                ServerMessage::new("train.failed", json!({ "job_id": job_id, "step": 6, "detail": msg })),
+                ServerMessage::new(
+                    "train.failed",
+                    json!({ "job_id": job_id, "step": 6, "detail": msg }),
+                ),
             );
         }
     }

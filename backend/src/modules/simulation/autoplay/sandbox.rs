@@ -630,7 +630,7 @@ mod tests {
 
     #[tokio::test]
     async fn simulates_dqn_and_random_forest_onnx_models() {
-        use crate::apis::models::onnx_export::{export_dqn_onnx, export_random_forest_onnx};
+        use crate::modules::export::onnx::{export_dqn_onnx, export_random_forest_onnx};
         use dqn::{DqnAgent, DqnConfig};
         use immitation_shared::{Dataset, ImitationModel};
         use random_forest::{RandomForestClassifier, RandomForestConfig};
@@ -718,7 +718,7 @@ time_to_impact,obstacle1_type,jumping,action
         assert_eq!(rf_res.scores.len(), 2);
 
         // 3. Decision Tree ONNX simulation with object featureSpecs
-        use crate::apis::models::onnx_export::export_decision_tree_onnx;
+        use crate::modules::export::onnx::export_decision_tree_onnx;
         use decision_tree::{DecisionTreeClassifier, DecisionTreeConfig};
         let mut dt = DecisionTreeClassifier::new(DecisionTreeConfig::default());
         dt.fit(&ds).unwrap();

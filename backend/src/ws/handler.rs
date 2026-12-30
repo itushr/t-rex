@@ -148,7 +148,7 @@ mod tests {
     use crate::app::AppState;
     use crate::config::env::AppConfig;
     use crate::ws::hub::WsHub;
-    use crate::apis::models::train_jobs::TrainJobRegistry;
+    use crate::modules::training::jobs::TrainJobRegistry;
 
     #[tokio::test]
     async fn api_ws_upgrades_with_101() {

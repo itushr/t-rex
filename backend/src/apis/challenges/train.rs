@@ -1,6 +1,3 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
-use std::time::Instant;
-
 use axum::{
     extract::{Path, State},
     http::{header, HeaderMap, StatusCode},
@@ -8,21 +5,20 @@ use axum::{
     Json,
 };
 use chrono::Utc;
-use decision_tree::{DecisionTreeClassifier, DecisionTreeConfig};
-use game_shared::{DerivedPipeline, DerivedValue};
-use immitation_shared::{Dataset, FeatureValue, ImitationModel, ParamValue, Sample};
-use random_forest::{RandomForestClassifier, RandomForestConfig};
+use immitation_shared::Dataset;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tracing::error;
 
-use crate::apis::models::onnx_export::{export_decision_tree_onnx, export_random_forest_onnx};
 use crate::app::AppState;
 use crate::db::challenge::{find_internal_by_identifier, ChallengeRow};
 use crate::db::challenge_file::{
     find_challenge_file_internal, insert_challenge_file, NewChallengeFileParams,
 };
 use crate::middleware::auth::OptionalAuthUser;
+use crate::modules::datasets::csv::collect_distinct_actions;
+use crate::modules::datasets::features::apply_feature_specs;
+use crate::modules::training::imitation::{fit_imitation_model, ImitationAlgo};
 use crate::utils::cookies::build_session_cookie;
 use crate::utils::guest_session::resolve_or_create_guest_user;
 use crate::utils::id::generate_file_id;
@@ -45,130 +41,6 @@ pub struct TrainChallengeImitationBody {
     pub game_settings: Option<Value>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ImitationAlgo {
-    DecisionTree,
-    RandomForest,
-}
-
-impl ImitationAlgo {
-    fn parse(raw: &str) -> Option<Self> {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "decision-tree"
-            | "decision_tree"
-            | "decision_tree_classifier"
-            | "descission_tree_classifier"
-            | "decisiontree"
-            | "dt"
-            | "cart" => Some(Self::DecisionTree),
-            "random-forest"
-            | "random_forest"
-            | "random_forest_classifier"
-            | "randomforest"
-            | "rf" => Some(Self::RandomForest),
-            _ => None,
-        }
-    }
-
-    fn slug(self) -> &'static str {
-        match self {
-            Self::DecisionTree => "decision-tree",
-            Self::RandomForest => "random-forest",
-        }
-    }
-
-    fn model_type(self) -> &'static str {
-        match self {
-            Self::DecisionTree => "decision_tree",
-            Self::RandomForest => "random_forest",
-        }
-    }
-}
-
-enum TrainedModel {
-    DecisionTree(DecisionTreeClassifier),
-    RandomForest(RandomForestClassifier),
-}
-
-impl TrainedModel {
-    fn export_onnx(&self) -> Result<Vec<u8>, String> {
-        match self {
-            Self::DecisionTree(clf) => export_decision_tree_onnx(clf),
-            Self::RandomForest(clf) => export_random_forest_onnx(clf),
-        }
-    }
-
-    fn params_json(&self) -> Value {
-        match self {
-            Self::DecisionTree(clf) => serde_json::to_value(&clf.config).unwrap_or(Value::Null),
-            Self::RandomForest(clf) => serde_json::to_value(&clf.config).unwrap_or(Value::Null),
-        }
-    }
-
-    fn classes(&self) -> &[String] {
-        match self {
-            Self::DecisionTree(clf) => &clf.classes,
-            Self::RandomForest(clf) => &clf.classes,
-        }
-    }
-
-    fn encoder_json(&self) -> Value {
-        match self {
-            Self::DecisionTree(clf) => serde_json::to_value(&clf.encoder).unwrap_or(Value::Null),
-            Self::RandomForest(clf) => serde_json::to_value(&clf.encoder).unwrap_or(Value::Null),
-        }
-    }
-
-    fn metrics_json(&self, accuracy: f64, samples: usize, elapsed_ms: u128) -> Value {
-        match self {
-            Self::DecisionTree(clf) => json!({
-                "accuracy": accuracy,
-                "samples": samples,
-                "elapsedMs": elapsed_ms,
-                "depth": clf.depth,
-                "nodeCount": clf.node_count,
-                "leafCount": clf.leaf_count,
-                "featureImportances": clf.feature_importances,
-            }),
-            Self::RandomForest(clf) => json!({
-                "accuracy": accuracy,
-                "samples": samples,
-                "elapsedMs": elapsed_ms,
-                "nEstimators": clf.trees.len(),
-                "depth": clf.max_depth_reached,
-                "nodeCount": clf.total_node_count,
-                "leafCount": clf.total_leaf_count,
-                "featureImportances": clf.feature_importances,
-            }),
-        }
-    }
-}
-
-fn apply_params<M: ImitationModel>(clf: &mut M, params: Option<&Value>, actions: &[String]) {
-    if !actions.is_empty() {
-        let _ = clf.set_param("actions", ParamValue::StringList(actions.to_vec()));
-    }
-    let Some(obj) = params.and_then(Value::as_object) else {
-        return;
-    };
-    for (k, v) in obj {
-        let parsed = match v {
-            Value::Bool(b) => Some(ParamValue::Bool(*b)),
-            Value::Number(n) => n.as_f64().filter(|f| f.is_finite()).map(ParamValue::Number),
-            Value::String(s) => Some(ParamValue::Text(s.clone())),
-            Value::Array(arr) => Some(ParamValue::StringList(
-                arr.iter()
-                    .filter_map(|x| x.as_str().map(String::from))
-                    .collect(),
-            )),
-            _ => None,
-        };
-        if let Some(pv) = parsed {
-            let _ = clf.set_param(k, pv);
-        }
-    }
-}
-
 fn is_model_allowed_by_challenge(challenge: &ChallengeRow, algo: ImitationAlgo) -> bool {
     let Some(arr) = challenge.models.as_array() else {
         return true;
@@ -180,87 +52,6 @@ fn is_model_allowed_by_challenge(challenge: &ChallengeRow, algo: ImitationAlgo) 
         .filter_map(Value::as_str)
         .filter_map(ImitationAlgo::parse)
         .any(|allowed| allowed == algo)
-}
-
-fn feature_value_to_derived(v: &FeatureValue) -> DerivedValue {
-    match v {
-        FeatureValue::Bool(b) => DerivedValue::Bool(*b),
-        FeatureValue::Number(n) => DerivedValue::Number(*n),
-        FeatureValue::Text(s) => DerivedValue::Text(s.clone()),
-    }
-}
-
-fn derived_to_feature_value(v: DerivedValue) -> FeatureValue {
-    match v {
-        DerivedValue::Bool(b) => FeatureValue::Bool(b),
-        DerivedValue::Number(n) => FeatureValue::Number(if n.is_finite() { n } else { 0.0 }),
-        DerivedValue::Text(s) => FeatureValue::Text(s),
-    }
-}
-
-fn apply_feature_specs(
-    raw_ds: Dataset,
-    feature_specs: Option<&Value>,
-    requested_features: Option<&[String]>,
-    challenge_variables: &Value,
-) -> Result<Dataset, String> {
-    let has_specs = feature_specs
-        .and_then(Value::as_object)
-        .map(|m| !m.is_empty())
-        .unwrap_or(false);
-
-    if has_specs {
-        let specs_json = serde_json::to_string(feature_specs.unwrap())
-            .map_err(|e| format!("Invalid feature_specs: {e}"))?;
-        let pipeline = DerivedPipeline::from_json(&specs_json)?;
-
-        if let Some(var_obj) = challenge_variables.as_object() {
-            if !var_obj.is_empty() {
-                let allowed: HashSet<String> = var_obj.keys().cloned().collect();
-                pipeline.validate_vars(&allowed, "feature")?;
-            }
-        }
-
-        let feat_names: Vec<String> = pipeline.keys().into_iter().map(String::from).collect();
-        let mut samples = Vec::with_capacity(raw_ds.samples.len());
-        for sample in &raw_ds.samples {
-            let mut env: HashMap<String, DerivedValue> = sample
-                .features
-                .iter()
-                .map(|(k, v)| (k.clone(), feature_value_to_derived(v)))
-                .collect();
-            let evaluated = pipeline.eval(&mut env);
-            let mut next_features = BTreeMap::new();
-            for (name, val) in evaluated {
-                next_features.insert(name, derived_to_feature_value(val));
-            }
-            samples.push(Sample {
-                features: next_features,
-                action: sample.action.clone(),
-            });
-        }
-
-        return Ok(Dataset {
-            features: feat_names,
-            samples,
-        });
-    }
-
-    if let Some(req) = requested_features {
-        let filtered: Vec<String> = req
-            .iter()
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty() && raw_ds.features.contains(s))
-            .collect();
-        if !filtered.is_empty() {
-            return Ok(Dataset {
-                features: filtered,
-                samples: raw_ds.samples,
-            });
-        }
-    }
-
-    Ok(raw_ds)
 }
 
 /// `POST /api/challenges/{id}/train`
@@ -348,24 +139,22 @@ pub async fn train_challenge_model(
         }
     };
 
-    // Load raw dataset from selected dataset_id, challenge test_dataset_index, or inline samples/csv
     let mut source_dataset_id: Option<String> = None;
-    let raw_dataset = if let Some(ref ds_id) = body
+    let raw_dataset = if let Some(ds_id) = body
         .dataset_id
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty())
     {
-        let ds_row = match find_challenge_file_internal(db, &challenge.id, ds_id, &session.user_id)
-            .await
-        {
-            Ok(Some(r)) if r.file_type == "dataset" => r,
-            Ok(_) => return err_res(StatusCode::NOT_FOUND, "Selected dataset not found"),
-            Err(err) => {
-                error!("error @apis/challenges/train dataset lookup: {}", err);
-                return err_res(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error");
-            }
-        };
+        let ds_row =
+            match find_challenge_file_internal(db, &challenge.id, ds_id, &session.user_id).await {
+                Ok(Some(r)) if r.file_type == "dataset" => r,
+                Ok(_) => return err_res(StatusCode::NOT_FOUND, "Selected dataset not found"),
+                Err(err) => {
+                    error!("error @apis/challenges/train dataset lookup: {}", err);
+                    return err_res(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error");
+                }
+            };
         source_dataset_id = Some(ds_row.id.clone());
         let bytes = match r2.get_bytes(&ds_row.key).await {
             Ok(b) => b,
@@ -407,15 +196,14 @@ pub async fn train_challenge_model(
             Ok(b) => b,
             Err(err) => {
                 error!("error @apis/challenges/train r2 get test dataset: {}", err);
-                return err_res(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "Failed to load test dataset",
-                );
+                return err_res(StatusCode::INTERNAL_SERVER_ERROR, "Failed to load test dataset");
             }
         };
         let csv_str = match String::from_utf8(bytes) {
             Ok(s) => s,
-            Err(_) => return err_res(StatusCode::BAD_REQUEST, "Test dataset is not valid UTF-8 CSV"),
+            Err(_) => {
+                return err_res(StatusCode::BAD_REQUEST, "Test dataset is not valid UTF-8 CSV")
+            }
         };
         match Dataset::from_csv(&csv_str, None, None) {
             Ok(ds) => ds,
@@ -463,49 +251,29 @@ pub async fn train_challenge_model(
         );
     }
     if dataset.features.is_empty() {
-        return err_res(StatusCode::BAD_REQUEST, "Configure at least one feature before training");
+        return err_res(
+            StatusCode::BAD_REQUEST,
+            "Configure at least one feature before training",
+        );
     }
 
-    let mut distinct_actions: Vec<String> = Vec::new();
-    for s in &dataset.samples {
-        if !distinct_actions.iter().any(|a| a == &s.action) {
-            distinct_actions.push(s.action.clone());
-        }
-    }
-    distinct_actions.sort();
+    let distinct_actions = collect_distinct_actions(&dataset);
 
-    let params_clone = body.params.clone();
-    let actions_clone = distinct_actions.clone();
-    let fit_dataset = dataset.clone();
-    let train_start = Instant::now();
-
-    let fit_res = tokio::task::spawn_blocking(move || match algo {
-        ImitationAlgo::DecisionTree => {
-            let mut clf = DecisionTreeClassifier::new(DecisionTreeConfig::default());
-            apply_params(&mut clf, params_clone.as_ref(), &actions_clone);
-            let metrics = clf.fit(&fit_dataset)?;
-            Ok::<_, String>((TrainedModel::DecisionTree(clf), metrics))
-        }
-        ImitationAlgo::RandomForest => {
-            let mut clf = RandomForestClassifier::new(RandomForestConfig::default());
-            apply_params(&mut clf, params_clone.as_ref(), &actions_clone);
-            let metrics = clf.fit(&fit_dataset)?;
-            Ok::<_, String>((TrainedModel::RandomForest(clf), metrics))
-        }
-    })
-    .await;
-
-    let (trained_model, metrics) = match fit_res {
-        Ok(Ok(pair)) => pair,
-        Ok(Err(msg)) => return err_res(StatusCode::BAD_REQUEST, &msg),
-        Err(_) => {
-            return err_res(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "Training worker terminated unexpectedly",
-            )
-        }
+    let fit_out = match fit_imitation_model(
+        algo,
+        dataset.clone(),
+        body.params.clone(),
+        distinct_actions.clone(),
+    )
+    .await
+    {
+        Ok(out) => out,
+        Err(msg) => return err_res(StatusCode::BAD_REQUEST, &msg),
     };
-    let elapsed_ms = train_start.elapsed().as_millis();
+
+    let trained_model = fit_out.model;
+    let metrics = fit_out.metrics;
+    let elapsed_ms = fit_out.elapsed.as_millis();
 
     let model_bytes = match trained_model.export_onnx() {
         Ok(b) => b,
@@ -550,7 +318,8 @@ pub async fn train_challenge_model(
         .map(|s| s.chars().take(128).collect::<String>())
         .unwrap_or_else(|| format!("{}_{now_ts}", algo.model_type()));
 
-    let metrics_json = trained_model.metrics_json(metrics.accuracy, metrics.samples, elapsed_ms);
+    let metrics_json =
+        trained_model.metrics_json(metrics.accuracy, metrics.samples, Some(elapsed_ms));
     let model_config = json!({
         "model": algo.slug(),
         "modelType": algo.model_type(),

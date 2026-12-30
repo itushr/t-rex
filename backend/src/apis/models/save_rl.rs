@@ -8,7 +8,7 @@ use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 use tracing::error;
 
-use crate::apis::models::onnx_export::export_dqn_onnx;
+use crate::modules::export::onnx::export_dqn_onnx;
 use crate::apis::models::save_rl_dto::{
     build_rl_config, build_saved_response, normalize_slug, resolve_display_name, SaveRlModelBody,
 };

@@ -7,7 +7,7 @@ use sqlx::PgPool;
 use tower_http::cors::{AllowHeaders, AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
 
-use crate::apis::models::train_jobs::TrainJobRegistry;
+use crate::modules::training::jobs::TrainJobRegistry;
 use crate::config::database::{create_pool, spawn_warmup};
 use crate::config::env::AppConfig;
 use crate::storage::r2::R2Client;
