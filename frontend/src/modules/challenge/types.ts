@@ -66,6 +66,9 @@ export interface ChallengeData {
   acceptance_ratio?: number | null;
   like_count?: number | null;
   dislike_count?: number | null;
+  play_count?: number | null;
+  gameplay_time_limit?: number | null;
+  training_time_limit?: number | null;
   models?: string[] | null;
   solution_template?: SolutionTemplateTab[] | null;
   variables?: Record<string, VariableMeta> | null;

@@ -67,6 +67,9 @@ pub struct CreateChallengeRequest {
     pub like_count: i32,
     #[serde(default)]
     pub dislike_count: i32,
+    pub play_count: Option<i32>,
+    pub gameplay_time_limit: Option<i32>,
+    pub training_time_limit: Option<i32>,
     #[serde(default)]
     pub models: Vec<String>,
     #[serde(default)]
@@ -87,6 +90,9 @@ pub struct ValidatedCreateChallenge {
     pub acceptance_ratio: f64,
     pub like_count: i32,
     pub dislike_count: i32,
+    pub play_count: Option<i32>,
+    pub gameplay_time_limit: Option<i32>,
+    pub training_time_limit: Option<i32>,
     pub models: Value,
     pub solution_template: Value,
     pub variables: Value,
@@ -173,6 +179,22 @@ impl CreateChallengeRequest {
             return Err("like_count and dislike_count must be non-negative".to_string());
         }
 
+        if let Some(pc) = self.play_count {
+            if pc <= 0 {
+                return Err("play_count must be a positive integer".to_string());
+            }
+        }
+        if let Some(gt) = self.gameplay_time_limit {
+            if gt <= 0 {
+                return Err("gameplay_time_limit must be a positive integer (seconds)".to_string());
+            }
+        }
+        if let Some(tt) = self.training_time_limit {
+            if tt <= 0 {
+                return Err("training_time_limit must be a positive integer (seconds)".to_string());
+            }
+        }
+
         let allowed_tabs = if challenge_type == "immitation" {
             IMMITATION_TABS
         } else {
@@ -250,6 +272,9 @@ impl CreateChallengeRequest {
             acceptance_ratio: self.acceptance_ratio,
             like_count: self.like_count,
             dislike_count: self.dislike_count,
+            play_count: self.play_count,
+            gameplay_time_limit: self.gameplay_time_limit,
+            training_time_limit: self.training_time_limit,
             models: Value::Array(models.into_iter().map(Value::String).collect()),
             solution_template,
             variables,

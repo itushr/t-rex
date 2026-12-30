@@ -1,6 +1,6 @@
 import { DifficultyBadge } from "../components/StatusBadge";
 import { SkeletonBlock } from "../components/SkeletonBlock";
-import { formatValueLabel } from "../challengeState";
+import { formatValueLabel, resolveChallengeLimits } from "../challengeState";
 import type { ChallengeData } from "../types";
 import { MarkdownContent } from "./MarkdownContent";
 
@@ -57,6 +57,7 @@ export function ProblemTab({ challenge, loading }: ProblemTabProps) {
   const allowedModels = Array.isArray(challenge.models)
     ? challenge.models.filter(Boolean)
     : [];
+  const limits = resolveChallengeLimits(challenge);
 
   return (
     <article className="px-6 py-5 animate-in fade-in duration-300">
@@ -78,6 +79,10 @@ export function ProblemTab({ challenge, loading }: ProblemTabProps) {
               {allowedModels.map(formatValueLabel).join(", ")}
             </span>
           )}
+
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-mono bg-muted text-muted-foreground">
+            {limits.playCount} runs · {limits.gameplayTimeLimitSec}s play · {limits.trainingTimeLimitSec}s train
+          </span>
         </div>
       </header>
 

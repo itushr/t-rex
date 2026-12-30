@@ -18,6 +18,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "004_create_challenge_files.sql",
         include_str!("../../migrations/004_create_challenge_files.sql"),
     ),
+    (
+        "005_add_challenge_limits.sql",
+        include_str!("../../migrations/005_add_challenge_limits.sql"),
+    ),
 ];
 
 const TABLES_TO_INSPECT: &[&str] = &["dashboard", "challenges", "challenge_files"];

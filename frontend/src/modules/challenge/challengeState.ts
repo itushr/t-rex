@@ -13,6 +13,41 @@ import type {
   SolutionTemplateTab,
 } from "./types";
 
+export const DEFAULT_CHALLENGE_PLAY_COUNT = 5;
+export const DEFAULT_GAMEPLAY_TIME_LIMIT_SECS = 60;
+export const DEFAULT_TRAINING_TIME_LIMIT_SECS = 60;
+
+export interface ResolvedChallengeLimits {
+  playCount: number;
+  gameplayTimeLimitSec: number;
+  trainingTimeLimitSec: number;
+}
+
+export function resolveChallengeLimits(
+  challenge: ChallengeData | null
+): ResolvedChallengeLimits {
+  const playCount =
+    typeof challenge?.play_count === "number" && challenge.play_count > 0
+      ? Math.round(challenge.play_count)
+      : DEFAULT_CHALLENGE_PLAY_COUNT;
+  const gameplayTimeLimitSec =
+    typeof challenge?.gameplay_time_limit === "number" &&
+    challenge.gameplay_time_limit > 0
+      ? Math.round(challenge.gameplay_time_limit)
+      : DEFAULT_GAMEPLAY_TIME_LIMIT_SECS;
+  const trainingTimeLimitSec =
+    typeof challenge?.training_time_limit === "number" &&
+    challenge.training_time_limit > 0
+      ? Math.round(challenge.training_time_limit)
+      : DEFAULT_TRAINING_TIME_LIMIT_SECS;
+
+  return {
+    playCount,
+    gameplayTimeLimitSec,
+    trainingTimeLimitSec,
+  };
+}
+
 export const SOLUTION_TAB_LABELS: Record<SolutionTabType, string> = {
   features: "Features",
   states: "States",

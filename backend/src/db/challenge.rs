@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::PgPool;
 
+use crate::modules::challenges::ChallengeExecutionLimits;
+
 /// Internal stored test dataset entry (`{ key, title }`).
 #[allow(dead_code)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -40,6 +42,9 @@ pub struct ChallengeRow {
     pub acceptance_ratio: f64,
     pub like_count: i32,
     pub dislike_count: i32,
+    pub play_count: Option<i32>,
+    pub gameplay_time_limit: Option<i32>,
+    pub training_time_limit: Option<i32>,
     pub models: Value,
     pub solution_template: Value,
     pub variables: Value,
@@ -47,6 +52,16 @@ pub struct ChallengeRow {
     pub datasets: Value,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+}
+
+impl ChallengeRow {
+    pub fn execution_limits(&self) -> ChallengeExecutionLimits {
+        ChallengeExecutionLimits::resolve(
+            self.play_count,
+            self.gameplay_time_limit,
+            self.training_time_limit,
+        )
+    }
 }
 
 /// Intermediate DB row for public queries (never selects `datasets`).
@@ -64,6 +79,9 @@ struct ChallengePublicRow {
     acceptance_ratio: f64,
     like_count: i32,
     dislike_count: i32,
+    play_count: Option<i32>,
+    gameplay_time_limit: Option<i32>,
+    training_time_limit: Option<i32>,
     models: Value,
     solution_template: Value,
     variables: Value,
@@ -87,6 +105,12 @@ pub struct ChallengePublic {
     pub acceptance_ratio: f64,
     pub like_count: i32,
     pub dislike_count: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub play_count: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gameplay_time_limit: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub training_time_limit: Option<i32>,
     pub models: Value,
     pub solution_template: Value,
     pub variables: Value,
@@ -124,6 +148,9 @@ impl From<ChallengePublicRow> for ChallengePublic {
             acceptance_ratio: row.acceptance_ratio,
             like_count: row.like_count,
             dislike_count: row.dislike_count,
+            play_count: row.play_count,
+            gameplay_time_limit: row.gameplay_time_limit,
+            training_time_limit: row.training_time_limit,
             models: row.models,
             solution_template: row.solution_template,
             variables: row.variables,
@@ -165,6 +192,9 @@ pub struct NewChallengeParams {
     pub acceptance_ratio: f64,
     pub like_count: i32,
     pub dislike_count: i32,
+    pub play_count: Option<i32>,
+    pub gameplay_time_limit: Option<i32>,
+    pub training_time_limit: Option<i32>,
     pub models: Value,
     pub solution_template: Value,
     pub variables: Value,
@@ -172,7 +202,8 @@ pub struct NewChallengeParams {
 }
 
 const PUBLIC_COLUMNS: &str = "id, frontend_id, slug, title, game, difficulty, type, problem, \
-    acceptance_ratio, like_count, dislike_count, models, solution_template, variables, test_datasets";
+    acceptance_ratio, like_count, dislike_count, play_count, gameplay_time_limit, training_time_limit, \
+    models, solution_template, variables, test_datasets";
 
 /// Inserts a new challenge keeping R2 keys empty (`test_datasets` keys = `""`, `datasets` = `[]`).
 pub async fn insert_challenge(
@@ -183,10 +214,10 @@ pub async fn insert_challenge(
         let sql = format!(
             "INSERT INTO challenges ( \
                 id, frontend_id, slug, title, game, difficulty, type, problem, \
-                acceptance_ratio, like_count, dislike_count, models, \
-                solution_template, variables, test_datasets, datasets \
+                acceptance_ratio, like_count, dislike_count, play_count, gameplay_time_limit, training_time_limit, \
+                models, solution_template, variables, test_datasets, datasets \
              ) VALUES ( \
-                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, '[]'::jsonb \
+                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, '[]'::jsonb \
              ) RETURNING {PUBLIC_COLUMNS}"
         );
         sqlx::query_as::<_, ChallengePublicRow>(&sql)
@@ -201,6 +232,9 @@ pub async fn insert_challenge(
             .bind(params.acceptance_ratio)
             .bind(params.like_count)
             .bind(params.dislike_count)
+            .bind(params.play_count)
+            .bind(params.gameplay_time_limit)
+            .bind(params.training_time_limit)
             .bind(params.models)
             .bind(params.solution_template)
             .bind(params.variables)
@@ -211,10 +245,10 @@ pub async fn insert_challenge(
         let sql = format!(
             "INSERT INTO challenges ( \
                 id, slug, title, game, difficulty, type, problem, \
-                acceptance_ratio, like_count, dislike_count, models, \
-                solution_template, variables, test_datasets, datasets \
+                acceptance_ratio, like_count, dislike_count, play_count, gameplay_time_limit, training_time_limit, \
+                models, solution_template, variables, test_datasets, datasets \
              ) VALUES ( \
-                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, '[]'::jsonb \
+                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, '[]'::jsonb \
              ) RETURNING {PUBLIC_COLUMNS}"
         );
         sqlx::query_as::<_, ChallengePublicRow>(&sql)
@@ -228,6 +262,9 @@ pub async fn insert_challenge(
             .bind(params.acceptance_ratio)
             .bind(params.like_count)
             .bind(params.dislike_count)
+            .bind(params.play_count)
+            .bind(params.gameplay_time_limit)
+            .bind(params.training_time_limit)
             .bind(params.models)
             .bind(params.solution_template)
             .bind(params.variables)
@@ -285,8 +322,8 @@ pub async fn find_internal_by_identifier(
     identifier: &str,
 ) -> Result<Option<ChallengeRow>, sqlx::Error> {
     const ALL_COLS: &str = "id, frontend_id, slug, title, game, difficulty, type, problem, \
-        acceptance_ratio, like_count, dislike_count, models, solution_template, variables, \
-        test_datasets, datasets, created_at, updated_at";
+        acceptance_ratio, like_count, dislike_count, play_count, gameplay_time_limit, training_time_limit, \
+        models, solution_template, variables, test_datasets, datasets, created_at, updated_at";
 
     if let Ok(fid) = identifier.parse::<i32>() {
         if fid > 0 {
