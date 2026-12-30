@@ -144,6 +144,7 @@ pub async fn test_model(
         SimulationLimits {
             time_limit: TEST_TIME_LIMIT,
             episodes_limit: TEST_EPISODES_LIMIT,
+            per_episode_time_limit: false,
         },
         None,
     )

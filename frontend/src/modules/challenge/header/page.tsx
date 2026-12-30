@@ -6,6 +6,8 @@ import { SkeletonBlock } from "../components/SkeletonBlock";
 interface ChallengeHeaderProps {
   loading?: boolean;
   isTraining?: boolean;
+  isTesting?: boolean;
+  isSubmitting?: boolean;
   onRun?: () => void;
   onFlashTrain?: () => void;
   onSubmit?: () => void;
@@ -14,6 +16,8 @@ interface ChallengeHeaderProps {
 export function ChallengeHeader({
   loading = false,
   isTraining = false,
+  isTesting = false,
+  isSubmitting = false,
   onRun,
   onFlashTrain,
   onSubmit,
@@ -65,23 +69,28 @@ export function ChallengeHeader({
           <div className="inline-flex items-center gap-0.5 h-10">
             <button
               type="button"
+              disabled={isTesting || isTraining || isSubmitting}
               onClick={onRun}
-              aria-label="Run"
-              title="Run test"
-              className="h-full px-3.5 rounded-l-lg [corner-shape:squircle] bg-secondary/90 hover:bg-accent border border-border/60 inline-flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              aria-label="Run test"
+              title={isTesting ? "Running test..." : "Train & run 1 test gameplay"}
+              className="h-full px-3.5 rounded-l-lg [corner-shape:squircle] bg-secondary/90 hover:bg-accent border border-border/60 inline-flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
             >
-              <Play className="size-4 fill-current" />
+              {isTesting ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Play className="size-4 fill-current" />
+              )}
             </button>
 
             <button
               type="button"
-              disabled={isTraining}
+              disabled={isTraining || isTesting || isSubmitting}
               onClick={onFlashTrain}
               aria-label="Train and fast autoplay"
               title={
                 isTraining
                   ? "Training model..."
-                  : "Train on selected dataset & start fast autoplay"
+                  : "Train & start fast autoplay"
               }
               className="h-full px-3.5 bg-secondary/90 hover:bg-accent border border-border/60 inline-flex items-center justify-center text-foreground/85 hover:text-foreground transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
             >
@@ -94,11 +103,16 @@ export function ChallengeHeader({
 
             <button
               type="button"
+              disabled={isSubmitting || isTraining || isTesting}
               onClick={onSubmit}
-              className="h-full px-4 rounded-r-lg [corner-shape:squircle] bg-secondary/90 hover:bg-accent border border-border/60 inline-flex items-center justify-center gap-2 text-success transition-colors cursor-pointer"
+              className="h-full px-4 rounded-r-lg [corner-shape:squircle] bg-secondary/90 hover:bg-accent border border-border/60 inline-flex items-center justify-center gap-2 text-success transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
             >
-              <CloudUpload className="size-4.5 stroke-2" />
-              <span>Submit</span>
+              {isSubmitting ? (
+                <Loader2 className="size-4.5 animate-spin" />
+              ) : (
+                <CloudUpload className="size-4.5 stroke-2" />
+              )}
+              <span>{isSubmitting ? "Evaluating" : "Submit"}</span>
             </button>
           </div>
         )}

@@ -97,6 +97,46 @@ export interface LoadedAutoplayModel {
   autoStartFast: boolean;
 }
 
+export interface SubmissionChip {
+  label: string;
+}
+
+export interface SubmissionStepItem {
+  id: string;
+  status: "active" | "done" | "error";
+  active: string;
+  done: string;
+  chips: SubmissionChip[];
+}
+
+export interface ChallengeSubmissionRecord {
+  jobId: string;
+  status: "running" | "done" | "error";
+  playCount: number;
+  gameplayTimeLimitSec: number;
+  startedAt: number;
+  elapsedMs: number;
+  steps: SubmissionStepItem[];
+  scores: number[];
+  avgScore?: number;
+  bestScore?: number;
+  limiting?: string;
+  error?: string;
+  modelName?: string;
+}
+
+export interface ChallengeTestResult {
+  score: number;
+  scores: number[];
+  limiting: string;
+  elapsedMs: number;
+  gameplayTimeLimitSec: number;
+  file: ChallengeFileItem;
+  url: string;
+  metrics?: Record<string, unknown>;
+  createdAt: number;
+}
+
 export interface AllowedVariableInfo {
   name: string;
   desc?: string;

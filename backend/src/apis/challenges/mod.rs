@@ -1,4 +1,5 @@
 pub mod dto;
+pub mod evaluate;
 pub mod files;
 pub mod handler;
 pub mod train;
@@ -22,4 +23,5 @@ pub fn routes() -> Router<AppState> {
             get(files::get_file).delete(files::remove_file),
         )
         .route("/{id}/train", post(train::train_challenge_model))
+        .route("/{id}/submit", post(evaluate::submit_challenge))
 }

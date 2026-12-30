@@ -7,23 +7,26 @@ import {
 } from "react";
 import { useParams } from "react-router";
 import { X } from "lucide-react";
+import { wsClient } from "@/services/ws";
 import { draftsToFeatureSpec } from "../immitation/featureTypes";
 import {
   deleteChallengeFile,
   fetchChallengeById,
   fetchChallengeFileDownload,
   fetchChallengeFiles,
+  submitChallenge,
   trainChallengeImitation,
 } from "./challengeApi";
 import {
   createInitialSolutionDraft,
   getAllowedModelChoices,
   isModelOption,
+  resolveChallengeLimits,
   selectChallengeModel,
 } from "./challengeState";
 import { ResizeHandle } from "./components/ResizeHandle";
 import { ChallengeHeader } from "./header/page";
-import { Section1 } from "./section1/page";
+import { Section1, type Section1TabId } from "./section1/page";
 import { Section2 } from "./section2/page";
 import { Section3 } from "./section3/page";
 import { Section4 } from "./section4/page";
@@ -33,8 +36,11 @@ import type {
   ChallengeData,
   ChallengeFileItem,
   ChallengeSolutionDraft,
+  ChallengeSubmissionRecord,
   LoadedAutoplayModel,
   SelectedDatasetRef,
+  SubmissionChip,
+  SubmissionStepItem,
 } from "./types";
 
 const DEFAULT_LEFT_RATIO = 42;
@@ -75,8 +81,16 @@ export function ChallengePage() {
   const [loadedAutoplayModel, setLoadedAutoplayModel] =
     useState<LoadedAutoplayModel | null>(null);
   const [isTraining, setIsTraining] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadingModelId, setLoadingModelId] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+
+  // Submissions & Section 1 tab control
+  const [submissions, setSubmissions] = useState<ChallengeSubmissionRecord[]>([]);
+  const [section1TabReq, setSection1TabReq] = useState<{
+    tab: Section1TabId;
+    nonce: number;
+  }>({ tab: "problem", nonce: 0 });
 
   const [leftRatio, setLeftRatio] = useState<number>(DEFAULT_LEFT_RATIO);
   const [leftTopRatio, setLeftTopRatio] = useState<number>(DEFAULT_LEFT_TOP_RATIO);
@@ -253,8 +267,216 @@ export function ChallengePage() {
     []
   );
 
+  // Subscribe to real-time challenge submission events via WebSocket
+  useEffect(() => {
+    const offStep = wsClient.on<{
+      job_id?: string;
+      id?: string;
+      status?: "active" | "done" | "error";
+      active?: string;
+      done?: string;
+      chips?: SubmissionChip[];
+    }>("challenge.submit.step", (msg) => {
+      const p = msg.payload;
+      if (!p?.job_id || !p?.id) return;
+      const jobId = p.job_id;
+
+      setSubmissions((prev) =>
+        prev.map((sub) => {
+          if (sub.jobId !== jobId) return sub;
+          const nextStep: SubmissionStepItem = {
+            id: p.id!,
+            status: p.status ?? "active",
+            active: p.active ?? "",
+            done: p.done ?? "",
+            chips: Array.isArray(p.chips) ? p.chips : [],
+          };
+          const exists = sub.steps.some((s) => s.id === nextStep.id);
+          const steps = exists
+            ? sub.steps.map((s) => (s.id === nextStep.id ? nextStep : s))
+            : [...sub.steps, nextStep];
+
+          // Extract per-run score immediately as soon as a run finishes
+          let scores = sub.scores;
+          if (nextStep.status === "done" && nextStep.id.startsWith("run_")) {
+            const runIndex = Number(nextStep.id.slice(4)) - 1;
+            const scoreChip = nextStep.chips.find((c) =>
+              c.label.startsWith("Score:")
+            );
+            const parsedScore = scoreChip
+              ? Number(scoreChip.label.replace("Score:", "").trim())
+              : NaN;
+            if (Number.isInteger(runIndex) && runIndex >= 0 && Number.isFinite(parsedScore)) {
+              scores = [...sub.scores];
+              scores[runIndex] = parsedScore;
+            }
+          }
+
+          return { ...sub, steps, scores };
+        })
+      );
+    });
+
+    const offCompleted = wsClient.on<{
+      job_id?: string;
+      file?: ChallengeFileItem;
+      scores?: number[];
+      avg_score?: number;
+      best_score?: number;
+      limiting?: string;
+      elapsed_ms?: number;
+    }>("challenge.submit.completed", (msg) => {
+      const p = msg.payload;
+      if (!p?.job_id) return;
+      setSubmissions((prev) =>
+        prev.map((sub) =>
+          sub.jobId === p.job_id
+            ? {
+                ...sub,
+                status: "done",
+                scores: Array.isArray(p.scores) ? p.scores : sub.scores,
+                avgScore: typeof p.avg_score === "number" ? p.avg_score : sub.avgScore,
+                bestScore: typeof p.best_score === "number" ? p.best_score : sub.bestScore,
+                limiting: p.limiting,
+                elapsedMs:
+                  typeof p.elapsed_ms === "number"
+                    ? p.elapsed_ms
+                    : Date.now() - sub.startedAt,
+                modelName: p.file?.display_name ?? sub.modelName,
+              }
+            : sub
+        )
+      );
+      if (p.file) {
+        const trainedFile = p.file;
+        setUserModels((prev) => [
+          trainedFile,
+          ...prev.filter((m) => m.id !== trainedFile.id),
+        ]);
+      }
+      setIsSubmitting(false);
+    });
+
+    const offFailed = wsClient.on<{ job_id?: string; detail?: string }>(
+      "challenge.submit.failed",
+      (msg) => {
+        const p = msg.payload;
+        if (!p?.job_id) return;
+        const detail = p.detail || "Submission failed";
+        setSubmissions((prev) =>
+          prev.map((sub) =>
+            sub.jobId === p.job_id
+              ? {
+                  ...sub,
+                  status: "error",
+                  error: detail,
+                  elapsedMs: Date.now() - sub.startedAt,
+                }
+              : sub
+          )
+        );
+        setActionNotice(detail);
+        setIsSubmitting(false);
+      }
+    );
+
+    return () => {
+      offStep();
+      offCompleted();
+      offFailed();
+    };
+  }, []);
+
   const handleRun = useCallback(() => {}, []);
-  const handleSubmit = useCallback(() => {}, []);
+
+  const handleSubmit = useCallback(async () => {
+    if (!challenge || !draft || isSubmitting || isTraining) return;
+    setActionNotice(null);
+
+    if (challenge.type === "immitation" && !selectedDataset) {
+      setActionNotice(
+        "Select or record a dataset first (click '+' in Datasets to record gameplay)."
+      );
+      return;
+    }
+
+    const featureSpecs = draftsToFeatureSpec(draft.features);
+    const featureNames = Object.keys(featureSpecs);
+    if (challenge.type === "immitation" && featureNames.length === 0) {
+      setActionNotice("Configure at least one feature before submitting.");
+      return;
+    }
+
+    const activeActions = Object.entries(draft.actions)
+      .filter(([, enabled]) => Boolean(enabled))
+      .map(([k]) => k);
+    if (activeActions.length === 0) {
+      setActionNotice("Enable at least one action before submitting.");
+      return;
+    }
+
+    const paramsTab = challenge.solution_template?.find(
+      (t) => t.type === "parameters"
+    );
+    const modelOpt = paramsTab?.options?.find(isModelOption);
+    const allowedModels = getAllowedModelChoices(challenge, modelOpt);
+    const chosenModel =
+      draft.selectedModel ||
+      allowedModels[0]?.value ||
+      (challenge.type === "immitation" ? "decision_tree_classifier" : "q_learning");
+
+    setIsSubmitting(true);
+    try {
+      await wsClient.connect();
+      const connectionId = wsClient.getConnectionId() ?? undefined;
+
+      const res = await submitChallenge(challenge._id, {
+        connection_id: connectionId,
+        dataset_id:
+          selectedDataset?.source === "user" ? selectedDataset.id : undefined,
+        test_dataset_index:
+          selectedDataset?.source === "test" ? selectedDataset.index : undefined,
+        model: chosenModel,
+        features: featureNames,
+        feature_specs: featureSpecs,
+        actions: activeActions,
+        params: draft.parameters,
+        game_settings: draft.gameConfig,
+      });
+
+      const resolvedLimits = resolveChallengeLimits(challenge);
+      const record: ChallengeSubmissionRecord = {
+        jobId: res.job_id,
+        status: "running",
+        playCount: res.play_count || resolvedLimits.playCount,
+        gameplayTimeLimitSec:
+          res.gameplay_time_limit || resolvedLimits.gameplayTimeLimitSec,
+        startedAt: Date.now(),
+        elapsedMs: 0,
+        steps: [
+          {
+            id: "prepare_model",
+            status: "active",
+            active: "Preparing and training model",
+            done: "Model ready",
+            chips: [],
+          },
+        ],
+        scores: [],
+      };
+
+      setSubmissions((prev) => [record, ...prev]);
+      setSection1TabReq((cur) => ({
+        tab: "submissions",
+        nonce: cur.nonce + 1,
+      }));
+    } catch (err) {
+      setActionNotice(
+        err instanceof Error ? err.message : "Failed to start submission"
+      );
+      setIsSubmitting(false);
+    }
+  }, [challenge, draft, isSubmitting, isTraining, selectedDataset]);
 
   const handleSelectModel = useCallback((modelId: string) => {
     setDraft((prev) => (prev ? selectChallengeModel(prev, modelId) : prev));
@@ -460,6 +682,7 @@ export function ChallengePage() {
       <ChallengeHeader
         loading={loading}
         isTraining={isTraining}
+        isSubmitting={isSubmitting}
         onRun={handleRun}
         onFlashTrain={handleFlashTrain}
         onSubmit={handleSubmit}
@@ -514,7 +737,13 @@ export function ChallengePage() {
                   : "flex-1 min-h-105 md:min-h-0 min-w-0 flex flex-col overflow-hidden"
               }
             >
-              <Section1 challenge={challenge} loading={loading} />
+              <Section1
+                challenge={challenge}
+                loading={loading}
+                submissions={submissions}
+                requestedTab={section1TabReq.tab}
+                tabNonce={section1TabReq.nonce}
+              />
             </div>
 
             {hasActiveStage && (

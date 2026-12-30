@@ -255,3 +255,54 @@ export async function trainChallengeImitation(
   syncGuestSession(payload);
   return payload;
 }
+
+export interface EvaluateChallengeBody {
+  connection_id?: string;
+  model_file_id?: string;
+  dataset_id?: string;
+  test_dataset_index?: number;
+  model?: string;
+  display_name?: string;
+  features?: string[];
+  feature_specs?: Record<string, unknown>;
+  states?: unknown;
+  rewards?: unknown;
+  actions?: string[];
+  params?: Record<string, unknown>;
+  game_settings?: Record<string, unknown>;
+}
+
+export interface SubmitChallengeResponse {
+  job_id: string;
+  play_count: number;
+  gameplay_time_limit: number;
+  training_time_limit: number;
+  user_id?: string;
+  token?: string;
+}
+
+export async function submitChallenge(
+  challengeId: string,
+  body: EvaluateChallengeBody
+): Promise<SubmitChallengeResponse> {
+  const res = await fetch(
+    apiUrl(`/api/challenges/${encodeURIComponent(challengeId)}/submit`),
+    {
+      method: "POST",
+      credentials: "include",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(body),
+    }
+  );
+
+  const payload = (await res.json().catch(() => null)) as
+    | (SubmitChallengeResponse & { detail?: string })
+    | null;
+
+  if (!res.ok || !payload?.job_id) {
+    throw new Error(payload?.detail || `Submission failed (${res.status})`);
+  }
+
+  syncGuestSession(payload);
+  return payload;
+}

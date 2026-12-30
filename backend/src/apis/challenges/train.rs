@@ -8,17 +8,20 @@ use chrono::Utc;
 use immitation_shared::Dataset;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use sqlx::PgPool;
 use tracing::error;
 
 use crate::app::AppState;
 use crate::db::challenge::{find_internal_by_identifier, ChallengeRow};
 use crate::db::challenge_file::{
-    find_challenge_file_internal, insert_challenge_file, NewChallengeFileParams,
+    find_challenge_file_internal, insert_challenge_file, ChallengeFilePublic,
+    NewChallengeFileParams,
 };
 use crate::middleware::auth::OptionalAuthUser;
 use crate::modules::datasets::csv::collect_distinct_actions;
 use crate::modules::datasets::features::apply_feature_specs;
 use crate::modules::training::imitation::{fit_imitation_model, ImitationAlgo};
+use crate::storage::r2::R2Client;
 use crate::utils::cookies::build_session_cookie;
 use crate::utils::guest_session::resolve_or_create_guest_user;
 use crate::utils::id::generate_file_id;
@@ -26,7 +29,7 @@ use crate::utils::storage_key::make_r2_key;
 
 const MODEL_URL_TTL_SECONDS: u64 = 300;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct TrainChallengeImitationBody {
     pub dataset_id: Option<String>,
     pub test_dataset_index: Option<usize>,
@@ -41,6 +44,14 @@ pub struct TrainChallengeImitationBody {
     pub game_settings: Option<Value>,
 }
 
+pub struct TrainedChallengeArtifact {
+    pub file: ChallengeFilePublic,
+    pub model_config: Value,
+    pub model_bytes: Vec<u8>,
+    pub signed_url: String,
+    pub metrics: Value,
+}
+
 fn is_model_allowed_by_challenge(challenge: &ChallengeRow, algo: ImitationAlgo) -> bool {
     let Some(arr) = challenge.models.as_array() else {
         return true;
@@ -52,6 +63,274 @@ fn is_model_allowed_by_challenge(challenge: &ChallengeRow, algo: ImitationAlgo) 
         .filter_map(Value::as_str)
         .filter_map(ImitationAlgo::parse)
         .any(|allowed| allowed == algo)
+}
+
+/// Loads the requested dataset, evaluates `feature_specs`, fits an imitation classifier,
+/// exports ONNX bytes, uploads to R2, and persists the record in `challenge_files`.
+pub async fn train_and_persist_imitation(
+    db: &PgPool,
+    r2: &R2Client,
+    challenge: &ChallengeRow,
+    user_id: &str,
+    body: &TrainChallengeImitationBody,
+) -> Result<TrainedChallengeArtifact, (StatusCode, String)> {
+    let raw_model = body
+        .model
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            challenge
+                .models
+                .as_array()
+                .and_then(|arr| arr.first())
+                .and_then(Value::as_str)
+        })
+        .unwrap_or("decision-tree");
+
+    let algo = ImitationAlgo::parse(raw_model).ok_or_else(|| {
+        (
+            StatusCode::BAD_REQUEST,
+            format!("Unsupported imitation model '{raw_model}'"),
+        )
+    })?;
+
+    if !is_model_allowed_by_challenge(challenge, algo) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            format!("Model '{raw_model}' is not allowed for this challenge"),
+        ));
+    }
+
+    let mut source_dataset_id: Option<String> = None;
+    let raw_dataset = if let Some(ds_id) = body
+        .dataset_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let ds_row = find_challenge_file_internal(db, &challenge.id, ds_id, user_id)
+            .await
+            .map_err(|err| {
+                error!("error @apis/challenges/train dataset lookup: {}", err);
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "Internal server error".to_string(),
+                )
+            })?
+            .filter(|r| r.file_type == "dataset")
+            .ok_or_else(|| {
+                (
+                    StatusCode::NOT_FOUND,
+                    "Selected dataset not found".to_string(),
+                )
+            })?;
+
+        source_dataset_id = Some(ds_row.id.clone());
+        let bytes = r2.get_bytes(&ds_row.key).await.map_err(|err| {
+            error!("error @apis/challenges/train r2 get dataset: {}", err);
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to download dataset from storage".to_string(),
+            )
+        })?;
+        let csv_str = String::from_utf8(bytes).map_err(|_| {
+            (
+                StatusCode::BAD_REQUEST,
+                "Dataset file is not valid UTF-8 CSV".to_string(),
+            )
+        })?;
+        Dataset::from_csv(&csv_str, None, None).map_err(|e| (StatusCode::BAD_REQUEST, e))?
+    } else if let Some(idx) = body.test_dataset_index {
+        let test_arr = challenge.test_datasets.as_array().ok_or_else(|| {
+            (
+                StatusCode::BAD_REQUEST,
+                "Challenge has no test datasets".to_string(),
+            )
+        })?;
+        let entry = test_arr
+            .get(idx)
+            .and_then(Value::as_object)
+            .ok_or_else(|| {
+                (
+                    StatusCode::NOT_FOUND,
+                    "Selected test dataset not found".to_string(),
+                )
+            })?;
+        let key = entry
+            .get("key")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .unwrap_or("");
+        if key.is_empty() {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                "Selected test dataset has no recording uploaded yet. Record a dataset with '+' in Datasets.".to_string(),
+            ));
+        }
+        let bytes = r2.get_bytes(key).await.map_err(|err| {
+            error!("error @apis/challenges/train r2 get test dataset: {}", err);
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to load test dataset".to_string(),
+            )
+        })?;
+        let csv_str = String::from_utf8(bytes).map_err(|_| {
+            (
+                StatusCode::BAD_REQUEST,
+                "Test dataset is not valid UTF-8 CSV".to_string(),
+            )
+        })?;
+        Dataset::from_csv(&csv_str, None, None).map_err(|e| (StatusCode::BAD_REQUEST, e))?
+    } else if let Some(ref csv_raw) = body.csv {
+        Dataset::from_csv(csv_raw, None, None).map_err(|e| (StatusCode::BAD_REQUEST, e))?
+    } else if let Some(ref samples_val) = body.samples {
+        Dataset::from_json_value(samples_val).map_err(|e| (StatusCode::BAD_REQUEST, e))?
+    } else {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Select a recorded dataset first (click '+' in Datasets to record gameplay)".to_string(),
+        ));
+    };
+
+    let mut dataset = apply_feature_specs(
+        raw_dataset,
+        body.feature_specs.as_ref(),
+        body.features.as_deref(),
+        &challenge.variables,
+    )
+    .map_err(|msg| (StatusCode::BAD_REQUEST, msg))?;
+
+    if let Some(ref allowed_actions) = body.actions {
+        if !allowed_actions.is_empty() {
+            dataset
+                .samples
+                .retain(|s| allowed_actions.iter().any(|a| a == &s.action));
+        }
+    }
+
+    if dataset.samples.is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "No valid samples remain after applying selected actions".to_string(),
+        ));
+    }
+    if dataset.features.is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Configure at least one feature before training".to_string(),
+        ));
+    }
+
+    let distinct_actions = collect_distinct_actions(&dataset);
+
+    let fit_out = fit_imitation_model(
+        algo,
+        dataset.clone(),
+        body.params.clone(),
+        distinct_actions.clone(),
+    )
+    .await
+    .map_err(|msg| (StatusCode::BAD_REQUEST, msg))?;
+
+    let trained_model = fit_out.model;
+    let metrics = fit_out.metrics;
+    let elapsed_ms = fit_out.elapsed.as_millis();
+
+    let model_bytes = trained_model.export_onnx().map_err(|err| {
+        error!("error @apis/challenges/train onnx export: {}", err);
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Failed to export trained model to ONNX: {err}"),
+        )
+    })?;
+
+    let model_id = generate_file_id();
+    let category = format!("challenges/{}/models", challenge.id);
+    let target_key = make_r2_key(
+        user_id,
+        &challenge.game,
+        &category,
+        &format!("{model_id}.onnx"),
+    );
+
+    let model_r2_key = r2
+        .put_bytes(&target_key, model_bytes.clone(), "application/octet-stream")
+        .await
+        .map_err(|err| {
+            error!("error @apis/challenges/train r2 put model: {}", err);
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to save trained model to storage".to_string(),
+            )
+        })?;
+
+    let now_ts = Utc::now().timestamp();
+    let display_name = body
+        .display_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.chars().take(128).collect::<String>())
+        .unwrap_or_else(|| format!("{}_{now_ts}", algo.model_type()));
+
+    let metrics_json =
+        trained_model.metrics_json(metrics.accuracy, metrics.samples, Some(elapsed_ms));
+    let model_config = json!({
+        "model": algo.slug(),
+        "modelType": algo.model_type(),
+        "learningType": "imitation",
+        "format": "onnx",
+        "datasetId": source_dataset_id,
+        "params": trained_model.params_json(),
+        "classes": trained_model.classes(),
+        "encoder": trained_model.encoder_json(),
+        "features": dataset.features,
+        "featureSpecs": body.feature_specs,
+        "actions": distinct_actions,
+        "gameSettings": body.game_settings,
+        "metrics": metrics_json,
+    });
+
+    let inserted = insert_challenge_file(
+        db,
+        NewChallengeFileParams {
+            id: model_id,
+            challenge_id: challenge.id.clone(),
+            user_id: user_id.to_string(),
+            display_name,
+            game: challenge.game.clone(),
+            file_type: "model".to_string(),
+            config: model_config.clone(),
+            key: model_r2_key.clone(),
+        },
+    )
+    .await
+    .map_err(|err| {
+        error!("error @apis/challenges/train db insert: {}", err);
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Failed to save trained model record".to_string(),
+        )
+    });
+
+    let inserted = match inserted {
+        Ok(f) => f,
+        Err(e) => {
+            let _ = r2.delete_object(&model_r2_key).await;
+            return Err(e);
+        }
+    };
+
+    let signed_url = r2.create_presigned_get_url(&model_r2_key, MODEL_URL_TTL_SECONDS);
+
+    Ok(TrainedChallengeArtifact {
+        file: inserted,
+        model_config,
+        model_bytes,
+        signed_url,
+        metrics: metrics_json,
+    })
 }
 
 /// `POST /api/challenges/{id}/train`
@@ -97,34 +376,6 @@ pub async fn train_challenge_model(
         );
     }
 
-    let raw_model = body
-        .model
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .or_else(|| {
-            challenge
-                .models
-                .as_array()
-                .and_then(|arr| arr.first())
-                .and_then(Value::as_str)
-        })
-        .unwrap_or("decision-tree");
-
-    let Some(algo) = ImitationAlgo::parse(raw_model) else {
-        return err_res(
-            StatusCode::BAD_REQUEST,
-            &format!("Unsupported imitation model '{raw_model}'"),
-        );
-    };
-
-    if !is_model_allowed_by_challenge(&challenge, algo) {
-        return err_res(
-            StatusCode::BAD_REQUEST,
-            &format!("Model '{raw_model}' is not allowed for this challenge"),
-        );
-    }
-
     let session = match resolve_or_create_guest_user(
         db,
         &state.config.jwt_secret,
@@ -139,230 +390,10 @@ pub async fn train_challenge_model(
         }
     };
 
-    let mut source_dataset_id: Option<String> = None;
-    let raw_dataset = if let Some(ds_id) = body
-        .dataset_id
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        let ds_row =
-            match find_challenge_file_internal(db, &challenge.id, ds_id, &session.user_id).await {
-                Ok(Some(r)) if r.file_type == "dataset" => r,
-                Ok(_) => return err_res(StatusCode::NOT_FOUND, "Selected dataset not found"),
-                Err(err) => {
-                    error!("error @apis/challenges/train dataset lookup: {}", err);
-                    return err_res(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error");
-                }
-            };
-        source_dataset_id = Some(ds_row.id.clone());
-        let bytes = match r2.get_bytes(&ds_row.key).await {
-            Ok(b) => b,
-            Err(err) => {
-                error!("error @apis/challenges/train r2 get dataset: {}", err);
-                return err_res(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "Failed to download dataset from storage",
-                );
-            }
-        };
-        let csv_str = match String::from_utf8(bytes) {
-            Ok(s) => s,
-            Err(_) => return err_res(StatusCode::BAD_REQUEST, "Dataset file is not valid UTF-8 CSV"),
-        };
-        match Dataset::from_csv(&csv_str, None, None) {
-            Ok(ds) => ds,
-            Err(e) => return err_res(StatusCode::BAD_REQUEST, &e),
-        }
-    } else if let Some(idx) = body.test_dataset_index {
-        let Some(test_arr) = challenge.test_datasets.as_array() else {
-            return err_res(StatusCode::BAD_REQUEST, "Challenge has no test datasets");
-        };
-        let Some(entry) = test_arr.get(idx).and_then(Value::as_object) else {
-            return err_res(StatusCode::NOT_FOUND, "Selected test dataset not found");
-        };
-        let key = entry
-            .get("key")
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .unwrap_or("");
-        if key.is_empty() {
-            return err_res(
-                StatusCode::BAD_REQUEST,
-                "Selected test dataset has no recording uploaded yet. Record a dataset with '+' in Datasets.",
-            );
-        }
-        let bytes = match r2.get_bytes(key).await {
-            Ok(b) => b,
-            Err(err) => {
-                error!("error @apis/challenges/train r2 get test dataset: {}", err);
-                return err_res(StatusCode::INTERNAL_SERVER_ERROR, "Failed to load test dataset");
-            }
-        };
-        let csv_str = match String::from_utf8(bytes) {
-            Ok(s) => s,
-            Err(_) => {
-                return err_res(StatusCode::BAD_REQUEST, "Test dataset is not valid UTF-8 CSV")
-            }
-        };
-        match Dataset::from_csv(&csv_str, None, None) {
-            Ok(ds) => ds,
-            Err(e) => return err_res(StatusCode::BAD_REQUEST, &e),
-        }
-    } else if let Some(ref csv_raw) = body.csv {
-        match Dataset::from_csv(csv_raw, None, None) {
-            Ok(ds) => ds,
-            Err(e) => return err_res(StatusCode::BAD_REQUEST, &e),
-        }
-    } else if let Some(ref samples_val) = body.samples {
-        match Dataset::from_json_value(samples_val) {
-            Ok(ds) => ds,
-            Err(e) => return err_res(StatusCode::BAD_REQUEST, &e),
-        }
-    } else {
-        return err_res(
-            StatusCode::BAD_REQUEST,
-            "Select a recorded dataset first (click '+' in Datasets to record gameplay)",
-        );
+    let trained = match train_and_persist_imitation(db, r2, &challenge, &session.user_id, &body).await {
+        Ok(t) => t,
+        Err((status, msg)) => return err_res(status, &msg),
     };
-
-    let mut dataset = match apply_feature_specs(
-        raw_dataset,
-        body.feature_specs.as_ref(),
-        body.features.as_deref(),
-        &challenge.variables,
-    ) {
-        Ok(ds) => ds,
-        Err(msg) => return err_res(StatusCode::BAD_REQUEST, &msg),
-    };
-
-    if let Some(ref allowed_actions) = body.actions {
-        if !allowed_actions.is_empty() {
-            dataset
-                .samples
-                .retain(|s| allowed_actions.iter().any(|a| a == &s.action));
-        }
-    }
-
-    if dataset.samples.is_empty() {
-        return err_res(
-            StatusCode::BAD_REQUEST,
-            "No valid samples remain after applying selected actions",
-        );
-    }
-    if dataset.features.is_empty() {
-        return err_res(
-            StatusCode::BAD_REQUEST,
-            "Configure at least one feature before training",
-        );
-    }
-
-    let distinct_actions = collect_distinct_actions(&dataset);
-
-    let fit_out = match fit_imitation_model(
-        algo,
-        dataset.clone(),
-        body.params.clone(),
-        distinct_actions.clone(),
-    )
-    .await
-    {
-        Ok(out) => out,
-        Err(msg) => return err_res(StatusCode::BAD_REQUEST, &msg),
-    };
-
-    let trained_model = fit_out.model;
-    let metrics = fit_out.metrics;
-    let elapsed_ms = fit_out.elapsed.as_millis();
-
-    let model_bytes = match trained_model.export_onnx() {
-        Ok(b) => b,
-        Err(err) => {
-            error!("error @apis/challenges/train onnx export: {}", err);
-            return err_res(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                &format!("Failed to export trained model to ONNX: {err}"),
-            );
-        }
-    };
-
-    let model_id = generate_file_id();
-    let category = format!("challenges/{}/models", challenge.id);
-    let target_key = make_r2_key(
-        &session.user_id,
-        &challenge.game,
-        &category,
-        &format!("{model_id}.onnx"),
-    );
-
-    let model_r2_key = match r2
-        .put_bytes(&target_key, model_bytes, "application/octet-stream")
-        .await
-    {
-        Ok(k) => k,
-        Err(err) => {
-            error!("error @apis/challenges/train r2 put model: {}", err);
-            return err_res(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "Failed to save trained model to storage",
-            );
-        }
-    };
-
-    let now_ts = Utc::now().timestamp();
-    let display_name = body
-        .display_name
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(|s| s.chars().take(128).collect::<String>())
-        .unwrap_or_else(|| format!("{}_{now_ts}", algo.model_type()));
-
-    let metrics_json =
-        trained_model.metrics_json(metrics.accuracy, metrics.samples, Some(elapsed_ms));
-    let model_config = json!({
-        "model": algo.slug(),
-        "modelType": algo.model_type(),
-        "learningType": "imitation",
-        "format": "onnx",
-        "datasetId": source_dataset_id,
-        "params": trained_model.params_json(),
-        "classes": trained_model.classes(),
-        "encoder": trained_model.encoder_json(),
-        "features": dataset.features,
-        "featureSpecs": body.feature_specs,
-        "actions": distinct_actions,
-        "gameSettings": body.game_settings,
-        "metrics": metrics_json,
-    });
-
-    let inserted = match insert_challenge_file(
-        db,
-        NewChallengeFileParams {
-            id: model_id,
-            challenge_id: challenge.id,
-            user_id: session.user_id.clone(),
-            display_name,
-            game: challenge.game,
-            file_type: "model".to_string(),
-            config: model_config,
-            key: model_r2_key.clone(),
-        },
-    )
-    .await
-    {
-        Ok(f) => f,
-        Err(err) => {
-            error!("error @apis/challenges/train db insert: {}", err);
-            let _ = r2.delete_object(&model_r2_key).await;
-            return err_res(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "Failed to save trained model record",
-            );
-        }
-    };
-
-    let signed_url = r2.create_presigned_get_url(&model_r2_key, MODEL_URL_TTL_SECONDS);
 
     let mut out_headers = HeaderMap::new();
     if let Some(ref tok) = session.token {
@@ -370,10 +401,10 @@ pub async fn train_challenge_model(
     }
 
     let mut payload = json!({
-        "file": inserted,
-        "url": signed_url,
+        "file": trained.file,
+        "url": trained.signed_url,
         "expires_in": MODEL_URL_TTL_SECONDS,
-        "metrics": metrics_json,
+        "metrics": trained.metrics,
         "user_id": session.user_id,
     });
     if let (Some(tok), Some(obj)) = (session.token, payload.as_object_mut()) {

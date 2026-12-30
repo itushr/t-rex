@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::game_registry::{GameBlueprint, build_headless_game, resolve_blueprint};
 use super::model_registry::{MAX_ACTION_LEN, MAX_ACTIONS, MAX_POLICY_BYTES, build_isolated_model};
-use super::{LimitingReason, SimulationError, SimulationLimits, SimulationResult};
+use super::{LimitingReason, SimulationError, SimulationEvent, SimulationLimits, SimulationResult};
 
 const MAX_CONFIG_JSON_DEPTH: usize = 16;
 const MAX_STATE_ENTRIES: usize = 64;
@@ -36,7 +36,7 @@ pub async fn run_isolated_simulation(
     input: IsolatedSimInput,
 ) -> Result<SimulationResult, SimulationError> {
     tokio::task::spawn_blocking(move || {
-        let guarded = panic::catch_unwind(AssertUnwindSafe(|| execute_sandboxed(input)));
+        let guarded = panic::catch_unwind(AssertUnwindSafe(|| execute_sandboxed(input, None)));
         match guarded {
             Ok(res) => res,
             Err(_) => Err(SimulationError::Internal(
@@ -48,7 +48,29 @@ pub async fn run_isolated_simulation(
     .map_err(|_| SimulationError::Internal("Simulation worker failed to complete".into()))?
 }
 
-fn execute_sandboxed(input: IsolatedSimInput) -> Result<SimulationResult, SimulationError> {
+/// Runs the isolated simulation and invokes `on_event` whenever an episode starts or finishes.
+pub async fn run_isolated_simulation_with_events(
+    input: IsolatedSimInput,
+    on_event: Box<dyn FnMut(SimulationEvent) + Send>,
+) -> Result<SimulationResult, SimulationError> {
+    tokio::task::spawn_blocking(move || {
+        let guarded =
+            panic::catch_unwind(AssertUnwindSafe(|| execute_sandboxed(input, Some(on_event))));
+        match guarded {
+            Ok(res) => res,
+            Err(_) => Err(SimulationError::Internal(
+                "Simulation terminated unexpectedly".into(),
+            )),
+        }
+    })
+    .await
+    .map_err(|_| SimulationError::Internal("Simulation worker failed to complete".into()))?
+}
+
+fn execute_sandboxed(
+    input: IsolatedSimInput,
+    on_event: Option<Box<dyn FnMut(SimulationEvent) + Send>>,
+) -> Result<SimulationResult, SimulationError> {
     if input.limits.episodes_limit == 0 {
         return Err(SimulationError::BadRequest(
             "episodes_limit must be at least 1".into(),
@@ -88,6 +110,7 @@ fn execute_sandboxed(input: IsolatedSimInput) -> Result<SimulationResult, Simula
         &actions,
         tick_ms,
         input.limits,
+        on_event,
     ))
 }
 
@@ -98,21 +121,38 @@ fn run_loop(
     actions: &[String],
     tick_ms: f64,
     limits: SimulationLimits,
+    mut on_event: Option<Box<dyn FnMut(SimulationEvent) + Send>>,
 ) -> SimulationResult {
     let tick_secs = tick_ms / 1000.0;
-    let mut scores: Vec<u32> = Vec::with_capacity(limits.episodes_limit.min(1024));
+    let total = limits.episodes_limit;
+    let mut scores: Vec<u32> = Vec::with_capacity(total.min(1024));
     let mut total_steps: u64 = 0;
+    let mut any_timed_out = false;
 
     // Timer strictly measures simulation/autoplaying time (excludes DB & R2 fetch and setup).
-    let deadline = Instant::now() + limits.time_limit;
+    let global_deadline = Instant::now() + limits.time_limit;
 
-    for episode_idx in 0..limits.episodes_limit {
-        if episode_idx > 0 && Instant::now() >= deadline {
+    for episode_idx in 0..total {
+        if !limits.per_episode_time_limit && episode_idx > 0 && Instant::now() >= global_deadline {
             return SimulationResult {
                 limiting: LimitingReason::Time,
                 scores,
             };
         }
+
+        if let Some(cb) = on_event.as_deref_mut() {
+            cb(SimulationEvent::EpisodeStarted {
+                episode: episode_idx + 1,
+                total,
+            });
+        }
+
+        let ep_start = Instant::now();
+        let ep_deadline = if limits.per_episode_time_limit {
+            ep_start + limits.time_limit
+        } else {
+            global_deadline
+        };
 
         if episode_idx == 0 {
             game.start();
@@ -125,7 +165,7 @@ fn run_loop(
         let mut timed_out = false;
 
         while game.status() == GameStatus::Playing {
-            if total_steps % DEADLINE_CHECK_STRIDE == 0 && Instant::now() >= deadline {
+            if total_steps % DEADLINE_CHECK_STRIDE == 0 && Instant::now() >= ep_deadline {
                 timed_out = true;
                 break;
             }
@@ -154,21 +194,49 @@ fn run_loop(
 
         let _ = game.drain_events();
 
+        let ep_elapsed_ms = ep_start.elapsed().as_millis() as u64;
+        let ep_score = extract_score(&game.observations());
+
         if timed_out {
-            if episode_steps > 0 {
-                scores.push(extract_score(&game.observations()));
+            any_timed_out = true;
+            if !limits.per_episode_time_limit {
+                if episode_steps > 0 {
+                    scores.push(ep_score);
+                }
+                if let Some(cb) = on_event.as_deref_mut() {
+                    cb(SimulationEvent::EpisodeFinished {
+                        episode: episode_idx + 1,
+                        total,
+                        score: ep_score,
+                        timed_out: true,
+                        elapsed_ms: ep_elapsed_ms,
+                    });
+                }
+                return SimulationResult {
+                    limiting: LimitingReason::Time,
+                    scores,
+                };
             }
-            return SimulationResult {
-                limiting: LimitingReason::Time,
-                scores,
-            };
         }
 
-        scores.push(extract_score(&game.observations()));
+        scores.push(ep_score);
+        if let Some(cb) = on_event.as_deref_mut() {
+            cb(SimulationEvent::EpisodeFinished {
+                episode: episode_idx + 1,
+                total,
+                score: ep_score,
+                timed_out,
+                elapsed_ms: ep_elapsed_ms,
+            });
+        }
     }
 
     SimulationResult {
-        limiting: LimitingReason::Episode,
+        limiting: if any_timed_out {
+            LimitingReason::Time
+        } else {
+            LimitingReason::Episode
+        },
         scores,
     }
 }
@@ -514,6 +582,7 @@ mod tests {
             limits: SimulationLimits {
                 time_limit: Duration::from_secs(5),
                 episodes_limit: 3,
+                per_episode_time_limit: false,
             },
             seed: Some(42),
         };
@@ -551,6 +620,7 @@ mod tests {
             limits: SimulationLimits {
                 time_limit: Duration::from_millis(40),
                 episodes_limit: 1,
+                per_episode_time_limit: false,
             },
             seed: Some(7),
         };
@@ -574,6 +644,7 @@ mod tests {
             limits: SimulationLimits {
                 time_limit: Duration::from_secs(1),
                 episodes_limit: 1,
+                per_episode_time_limit: false,
             },
             seed: Some(1),
         };
@@ -591,6 +662,7 @@ mod tests {
             limits: SimulationLimits {
                 time_limit: Duration::from_secs(1),
                 episodes_limit: 1,
+                per_episode_time_limit: false,
             },
             seed: Some(1),
         };
@@ -607,6 +679,7 @@ mod tests {
             limits: SimulationLimits {
                 time_limit: Duration::from_secs(1),
                 episodes_limit: 1,
+                per_episode_time_limit: false,
             },
             seed: Some(1),
         };
@@ -622,6 +695,7 @@ mod tests {
             limits: SimulationLimits {
                 time_limit: Duration::from_secs(1),
                 episodes_limit: 1,
+                per_episode_time_limit: false,
             },
             seed: Some(1),
         };
@@ -660,6 +734,7 @@ mod tests {
             limits: SimulationLimits {
                 time_limit: Duration::from_secs(5),
                 episodes_limit: 2,
+                per_episode_time_limit: false,
             },
             seed: Some(13),
         })
@@ -709,6 +784,7 @@ time_to_impact,obstacle1_type,jumping,action
             limits: SimulationLimits {
                 time_limit: Duration::from_secs(5),
                 episodes_limit: 2,
+                per_episode_time_limit: false,
             },
             seed: Some(17),
         })
@@ -746,6 +822,7 @@ time_to_impact,obstacle1_type,jumping,action
             limits: SimulationLimits {
                 time_limit: Duration::from_secs(5),
                 episodes_limit: 1,
+                per_episode_time_limit: false,
             },
             seed: Some(21),
         })
