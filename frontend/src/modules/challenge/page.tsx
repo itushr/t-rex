@@ -14,6 +14,7 @@ import {
   fetchChallengeById,
   fetchChallengeFileDownload,
   fetchChallengeFiles,
+  runChallengeTest,
   submitChallenge,
   trainChallengeImitation,
 } from "./challengeApi";
@@ -28,7 +29,7 @@ import { ResizeHandle } from "./components/ResizeHandle";
 import { ChallengeHeader } from "./header/page";
 import { Section1, type Section1TabId } from "./section1/page";
 import { Section2 } from "./section2/page";
-import { Section3 } from "./section3/page";
+import { Section3, type Section3TabId } from "./section3/page";
 import { Section4 } from "./section4/page";
 import { Section5 } from "./section5/page";
 import { Section6 } from "./section6/page";
@@ -37,6 +38,7 @@ import type {
   ChallengeFileItem,
   ChallengeSolutionDraft,
   ChallengeSubmissionRecord,
+  ChallengeTestResult,
   LoadedAutoplayModel,
   SelectedDatasetRef,
   SubmissionChip,
@@ -81,9 +83,18 @@ export function ChallengePage() {
   const [loadedAutoplayModel, setLoadedAutoplayModel] =
     useState<LoadedAutoplayModel | null>(null);
   const [isTraining, setIsTraining] = useState(false);
+  const [isTesting, setIsTesting] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadingModelId, setLoadingModelId] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+
+  // Test result & Section 3 tab control
+  const [testResult, setTestResult] = useState<ChallengeTestResult | null>(null);
+  const [testError, setTestError] = useState<string | null>(null);
+  const [section3TabReq, setSection3TabReq] = useState<{
+    tab: Section3TabId;
+    nonce: number;
+  }>({ tab: "datasets", nonce: 0 });
 
   // Submissions & Section 1 tab control
   const [submissions, setSubmissions] = useState<ChallengeSubmissionRecord[]>([]);
@@ -387,7 +398,84 @@ export function ChallengePage() {
     };
   }, []);
 
-  const handleRun = useCallback(() => {}, []);
+  const handleRun = useCallback(async () => {
+    if (!challenge || !draft || isTesting || isTraining || isSubmitting) return;
+    setActionNotice(null);
+    setTestError(null);
+
+    if (challenge.type === "immitation" && !selectedDataset) {
+      setActionNotice(
+        "Select or record a dataset first (click '+' in Datasets to record gameplay)."
+      );
+      return;
+    }
+
+    const featureSpecs = draftsToFeatureSpec(draft.features);
+    const featureNames = Object.keys(featureSpecs);
+    if (challenge.type === "immitation" && featureNames.length === 0) {
+      setActionNotice("Configure at least one feature before running a test.");
+      return;
+    }
+
+    const activeActions = Object.entries(draft.actions)
+      .filter(([, enabled]) => Boolean(enabled))
+      .map(([k]) => k);
+    if (activeActions.length === 0) {
+      setActionNotice("Enable at least one action before running a test.");
+      return;
+    }
+
+    const paramsTab = challenge.solution_template?.find(
+      (t) => t.type === "parameters"
+    );
+    const modelOpt = paramsTab?.options?.find(isModelOption);
+    const allowedModels = getAllowedModelChoices(challenge, modelOpt);
+    const chosenModel =
+      draft.selectedModel ||
+      allowedModels[0]?.value ||
+      (challenge.type === "immitation" ? "decision_tree_classifier" : "q_learning");
+
+    setIsTesting(true);
+    setSection3TabReq((cur) => ({
+      tab: "test_results",
+      nonce: cur.nonce + 1,
+    }));
+
+    try {
+      const res = await runChallengeTest(challenge._id, {
+        dataset_id:
+          selectedDataset?.source === "user" ? selectedDataset.id : undefined,
+        test_dataset_index:
+          selectedDataset?.source === "test" ? selectedDataset.index : undefined,
+        model: chosenModel,
+        features: featureNames,
+        feature_specs: featureSpecs,
+        actions: activeActions,
+        params: draft.parameters,
+        game_settings: draft.gameConfig,
+      });
+
+      setUserModels((prev) => [
+        res.file,
+        ...prev.filter((f) => f.id !== res.file.id),
+      ]);
+      setTestResult({
+        score: res.score,
+        scores: res.scores,
+        limiting: res.limiting,
+        elapsedMs: res.elapsed_ms,
+        gameplayTimeLimitSec: res.gameplay_time_limit,
+        file: res.file,
+        url: res.url,
+        metrics: res.metrics,
+        createdAt: Date.now(),
+      });
+    } catch (err) {
+      setTestError(err instanceof Error ? err.message : "Test run failed");
+    } finally {
+      setIsTesting(false);
+    }
+  }, [challenge, draft, isTesting, isTraining, isSubmitting, selectedDataset]);
 
   const handleSubmit = useCallback(async () => {
     if (!challenge || !draft || isSubmitting || isTraining) return;
@@ -682,6 +770,7 @@ export function ChallengePage() {
       <ChallengeHeader
         loading={loading}
         isTraining={isTraining}
+        isTesting={isTesting}
         isSubmitting={isSubmitting}
         onRun={handleRun}
         onFlashTrain={handleFlashTrain}
@@ -838,6 +927,11 @@ export function ChallengePage() {
                 userModels={userModels}
                 selectedDataset={selectedDataset}
                 loadingModelId={loadingModelId}
+                testResult={testResult}
+                isTesting={isTesting}
+                testError={testError}
+                requestedTab={section3TabReq.tab}
+                tabNonce={section3TabReq.nonce}
                 onSelectDataset={setSelectedDataset}
                 onAddDataset={handleOpenRecorder}
                 onDeleteFile={handleDeleteFile}

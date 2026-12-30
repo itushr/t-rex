@@ -306,3 +306,42 @@ export async function submitChallenge(
   syncGuestSession(payload);
   return payload;
 }
+
+export interface RunChallengeTestResponse {
+  file: ChallengeFileItem;
+  url: string;
+  metrics?: Record<string, unknown>;
+  score: number;
+  scores: number[];
+  limiting: string;
+  gameplay_time_limit: number;
+  elapsed_ms: number;
+  user_id?: string;
+  token?: string;
+}
+
+export async function runChallengeTest(
+  challengeId: string,
+  body: EvaluateChallengeBody
+): Promise<RunChallengeTestResponse> {
+  const res = await fetch(
+    apiUrl(`/api/challenges/${encodeURIComponent(challengeId)}/test`),
+    {
+      method: "POST",
+      credentials: "include",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(body),
+    }
+  );
+
+  const payload = (await res.json().catch(() => null)) as
+    | (RunChallengeTestResponse & { detail?: string })
+    | null;
+
+  if (!res.ok || !payload?.file) {
+    throw new Error(payload?.detail || `Test run failed (${res.status})`);
+  }
+
+  syncGuestSession(payload);
+  return payload;
+}

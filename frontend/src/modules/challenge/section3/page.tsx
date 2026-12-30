@@ -5,13 +5,14 @@ import { SkeletonBlock } from "../components/SkeletonBlock";
 import type {
   ChallengeData,
   ChallengeFileItem,
+  ChallengeTestResult,
   SelectedDatasetRef,
 } from "../types";
 import { DatasetsTab } from "./DatasetsTab";
 import { ModelsTab } from "./ModelsTab";
 import { TestResultsTab } from "./TestResultsTab";
 
-type Section3TabId = "datasets" | "models" | "test_results";
+export type Section3TabId = "datasets" | "models" | "test_results";
 
 interface Section3Props {
   challenge: ChallengeData | null;
@@ -21,6 +22,11 @@ interface Section3Props {
   userModels: ChallengeFileItem[];
   selectedDataset: SelectedDatasetRef | null;
   loadingModelId: string | null;
+  testResult: ChallengeTestResult | null;
+  isTesting: boolean;
+  testError: string | null;
+  requestedTab?: Section3TabId;
+  tabNonce?: number;
   onSelectDataset: (next: SelectedDatasetRef) => void;
   onAddDataset: () => void;
   onDeleteFile: (fileId: string, type: "dataset" | "model") => void;
@@ -51,6 +57,11 @@ export function Section3({
   userModels,
   selectedDataset,
   loadingModelId,
+  testResult,
+  isTesting,
+  testError,
+  requestedTab,
+  tabNonce,
   onSelectDataset,
   onAddDataset,
   onDeleteFile,
@@ -77,6 +88,12 @@ export function Section3({
       setActiveTab((cur) => (cur === "datasets" ? "models" : cur));
     }
   }, [challenge]);
+
+  useEffect(() => {
+    if (requestedTab) {
+      setActiveTab(requestedTab);
+    }
+  }, [requestedTab, tabNonce]);
 
   return (
     <PaneCard className="h-full">
@@ -114,7 +131,14 @@ export function Section3({
                 onDeleteModel={(id) => onDeleteFile(id, "model")}
               />
             )}
-            {activeTab === "test_results" && <TestResultsTab />}
+            {activeTab === "test_results" && (
+              <TestResultsTab
+                result={testResult}
+                isTesting={isTesting}
+                error={testError}
+                onPlayResult={onRunTrainedModel}
+              />
+            )}
           </div>
         )}
       </div>

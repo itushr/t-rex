@@ -18,7 +18,8 @@ use crate::db::challenge_file::find_challenge_file_internal;
 use crate::middleware::auth::OptionalAuthUser;
 use crate::modules::challenges::ChallengeExecutionLimits;
 use crate::modules::simulation::autoplay::{
-    simulate_artifact_with_events, SimulationError, SimulationEvent, SimulationLimits,
+    simulate_artifact, simulate_artifact_with_events, SimulationError, SimulationEvent,
+    SimulationLimits,
 };
 use crate::utils::cookies::build_session_cookie;
 use crate::utils::guest_session::resolve_or_create_guest_user;
@@ -103,6 +104,124 @@ fn sim_err_msg(err: SimulationError) -> String {
         | SimulationError::Unsupported(m)
         | SimulationError::Internal(m) => m,
     }
+}
+
+/// `POST /api/challenges/{id}/test`
+/// Trains a model from the challenge configuration, simulates 1 gameplay constrained by
+/// `gameplay_time_limit`, and returns the resulting score & model metadata.
+pub async fn run_test_challenge(
+    State(state): State<AppState>,
+    auth: OptionalAuthUser,
+    headers: HeaderMap,
+    Path(identifier): Path<String>,
+    Json(body): Json<EvaluateChallengeBody>,
+) -> impl IntoResponse {
+    let err_res = |status: StatusCode, msg: &str| {
+        (status, HeaderMap::new(), Json(json!({ "detail": msg })))
+    };
+
+    let clean_id = identifier.trim();
+    if clean_id.is_empty() || clean_id.len() > 128 {
+        return err_res(StatusCode::BAD_REQUEST, "Valid challenge id or slug is required");
+    }
+
+    let (db, r2) = match (state.db(), state.r2()) {
+        (Ok(db), Ok(r2)) => (db, r2),
+        (Err(msg), _) | (_, Err(msg)) => {
+            error!("error @apis/challenges/evaluate/test config: {}", msg);
+            return err_res(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error");
+        }
+    };
+
+    let challenge = match find_internal_by_identifier(db, clean_id).await {
+        Ok(Some(c)) => c,
+        Ok(None) => return err_res(StatusCode::NOT_FOUND, "Challenge not found"),
+        Err(err) => {
+            error!("error @apis/challenges/evaluate/test challenge lookup: {}", err);
+            return err_res(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error");
+        }
+    };
+
+    let session = match resolve_or_create_guest_user(
+        db,
+        &state.config.jwt_secret,
+        auth.user_id.as_deref(),
+    )
+    .await
+    {
+        Ok(s) => s,
+        Err(err) => {
+            error!("error @apis/challenges/evaluate/test session: {}", err);
+            return err_res(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error");
+        }
+    };
+
+    let limits = challenge.execution_limits();
+    let started_at = Instant::now();
+
+    let (model_file, mut sim_config, policy_bytes, signed_url, metrics) =
+        if challenge.challenge_type == "immitation" {
+            let train_req = body.as_train_imitation_body();
+            match train_and_persist_imitation(db, r2, &challenge, &session.user_id, &train_req)
+                .await
+            {
+                Ok(t) => (t.file, t.model_config, t.model_bytes, t.signed_url, t.metrics),
+                Err((status, msg)) => return err_res(status, &msg),
+            }
+        } else {
+            return err_res(
+                StatusCode::BAD_REQUEST,
+                "Reinforcement server test will be enabled shortly",
+            );
+        };
+
+    if let Some(obj) = sim_config.as_object_mut() {
+        if let Some(gs) = &body.game_settings {
+            obj.insert("gameSettings".into(), gs.clone());
+        }
+    }
+
+    let sim_res = match simulate_artifact(
+        &challenge.game,
+        sim_config,
+        policy_bytes,
+        SimulationLimits {
+            time_limit: limits.gameplay_time_limit,
+            episodes_limit: 1,
+            per_episode_time_limit: true,
+        },
+        None,
+    )
+    .await
+    {
+        Ok(r) => r,
+        Err(err) => return err_res(StatusCode::BAD_REQUEST, &sim_err_msg(err)),
+    };
+
+    let score = sim_res.scores.first().copied().unwrap_or(0);
+    let elapsed_ms = started_at.elapsed().as_millis() as u64;
+
+    let mut out_headers = HeaderMap::new();
+    if let Some(ref tok) = session.token {
+        out_headers.insert(header::SET_COOKIE, build_session_cookie(&headers, tok));
+    }
+
+    let mut payload = json!({
+        "file": model_file,
+        "url": signed_url,
+        "metrics": metrics,
+        "score": score,
+        "scores": sim_res.scores,
+        "limiting": sim_res.limiting,
+        "gameplay_time_limit": limits.gameplay_time_limit.as_secs(),
+        "elapsed_ms": elapsed_ms,
+        "user_id": session.user_id,
+    });
+    if let (Some(tok), Some(obj)) = (session.token, payload.as_object_mut()) {
+        obj.insert("token".into(), Value::String(tok));
+    }
+
+    (StatusCode::OK, out_headers, Json(payload))
 }
 
 /// `POST /api/challenges/{id}/submit`

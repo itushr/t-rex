@@ -23,5 +23,6 @@ pub fn routes() -> Router<AppState> {
             get(files::get_file).delete(files::remove_file),
         )
         .route("/{id}/train", post(train::train_challenge_model))
+        .route("/{id}/test", post(evaluate::run_test_challenge))
         .route("/{id}/submit", post(evaluate::submit_challenge))
 }
