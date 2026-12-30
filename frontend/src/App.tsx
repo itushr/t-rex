@@ -11,6 +11,7 @@ const Play = lazy(() => import("./modules/play/page"));
 const ImmitationLab = lazy(() => import("./modules/immitation/page"));
 const ReinforcementLab = lazy(() => import("./modules/reinforcement/page"));
 const AutoplayLab = lazy(() => import("./modules/autoplay/page"));
+const ChallengesPage = lazy(() => import("./modules/challenges/page"));
 const ChallengePage = lazy(() => import("./modules/challenge/page"));
 
 function LoadingFallback() {
@@ -47,6 +48,7 @@ export function App() {
           <Route path="/lab/reinforcement" element={<ReinforcementLab />} />
           <Route path="/lab/reinforecement" element={<ReinforcementLab />} />
           <Route path="/lab/autoplay/:id" element={<AutoplayLab />} />
+          <Route path="/challenges" element={<ChallengesPage />} />
           <Route path="/challenge/:id" element={<ChallengePage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="*" element={<NotFound />} />
