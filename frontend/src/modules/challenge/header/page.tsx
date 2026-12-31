@@ -26,7 +26,7 @@ export function ChallengeHeader({
   const authenticated = useAuthStore((s) => s.authenticated);
 
   return (
-    <header className="shrink-0 h-15 w-full bg-background px-3 sm:px-4 grid grid-cols-3 items-center gap-2">
+    <header className="shrink-0 h-15 w-full bg-background px-3 sm:px-8 grid grid-cols-3 items-center gap-2">
       {/* Left: Logo + Challenges */}
       <div className="flex items-center gap-3 min-w-0">
         <Link
@@ -45,7 +45,7 @@ export function ChallengeHeader({
 
         <Link
           to="/challenges"
-          className="text-sm font-medium text-foreground/80 hover:text-foreground transition-colors truncate"
+          className="font-medium text-foreground/80 hover:text-foreground transition-colors truncate"
         >
           Challenges
         </Link>

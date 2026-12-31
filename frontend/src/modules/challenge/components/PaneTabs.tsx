@@ -30,13 +30,13 @@ export function PaneTabs({
   return (
     <div
       className={cn(
-        "shrink-0 flex items-center justify-between gap-2 border-border overflow-x-auto bg-foreground",
+        "shrink-0 flex items-center justify-between gap-2 border-border overflow-x-auto bg-accent",
         className
       )}
     >
       <div
         role="tablist"
-        className="inline-flex items-center gap-1 rounded-lg [corner-shape:squircle] p-px min-w-0"
+        className="inline-flex items-center gap-1 p-px min-w-0"
       >
         {loading
           ? Array.from({ length: skeletonCount }).map((_, idx) => (
@@ -64,7 +64,7 @@ export function PaneTabs({
                 {idx > 0 && (
                   <span
                     aria-hidden="true"
-                    className="h-4 w-px bg-background/20 shrink-0"
+                    className="h-4 w-px bg-accent-foreground/20 shrink-0"
                   />
                 )}
                 <button
@@ -73,10 +73,10 @@ export function PaneTabs({
                   aria-selected={isActive}
                   onClick={() => onChange(tab.id)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 h-11 px-5 rounded-lg [corner-shape:squircle] whitespace-nowrap transition-colors cursor-pointer select-none",
+                    "inline-flex items-center gap-1.5 h-11 px-5 whitespace-nowrap transition-colors cursor-pointer select-none",
                     isActive
-                      ? "text-background"
-                      : "text-background/70 hover:text-background"
+                      ? "text-foreground"
+                      : "text-foreground/50 hover:text-foreground"
                   )}
                 >
                   <span>{tab.label}</span>
