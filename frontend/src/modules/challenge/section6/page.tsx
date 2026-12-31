@@ -1,20 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Loader2,
-  Pause,
-  Play,
-  RotateCcw,
-  Volume2,
-  VolumeX,
-  X,
-  Zap,
-} from "lucide-react";
+import { Loader2, Volume2, VolumeX, Zap } from "lucide-react";
 import type { DerivedSpecInput, DerivedSpecMap } from "@/components/modules/derivedTypes";
 import { resolveGame } from "@/components/modules/gameLoader";
 import { loadRLModelInstance, resolveModel } from "@/components/modules/modelLoader";
 import { useWasmGame } from "@/components/modules/useWasmGame";
 import { extractAllowedVariables } from "../challengeState";
 import { PaneCard } from "../components/PaneCard";
+import { StageHeader, StageHeaderButton } from "../components/StageHeader";
 import type { ChallengeData, LoadedAutoplayModel } from "../types";
 import {
   Section6OnnxDqnRunner,
@@ -361,76 +353,47 @@ export function Section6({
 
   return (
     <PaneCard className="h-full">
-      {/* Section 6 Header: exact same bg & height as PaneTabs, options starting from the right */}
-      <div className="shrink-0 h-11 flex items-center justify-between gap-3 px-4 bg-foreground text-background">
-        <div className="flex items-center gap-3 min-w-0">
-          <span className="text-sm font-medium truncate">
-            Autoplay · {loadedModel.file.display_name}
-          </span>
-          <span className="text-xs font-mono text-background/75 tabular-nums shrink-0">
-            score {score} · {fastMode ? "fast" : `${speed}x`}
-          </span>
-        </div>
+      <StageHeader
+        title={`Autoplay · ${loadedModel.file.display_name}`}
+        subtitle={`score ${score} · ${fastMode ? "fast" : `${speed}x`}`}
+        isPlaying={isPlaying}
+        isGameOver={isGameOver}
+        playDisabled={!isReady}
+        playTitle={
+          isGameOver ? "Restart gameplay" : isPlaying ? "Pause" : "Play"
+        }
+        onTogglePlayPause={handleTogglePlayPause}
+        trailingActions={
+          <>
+            <StageHeaderButton
+              active={fastMode}
+              onClick={() => setFastMode((v) => !v)}
+              aria-pressed={fastMode}
+              title={
+                fastMode
+                  ? "Disable fast (flash) mode"
+                  : "Enable fast (flash) mode"
+              }
+            >
+              <Zap className={`size-4 ${fastMode ? "fill-current" : ""}`} />
+            </StageHeaderButton>
 
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            disabled={!isReady}
-            onClick={handleTogglePlayPause}
-            aria-label={isGameOver ? "Restart" : isPlaying ? "Pause" : "Play"}
-            title={isGameOver ? "Restart gameplay" : isPlaying ? "Pause" : "Play"}
-            className="size-8 rounded-md inline-flex items-center justify-center text-background/85 hover:text-background hover:bg-background/10 transition-colors cursor-pointer disabled:opacity-40"
-          >
-            {isGameOver ? (
-              <RotateCcw className="size-4" />
-            ) : isPlaying ? (
-              <Pause className="size-4" />
-            ) : (
-              <Play className="size-4 fill-current" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setFastMode((v) => !v)}
-            aria-pressed={fastMode}
-            title={fastMode ? "Disable fast (flash) mode" : "Enable fast (flash) mode"}
-            className={`size-8 rounded-md inline-flex items-center justify-center transition-colors cursor-pointer ${
-              fastMode
-                ? "bg-background/20 text-background"
-                : "text-background/75 hover:text-background hover:bg-background/10"
-            }`}
-          >
-            <Zap className={`size-4 ${fastMode ? "fill-current" : ""}`} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSoundEnabled((v) => !v)}
-            aria-pressed={soundEnabled}
-            title={soundEnabled ? "Mute sound" : "Enable sound"}
-            className="size-8 rounded-md inline-flex items-center justify-center text-background/75 hover:text-background hover:bg-background/10 transition-colors cursor-pointer"
-          >
-            {soundEnabled ? (
-              <Volume2 className="size-4" />
-            ) : (
-              <VolumeX className="size-4" />
-            )}
-          </button>
-
-          <span aria-hidden="true" className="h-4 w-px bg-background/20 mx-0.5" />
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close autoplay"
-            title="Close"
-            className="size-8 rounded-md inline-flex items-center justify-center text-background/75 hover:text-background hover:bg-background/10 transition-colors cursor-pointer"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-      </div>
+            <StageHeaderButton
+              onClick={() => setSoundEnabled((v) => !v)}
+              aria-pressed={soundEnabled}
+              title={soundEnabled ? "Mute sound" : "Enable sound"}
+            >
+              {soundEnabled ? (
+                <Volume2 className="size-4" />
+              ) : (
+                <VolumeX className="size-4" />
+              )}
+            </StageHeaderButton>
+          </>
+        }
+        onClose={onClose}
+        closeAriaLabel="Close autoplay"
+      />
 
       {runnerError && (
         <div className="shrink-0 px-4 py-2 bg-destructive/10 border-b border-destructive/30 text-xs text-destructive">

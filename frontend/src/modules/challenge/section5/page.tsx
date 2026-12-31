@@ -1,15 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Loader2,
-  Pause,
-  Play,
-  Repeat,
-  RotateCcw,
-  Volume2,
-  VolumeX,
-  X,
-  Zap,
-} from "lucide-react";
+import { Loader2, Repeat, Volume2, VolumeX, Zap } from "lucide-react";
 import { resolveGame } from "@/components/modules/gameLoader";
 import { useWasmGame } from "@/components/modules/useWasmGame";
 import { useWasmRLModel } from "@/components/modules/useWasmModel";
@@ -17,6 +7,7 @@ import { draftsToRewardPolicy } from "../../reinforcement/rewardTypes";
 import { draftsToOrderedStateSpec } from "../../reinforcement/stateTypes";
 import { extractAllowedVariables, resolveChallengeModel } from "../challengeState";
 import { PaneCard } from "../components/PaneCard";
+import { StageHeader, StageHeaderButton } from "../components/StageHeader";
 import type { ChallengeData, ChallengeSolutionDraft } from "../types";
 import { useSection5Loop } from "./useSection5Loop";
 
@@ -136,88 +127,52 @@ export function Section5({ challenge, draft, onClose }: Section5Props) {
 
   return (
     <PaneCard className="h-full">
-      {/* Section 5 Header: exact same bg & height as PaneTabs, options starting from the right */}
-      <div className="shrink-0 h-11 flex items-center justify-between gap-3 px-4 bg-foreground text-background">
-        <div className="flex items-center gap-3 min-w-0">
-          <span className="text-sm font-medium truncate">RL Training</span>
-          <span className="text-xs font-mono text-background/75 tabular-nums truncate">
-            ep {episodes} · best {bestScore}
-          </span>
-        </div>
+      <StageHeader
+        title="RL Training"
+        subtitle={`ep ${episodes} · best ${bestScore}`}
+        isPlaying={isPlaying}
+        isGameOver={isGameOver}
+        playDisabled={!isReady}
+        playTitle={
+          isGameOver ? "Restart episode" : isPlaying ? "Pause" : "Start training"
+        }
+        onTogglePlayPause={handleTogglePlayPause}
+        trailingActions={
+          <>
+            <StageHeaderButton
+              active={speedUp}
+              onClick={() => setSpeedUp((v) => !v)}
+              aria-pressed={speedUp}
+              title={speedUp ? "Disable fast mode" : "Enable fast mode"}
+            >
+              <Zap className={`size-4 ${speedUp ? "fill-current" : ""}`} />
+            </StageHeaderButton>
 
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            disabled={!isReady}
-            onClick={handleTogglePlayPause}
-            aria-label={isGameOver ? "Restart" : isPlaying ? "Pause" : "Play"}
-            title={isGameOver ? "Restart episode" : isPlaying ? "Pause" : "Start training"}
-            className="size-8 rounded-md inline-flex items-center justify-center text-background/85 hover:text-background hover:bg-background/10 transition-colors cursor-pointer disabled:opacity-40"
-          >
-            {isGameOver ? (
-              <RotateCcw className="size-4" />
-            ) : isPlaying ? (
-              <Pause className="size-4" />
-            ) : (
-              <Play className="size-4 fill-current" />
-            )}
-          </button>
+            <StageHeaderButton
+              active={repeat}
+              onClick={() => setRepeat((v) => !v)}
+              aria-pressed={repeat}
+              title={repeat ? "Disable auto-retry" : "Enable auto-retry"}
+            >
+              <Repeat className="size-4" />
+            </StageHeaderButton>
 
-          <button
-            type="button"
-            onClick={() => setSpeedUp((v) => !v)}
-            aria-pressed={speedUp}
-            title={speedUp ? "Disable fast mode" : "Enable fast mode"}
-            className={`size-8 rounded-md inline-flex items-center justify-center transition-colors cursor-pointer ${
-              speedUp
-                ? "bg-background/20 text-background"
-                : "text-background/75 hover:text-background hover:bg-background/10"
-            }`}
-          >
-            <Zap className={`size-4 ${speedUp ? "fill-current" : ""}`} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setRepeat((v) => !v)}
-            aria-pressed={repeat}
-            title={repeat ? "Disable auto-retry" : "Enable auto-retry"}
-            className={`size-8 rounded-md inline-flex items-center justify-center transition-colors cursor-pointer ${
-              repeat
-                ? "bg-background/20 text-background"
-                : "text-background/75 hover:text-background hover:bg-background/10"
-            }`}
-          >
-            <Repeat className="size-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSoundEnabled((v) => !v)}
-            aria-pressed={soundEnabled}
-            title={soundEnabled ? "Mute sound" : "Enable sound"}
-            className="size-8 rounded-md inline-flex items-center justify-center text-background/75 hover:text-background hover:bg-background/10 transition-colors cursor-pointer"
-          >
-            {soundEnabled ? (
-              <Volume2 className="size-4" />
-            ) : (
-              <VolumeX className="size-4" />
-            )}
-          </button>
-
-          <span aria-hidden="true" className="h-4 w-px bg-background/20 mx-0.5" />
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close RL training"
-            title="Close"
-            className="size-8 rounded-md inline-flex items-center justify-center text-background/75 hover:text-background hover:bg-background/10 transition-colors cursor-pointer"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-      </div>
+            <StageHeaderButton
+              onClick={() => setSoundEnabled((v) => !v)}
+              aria-pressed={soundEnabled}
+              title={soundEnabled ? "Mute sound" : "Enable sound"}
+            >
+              {soundEnabled ? (
+                <Volume2 className="size-4" />
+              ) : (
+                <VolumeX className="size-4" />
+              )}
+            </StageHeaderButton>
+          </>
+        }
+        onClose={onClose}
+        closeAriaLabel="Close RL training"
+      />
 
       {/* Game Surface */}
       <div className="relative flex-1 min-h-0 w-full bg-card overflow-hidden">

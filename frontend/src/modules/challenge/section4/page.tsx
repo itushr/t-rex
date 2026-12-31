@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Circle, Loader2, Pause, Play, RotateCcw, Save, X } from "lucide-react";
+import { Circle, Loader2, Save } from "lucide-react";
 import { resolveGame } from "@/components/modules/gameLoader";
 import { useWasmGame } from "@/components/modules/useWasmGame";
 import { useActionPanelTimer } from "@/hooks/useActionPanelTimer";
@@ -7,6 +7,11 @@ import { draftsToFeatureSpec } from "../../immitation/featureTypes";
 import { saveChallengeDataset } from "../challengeApi";
 import { extractAllowedVariables } from "../challengeState";
 import { PaneCard } from "../components/PaneCard";
+import {
+  StageHeader,
+  StageHeaderButton,
+  StageHeaderDivider,
+} from "../components/StageHeader";
 import type {
   ChallengeData,
   ChallengeFileItem,
@@ -175,68 +180,56 @@ export function Section4({
 
   return (
     <PaneCard className="h-full">
-      {/* Section 4 Header: exact same bg & height as PaneTabs, options starting from the right */}
-      <div className="shrink-0 h-11 flex items-center justify-between gap-3 px-4 bg-foreground text-background">
-        <div className="flex items-center gap-3 min-w-0">
-          <span className="text-sm font-medium truncate">Record Gameplay</span>
-          {(isRecording || sampleCount > 0) && (
-            <span className="text-xs font-mono text-background/75 tabular-nums truncate">
-              {timer.mins}:{timer.secs} · {sampleCount} samples
-            </span>
-          )}
-        </div>
+      <StageHeader
+        title="Record Gameplay"
+        subtitle={
+          isRecording || sampleCount > 0
+            ? `${timer.mins}:${timer.secs} · ${sampleCount} samples`
+            : undefined
+        }
+        leadingActions={
+          <>
+            <StageHeaderButton
+              iconOnly={false}
+              disabled={!game.ready || isSaving}
+              onClick={handleToggleRecord}
+              title={
+                !isRecording
+                  ? "Start recording"
+                  : isRecordingPaused
+                    ? "Resume recording"
+                    : "Pause recording"
+              }
+            >
+              <Circle
+                className={`size-3.5 ${
+                  isActivelyRecording
+                    ? "fill-destructive text-destructive animate-pulse"
+                    : "text-foreground/70"
+                }`}
+              />
+              <span>
+                {!isRecording
+                  ? "Record"
+                  : isRecordingPaused
+                    ? "Resume"
+                    : "Pause Rec"}
+              </span>
+            </StageHeaderButton>
 
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            disabled={!game.ready || isSaving}
-            onClick={handleToggleRecord}
-            title={
-              !isRecording
-                ? "Start recording"
-                : isRecordingPaused
-                  ? "Resume recording"
-                  : "Pause recording"
-            }
-            className="h-8 px-2.5 rounded-md inline-flex items-center gap-1.5 text-xs font-medium text-background/85 hover:text-background hover:bg-background/10 transition-colors cursor-pointer disabled:opacity-40"
-          >
-            <Circle
-              className={`size-3.5 ${
-                isActivelyRecording
-                  ? "fill-destructive text-destructive animate-pulse"
-                  : "text-background/80"
-              }`}
-            />
-            <span>
-              {!isRecording ? "Record" : isRecordingPaused ? "Resume" : "Pause Rec"}
-            </span>
-          </button>
-
-          <span aria-hidden="true" className="h-4 w-px bg-background/20 mx-0.5" />
-
-          <button
-            type="button"
-            disabled={!game.ready || isSaving}
-            onClick={handleTogglePlayPause}
-            aria-label={isGameOver ? "Restart" : isPlaying ? "Pause" : "Play"}
-            title={isGameOver ? "Restart" : isPlaying ? "Pause" : "Play"}
-            className="size-8 rounded-md inline-flex items-center justify-center text-background/85 hover:text-background hover:bg-background/10 transition-colors cursor-pointer disabled:opacity-40"
-          >
-            {isGameOver ? (
-              <RotateCcw className="size-4" />
-            ) : isPlaying ? (
-              <Pause className="size-4" />
-            ) : (
-              <Play className="size-4 fill-current" />
-            )}
-          </button>
-
-          <button
-            type="button"
+            <StageHeaderDivider />
+          </>
+        }
+        isPlaying={isPlaying}
+        isGameOver={isGameOver}
+        playDisabled={!game.ready || isSaving}
+        onTogglePlayPause={handleTogglePlayPause}
+        trailingActions={
+          <StageHeaderButton
+            iconOnly={false}
             disabled={!game.ready || isSaving || sampleCount === 0}
             onClick={handleSave}
             title="Save recorded dataset"
-            className="h-8 px-2.5 rounded-md inline-flex items-center gap-1.5 text-xs font-medium text-background/85 hover:text-background hover:bg-background/10 transition-colors cursor-pointer disabled:opacity-40"
           >
             {isSaving ? (
               <Loader2 className="size-3.5 animate-spin" />
@@ -244,21 +237,11 @@ export function Section4({
               <Save className="size-3.5" />
             )}
             <span>Save</span>
-          </button>
-
-          <span aria-hidden="true" className="h-4 w-px bg-background/20 mx-0.5" />
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close recorder"
-            title="Close"
-            className="size-8 rounded-md inline-flex items-center justify-center text-background/75 hover:text-background hover:bg-background/10 transition-colors cursor-pointer"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-      </div>
+          </StageHeaderButton>
+        }
+        onClose={onClose}
+        closeAriaLabel="Close recorder"
+      />
 
       {saveError && (
         <div className="shrink-0 px-4 py-2 bg-destructive/10 border-b border-destructive/30 text-xs text-destructive">
