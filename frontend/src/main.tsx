@@ -1,7 +1,10 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { initTheme } from "./stores/themeStore";
 import "./index.css";
+
+initTheme();
 
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("Root element not found");

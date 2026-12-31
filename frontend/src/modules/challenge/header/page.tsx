@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { CloudUpload, Loader2, Play, User, Zap } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import { SkeletonBlock } from "../components/SkeletonBlock";
+import { ThemeToggle } from "../components/ThemeToggle";
 
 interface ChallengeHeaderProps {
   loading?: boolean;
@@ -118,8 +119,10 @@ export function ChallengeHeader({
         )}
       </div>
 
-      {/* Right: Profile Avatar */}
-      <div className="flex items-center justify-end">
+      {/* Right: Theme Switcher + Profile Avatar */}
+      <div className="flex items-center justify-end gap-2.5">
+        <ThemeToggle />
+
         <Link
           to="/dashboard"
           title={authenticated && userId ? `Account (${userId})` : "Profile"}
