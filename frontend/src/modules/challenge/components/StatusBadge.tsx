@@ -1,27 +1,26 @@
+import type { ReactNode } from "react";
 import { cn } from "cn";
-import type { ChallengeDifficulty, SolutionTabStatus } from "../types";
+import type { SolutionTabStatus } from "../types";
 
-export function DifficultyBadge({
-  difficulty,
+export function Badge({
+  children,
+  className,
 }: {
-  difficulty?: ChallengeDifficulty | null;
+  children?: ReactNode;
+  className?: string;
 }) {
-  if (!difficulty) return null;
-
-  const styles: Record<ChallengeDifficulty, string> = {
-    easy: "bg-muted text-foreground",
-    medium: "bg-secondary text-secondary-foreground border border-border",
-    hard: "bg-destructive/12 text-destructive",
-  };
+  if (children === null || children === undefined || children === "") {
+    return null;
+  }
 
   return (
     <span
       className={cn(
-        "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize",
-        styles[difficulty]
+        "inline-flex items-center px-2.5 py-1 rounded-2xl [corner-shape:squircle] text-xs font-medium capitalize text-muted-foreground bg-accent",
+        className
       )}
     >
-      {difficulty}
+      {children}
     </span>
   );
 }

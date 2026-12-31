@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { ArrowUpRight, Search, ThumbsUp } from "lucide-react";
 import Header from "@/components/Header";
 import { apiUrl } from "@/config/api";
-import { DifficultyBadge } from "../challenge/components/StatusBadge";
+import { Badge } from "../challenge/components/StatusBadge";
 import { SkeletonBlock } from "../challenge/components/SkeletonBlock";
 import type { ChallengeDifficulty, ChallengeType } from "../challenge/types";
 
@@ -220,7 +220,7 @@ export function ChallengesPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        <DifficultyBadge difficulty={item.difficulty} />
+                        <Badge>{item.difficulty}</Badge>
                         <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground capitalize">
                           {item.type}
                         </span>

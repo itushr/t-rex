@@ -1,6 +1,5 @@
-import { DifficultyBadge } from "../components/StatusBadge";
+import { Badge } from "../components/StatusBadge";
 import { SkeletonBlock } from "../components/SkeletonBlock";
-import { formatValueLabel, resolveChallengeLimits } from "../challengeState";
 import type { ChallengeData } from "../types";
 import { MarkdownContent } from "./MarkdownContent";
 
@@ -16,9 +15,8 @@ export function ProblemTab({ challenge, loading }: ProblemTabProps) {
         <div className="space-y-3">
           <SkeletonBlock className="h-8 w-2/3" />
           <div className="flex items-center gap-2">
-            <SkeletonBlock className="h-6 w-14 rounded-full" />
-            <SkeletonBlock className="h-6 w-24 rounded-full" />
-            <SkeletonBlock className="h-6 w-40 rounded-full" />
+            <SkeletonBlock className="h-6 w-14 rounded-2xl" />
+            <SkeletonBlock className="h-6 w-36 rounded-2xl" />
           </div>
         </div>
 
@@ -45,7 +43,7 @@ export function ProblemTab({ challenge, loading }: ProblemTabProps) {
 
   if (!challenge) {
     return (
-      <div className="px-6 py-10 text-center text-sm text-muted-foreground">
+      <div className="px-6 py-10 flex justify-center items-center h-full text-muted-foreground">
         Challenge could not be loaded.
       </div>
     );
@@ -54,10 +52,12 @@ export function ProblemTab({ challenge, loading }: ProblemTabProps) {
   const titlePrefix =
     typeof challenge.frontendId === "number" ? `${challenge.frontendId}. ` : "";
   const displayTitle = challenge.title?.trim() || "Untitled Challenge";
-  const allowedModels = Array.isArray(challenge.models)
-    ? challenge.models.filter(Boolean)
-    : [];
-  const limits = resolveChallengeLimits(challenge);
+  const typeLabel =
+    challenge.type === "immitation"
+      ? "Behaviour Immitation"
+      : challenge.type === "reinforcement"
+        ? "Reinforcement Learning"
+        : challenge.type;
 
   return (
     <article className="px-6 py-5 animate-in fade-in duration-300">
@@ -68,21 +68,8 @@ export function ProblemTab({ challenge, loading }: ProblemTabProps) {
         </h1>
 
         <div className="flex flex-wrap items-center gap-2">
-          <DifficultyBadge difficulty={challenge.difficulty} />
-
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground capitalize">
-            {challenge.type}
-          </span>
-
-          {allowedModels.length > 0 && (
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground">
-              {allowedModels.map(formatValueLabel).join(", ")}
-            </span>
-          )}
-
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-mono bg-muted text-muted-foreground">
-            {limits.playCount} runs · {limits.gameplayTimeLimitSec}s play · {limits.trainingTimeLimitSec}s train
-          </span>
+          <Badge>{challenge.difficulty}</Badge>
+          <Badge>{typeLabel}</Badge>
         </div>
       </header>
 
