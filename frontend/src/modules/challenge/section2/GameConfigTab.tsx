@@ -23,14 +23,14 @@ export function GameConfigTab({
 
   if (visibleOptions.length === 0) {
     return (
-      <div className="p-10 text-center text-sm text-muted-foreground">
+      <div className="px-6 py-10 text-center text-sm text-muted-foreground">
         No game configuration options available.
       </div>
     );
   }
 
   return (
-    <div>
+    <div className="px-6 py-5 space-y-1">
       {visibleOptions.map((opt) => {
         const key = normalizeOptionKey(opt);
         const allowed = getOptionAllowedValues(opt);

@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Lock, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Lock, Plus, X } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import type { RewardTriggerMode } from "../../reinforcement/rewardTypes";
 import { validateRewardRules } from "../../reinforcement/rewardValidation";
-import { VariablesDrawer } from "../components/VariablesDrawer";
+import { InfoTooltip } from "../components/OptionRow";
 import type { AllowedVariableInfo, ChallengeRewardDraft } from "../types";
 
 const TRIGGER_MODES: readonly RewardTriggerMode[] = ["event", "when", "both"];
@@ -67,29 +67,22 @@ export function RewardsTab({
     if (expandedId === id) setExpandedId(null);
   };
 
-  return (
-    <div className="flex flex-col h-full">
-      <VariablesDrawer
-        variables={variables}
-        rightAction={
-          !readOnly ? (
-            <button
-              type="button"
-              onClick={handleAdd}
-              className="inline-flex items-center gap-1 text-[13px] font-medium text-foreground/85 hover:text-foreground cursor-pointer"
-            >
-              <Plus className="size-3.5" />
-              <span>Add reward</span>
-            </button>
-          ) : undefined
-        }
-      />
+  const variableText =
+    variables.length > 0 ? variables.map((v) => v.name).join(", ") : "none";
 
-      <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-border/60">
+  return (
+    <div className="px-6 py-5 space-y-6">
+      {/* Allowed game variables (plain non-editable text matching Features tab) */}
+      <p className="text-[15px] leading-relaxed text-foreground/85 select-text">
+        <span className="text-muted-foreground">game variables: </span>
+        <span className="font-mono text-sm text-foreground">{variableText}</span>
+      </p>
+
+      <div className="space-y-3">
         {rewards.length === 0 ? (
-          <div className="p-10 text-center text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             No reward rules configured yet.
-          </div>
+          </p>
         ) : (
           rewards.map((rule) => {
             const expanded = expandedId === rule.id;
@@ -97,23 +90,38 @@ export function RewardsTab({
             const itemDisabled = readOnly || Boolean(rule.locked);
 
             return (
-              <div key={rule.id} className="px-6 py-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <Switch
-                      size="default"
-                      checked={rule.enabled}
-                      disabled={itemDisabled}
-                      aria-label={`Toggle ${rewardSummary(rule)}`}
-                      onCheckedChange={(enabled) => handleUpdate(rule.id, { enabled })}
-                      className="cursor-pointer disabled:cursor-not-allowed"
-                    />
+              <div key={rule.id} className="space-y-1.5">
+                <div
+                  className={`flex items-center justify-between gap-3 min-w-0 ${
+                    !rule.enabled ? "opacity-55" : ""
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    {itemDisabled ? (
+                      <span
+                        className="size-5 shrink-0 inline-flex items-center justify-center text-muted-foreground"
+                        title="Locked rule"
+                      >
+                        <Lock className="size-3.5" />
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(rule.id)}
+                        title="Remove reward"
+                        aria-label={`Remove ${rewardSummary(rule)}`}
+                        className="size-5 shrink-0 inline-flex items-center justify-center text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() =>
                         setExpandedId((cur) => (cur === rule.id ? null : rule.id))
                       }
-                      className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                      className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer"
                     >
                       {expanded ? (
                         <ChevronDown className="size-4 text-muted-foreground shrink-0" />
@@ -121,74 +129,63 @@ export function RewardsTab({
                         <ChevronRight className="size-4 text-muted-foreground shrink-0" />
                       )}
                       <span
-                        className={`text-[15px] truncate ${
+                        className={`font-mono text-[15px] truncate ${
                           err
-                            ? "text-destructive font-medium"
+                            ? "text-destructive"
                             : rule.enabled
-                              ? "text-foreground font-medium"
+                              ? "text-foreground"
                               : "text-muted-foreground line-through"
                         }`}
                       >
                         {rewardSummary(rule)}
                       </span>
-                      {rule.locked && (
-                        <Lock
-                          className="size-3.5 text-muted-foreground shrink-0"
-                          aria-label="Locked"
-                        />
-                      )}
                     </button>
+
+                    <InfoTooltip text={rule.desc} />
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-3 shrink-0">
                     <input
                       type="text"
                       disabled={itemDisabled}
                       value={rule.points}
                       aria-label="Points"
-                      onChange={(e) => handleUpdate(rule.id, { points: e.target.value })}
-                      className={`w-20 h-8 rounded-lg bg-background border px-2 text-center font-mono text-sm tabular-nums outline-none disabled:opacity-60 ${
-                        err
-                          ? "border-destructive text-destructive"
-                          : "border-input text-foreground focus:border-ring"
+                      spellCheck={false}
+                      onChange={(e) =>
+                        handleUpdate(rule.id, { points: e.target.value })
+                      }
+                      className={`w-16 bg-transparent border-0 outline-none focus:outline-none p-0 text-right font-mono text-sm tabular-nums ${
+                        err ? "text-destructive" : "text-foreground"
                       }`}
                     />
-                    {!itemDisabled && (
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(rule.id)}
-                        title="Delete reward"
-                        aria-label="Delete reward"
-                        className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="size-4" />
-                      </button>
-                    )}
+
+                    <Switch
+                      size="sm"
+                      checked={rule.enabled}
+                      disabled={itemDisabled}
+                      aria-label={`Toggle ${rewardSummary(rule)}`}
+                      onCheckedChange={(enabled) =>
+                        handleUpdate(rule.id, { enabled })
+                      }
+                      className="cursor-pointer disabled:cursor-not-allowed"
+                    />
                   </div>
                 </div>
 
                 {expanded && (
-                  <div className="mt-3.5 pl-14 space-y-3">
-                    {rule.desc && (
-                      <p className="text-sm text-muted-foreground leading-relaxed">
-                        {rule.desc}
-                      </p>
-                    )}
-
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-xs font-medium text-muted-foreground">
-                        Trigger
-                      </span>
-                      <div className="inline-flex h-8 items-center rounded-lg bg-muted p-0.5 text-xs font-mono">
+                  <div className="pl-8 pt-1 space-y-2 border-l border-border/50 ml-2.5">
+                    <div className="flex items-center gap-2 text-xs font-mono">
+                      <span className="text-muted-foreground">trigger:</span>
+                      <div className="inline-flex items-center gap-1">
                         {TRIGGER_MODES.map((m) => (
                           <button
                             key={m}
                             type="button"
                             disabled={itemDisabled}
                             onClick={() => handleUpdate(rule.id, { mode: m })}
-                            className={`h-full px-2.5 rounded-md transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                            className={`px-1.5 py-0.5 rounded transition-colors cursor-pointer disabled:cursor-not-allowed ${
                               rule.mode === m
-                                ? "bg-card text-foreground font-medium"
+                                ? "bg-accent text-foreground font-medium"
                                 : "text-muted-foreground hover:text-foreground"
                             }`}
                           >
@@ -199,37 +196,62 @@ export function RewardsTab({
                     </div>
 
                     {(rule.mode === "event" || rule.mode === "both") && (
-                      <input
-                        type="text"
-                        disabled={itemDisabled}
-                        value={rule.event}
-                        placeholder="event name (e.g. obstacle_cleared)"
-                        onChange={(e) => handleUpdate(rule.id, { event: e.target.value })}
-                        className="w-full h-9 rounded-lg bg-background border border-input px-3 font-mono text-sm text-foreground outline-none focus:border-ring disabled:opacity-60"
-                      />
+                      <div className="flex items-center gap-2 font-mono text-sm">
+                        <span className="text-muted-foreground shrink-0">
+                          event =
+                        </span>
+                        <input
+                          type="text"
+                          disabled={itemDisabled}
+                          value={rule.event}
+                          placeholder="obstacle_cleared"
+                          spellCheck={false}
+                          onChange={(e) =>
+                            handleUpdate(rule.id, { event: e.target.value })
+                          }
+                          className="flex-1 min-w-0 bg-transparent border-0 outline-none focus:outline-none p-0 text-foreground placeholder:text-muted-foreground/50"
+                        />
+                      </div>
                     )}
 
                     {(rule.mode === "when" || rule.mode === "both") && (
-                      <input
-                        type="text"
-                        disabled={itemDisabled}
-                        value={rule.when}
-                        placeholder="condition (e.g. speed > 10 && !crashed)"
-                        onChange={(e) => handleUpdate(rule.id, { when: e.target.value })}
-                        className="w-full h-9 rounded-lg bg-background border border-input px-3 font-mono text-sm text-foreground outline-none focus:border-ring disabled:opacity-60"
-                      />
+                      <div className="flex items-center gap-2 font-mono text-sm">
+                        <span className="text-muted-foreground shrink-0">
+                          when =
+                        </span>
+                        <input
+                          type="text"
+                          disabled={itemDisabled}
+                          value={rule.when}
+                          placeholder="speed > 10 && !crashed"
+                          spellCheck={false}
+                          onChange={(e) =>
+                            handleUpdate(rule.id, { when: e.target.value })
+                          }
+                          className="flex-1 min-w-0 bg-transparent border-0 outline-none focus:outline-none p-0 text-foreground placeholder:text-muted-foreground/50"
+                        />
+                      </div>
                     )}
                   </div>
                 )}
 
                 {err && (
-                  <p className="mt-2 pl-14 text-[13px] font-mono text-destructive">
-                    {err}
-                  </p>
+                  <p className="pl-8 text-xs font-mono text-destructive">{err}</p>
                 )}
               </div>
             );
           })
+        )}
+
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={handleAdd}
+            className="inline-flex items-center gap-2 pt-1 text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+          >
+            <Plus className="size-4" />
+            <span>Add reward</span>
+          </button>
         )}
       </div>
     </div>

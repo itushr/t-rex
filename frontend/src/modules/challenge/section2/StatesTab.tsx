@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Lock, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Lock, Plus, X } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { validateStateEntries } from "../../reinforcement/stateValidation";
-import { VariablesDrawer } from "../components/VariablesDrawer";
+import { InfoTooltip } from "../components/OptionRow";
 import type { AllowedVariableInfo, ChallengeStateDraft } from "../types";
 
 interface StatesTabProps {
@@ -58,242 +58,277 @@ export function StatesTab({
     if (expandedId === id) setExpandedId(null);
   };
 
-  return (
-    <div className="flex flex-col h-full">
-      <VariablesDrawer
-        variables={variables}
-        rightAction={
-          !readOnly ? (
-            <button
-              type="button"
-              onClick={handleAdd}
-              className="inline-flex items-center gap-1 text-[13px] font-medium text-foreground/85 hover:text-foreground cursor-pointer"
-            >
-              <Plus className="size-3.5" />
-              <span>Add state</span>
-            </button>
-          ) : undefined
-        }
-      />
+  const variableText =
+    variables.length > 0 ? variables.map((v) => v.name).join(", ") : "none";
 
-      <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-border/60">
+  return (
+    <div className="px-6 py-5 space-y-6">
+      {/* Allowed game variables (plain non-editable text matching Features tab) */}
+      <p className="text-[15px] leading-relaxed text-foreground/85 select-text">
+        <span className="text-muted-foreground">game variables: </span>
+        <span className="font-mono text-sm text-foreground">{variableText}</span>
+      </p>
+
+      <div className="space-y-3">
         {states.length === 0 ? (
-          <div className="p-10 text-center text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             No states configured yet.
-          </div>
+          </p>
         ) : (
           states.map((entry) => {
+            const itemDisabled = readOnly || Boolean(entry.locked);
             const expanded = expandedId === entry.id;
             const err = validation.entryErrors[entry.id];
-            const itemDisabled = readOnly || Boolean(entry.locked);
 
             return (
-              <div key={entry.id} className="px-6 py-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div key={entry.id} className="space-y-1.5">
+                <div
+                  className={`flex items-center justify-between gap-3 min-w-0 ${
+                    !entry.enabled ? "opacity-55" : ""
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    {itemDisabled ? (
+                      <span
+                        className="size-5 shrink-0 inline-flex items-center justify-center text-muted-foreground"
+                        title="Locked state"
+                      >
+                        <Lock className="size-3.5" />
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(entry.id)}
+                        title="Remove state"
+                        aria-label={`Remove ${entry.key || "state"}`}
+                        className="size-5 shrink-0 inline-flex items-center justify-center text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    )}
+
+                    {entry.mode === "discrete" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedId((cur) =>
+                            cur === entry.id ? null : entry.id
+                          )
+                        }
+                        aria-label={expanded ? "Collapse cases" : "Expand cases"}
+                        className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+                      >
+                        {expanded ? (
+                          <ChevronDown className="size-4" />
+                        ) : (
+                          <ChevronRight className="size-4" />
+                        )}
+                      </button>
+                    )}
+
+                    {entry.mode === "expr" ? (
+                      <div className="flex items-center gap-1.5 min-w-0 flex-1 font-mono text-[15px]">
+                        <input
+                          type="text"
+                          disabled={itemDisabled}
+                          value={entry.key}
+                          placeholder="state_key"
+                          spellCheck={false}
+                          onChange={(e) =>
+                            handleUpdate(entry.id, { key: e.target.value })
+                          }
+                          className={`w-36 sm:w-44 shrink-0 bg-transparent border-0 outline-none focus:outline-none p-0 ${
+                            err ? "text-destructive" : "text-foreground"
+                          } placeholder:text-muted-foreground/50`}
+                        />
+                        <span className="text-muted-foreground shrink-0">=</span>
+                        <input
+                          type="text"
+                          disabled={itemDisabled}
+                          value={entry.expr}
+                          placeholder="floor(speed)"
+                          spellCheck={false}
+                          onChange={(e) =>
+                            handleUpdate(entry.id, { expr: e.target.value })
+                          }
+                          className={`flex-1 min-w-0 bg-transparent border-0 outline-none focus:outline-none p-0 ${
+                            err ? "text-destructive" : "text-foreground"
+                          } placeholder:text-muted-foreground/50`}
+                        />
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <input
+                          type="text"
+                          disabled={itemDisabled}
+                          value={entry.key}
+                          placeholder="state_key"
+                          spellCheck={false}
+                          onChange={(e) =>
+                            handleUpdate(entry.id, { key: e.target.value })
+                          }
+                          className={`min-w-0 flex-1 bg-transparent border-0 outline-none focus:outline-none p-0 font-mono text-[15px] ${
+                            err ? "text-destructive" : "text-foreground"
+                          } placeholder:text-muted-foreground/50`}
+                        />
+                        <span className="text-xs font-mono text-muted-foreground shrink-0">
+                          ({entry.cases.length} cases)
+                        </span>
+                      </div>
+                    )}
+
+                    <InfoTooltip text={entry.desc} />
+                  </div>
+
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="inline-flex items-center gap-1 text-xs font-mono">
+                      {(["expr", "discrete"] as const).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          disabled={itemDisabled}
+                          onClick={() => {
+                            handleUpdate(entry.id, { mode });
+                            if (mode === "discrete") setExpandedId(entry.id);
+                          }}
+                          className={`px-1.5 py-0.5 rounded transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                            entry.mode === mode
+                              ? "text-foreground bg-accent font-medium"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {mode}
+                        </button>
+                      ))}
+                    </div>
+
                     <Switch
-                      size="default"
+                      size="sm"
                       checked={entry.enabled}
                       disabled={itemDisabled}
                       aria-label={`Toggle ${entry.key}`}
-                      onCheckedChange={(enabled) => handleUpdate(entry.id, { enabled })}
+                      onCheckedChange={(enabled) =>
+                        handleUpdate(entry.id, { enabled })
+                      }
                       className="cursor-pointer disabled:cursor-not-allowed"
                     />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedId((cur) => (cur === entry.id ? null : entry.id))
-                      }
-                      className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
-                    >
-                      {expanded ? (
-                        <ChevronDown className="size-4 text-muted-foreground shrink-0" />
-                      ) : (
-                        <ChevronRight className="size-4 text-muted-foreground shrink-0" />
-                      )}
-                      <span
-                        className={`font-mono text-sm truncate ${
-                          err
-                            ? "text-destructive font-medium"
-                            : entry.enabled
-                              ? "text-foreground font-medium"
-                              : "text-muted-foreground line-through"
-                        }`}
-                      >
-                        {entry.key || "(unnamed)"}
-                      </span>
-                      <span className="px-2 py-0.5 rounded text-xs font-mono bg-muted text-muted-foreground shrink-0">
-                        {entry.mode}
-                      </span>
-                      {entry.locked && (
-                        <Lock
-                          className="size-3.5 text-muted-foreground shrink-0"
-                          aria-label="Locked"
-                        />
-                      )}
-                    </button>
                   </div>
-
-                  {!itemDisabled && (
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(entry.id)}
-                      title="Delete state"
-                      aria-label={`Delete ${entry.key}`}
-                      className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer shrink-0"
-                    >
-                      <Trash2 className="size-4" />
-                    </button>
-                  )}
                 </div>
 
-                {expanded && (
-                  <div className="mt-3.5 pl-14 space-y-3">
-                    {entry.desc && (
-                      <p className="text-sm text-muted-foreground leading-relaxed">
-                        {entry.desc}
-                      </p>
-                    )}
-
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="text"
-                        disabled={itemDisabled}
-                        value={entry.key}
-                        placeholder="state_key"
-                        onChange={(e) => handleUpdate(entry.id, { key: e.target.value })}
-                        className="flex-1 min-w-0 h-9 rounded-lg bg-background border border-input px-3 font-mono text-sm text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/25 disabled:opacity-60"
-                      />
-
-                      <div className="inline-flex h-9 items-center rounded-lg bg-muted p-1 shrink-0 text-xs font-mono">
-                        {(["expr", "discrete"] as const).map((mode) => (
+                {entry.mode === "discrete" && expanded && (
+                  <div className="pl-8 pt-1 space-y-2 border-l border-border/50 ml-2.5">
+                    {entry.cases.map((c, idx) => (
+                      <div key={idx} className="flex items-center gap-2 min-w-0">
+                        <input
+                          type="text"
+                          disabled={itemDisabled}
+                          value={c.when}
+                          placeholder="when (e.g. speed > 8)"
+                          spellCheck={false}
+                          onChange={(e) => {
+                            const nextCases = entry.cases.map((item, i) =>
+                              i === idx ? { ...item, when: e.target.value } : item
+                            );
+                            handleUpdate(entry.id, { cases: nextCases });
+                          }}
+                          className="flex-1 min-w-0 bg-transparent border-0 outline-none focus:outline-none p-0 font-mono text-sm text-foreground placeholder:text-muted-foreground/50"
+                        />
+                        <span className="text-xs text-muted-foreground font-mono shrink-0">
+                          →
+                        </span>
+                        <input
+                          type="text"
+                          disabled={itemDisabled}
+                          value={c.value}
+                          placeholder="value"
+                          spellCheck={false}
+                          onChange={(e) => {
+                            const nextCases = entry.cases.map((item, i) =>
+                              i === idx ? { ...item, value: e.target.value } : item
+                            );
+                            handleUpdate(entry.id, { cases: nextCases });
+                          }}
+                          className="w-24 bg-transparent border-0 outline-none focus:outline-none p-0 font-mono text-sm text-foreground placeholder:text-muted-foreground/50"
+                        />
+                        {!itemDisabled && entry.cases.length > 1 && (
                           <button
-                            key={mode}
                             type="button"
-                            disabled={itemDisabled}
-                            onClick={() => handleUpdate(entry.id, { mode })}
-                            className={`h-full px-3 rounded-md transition-colors cursor-pointer disabled:cursor-not-allowed ${
-                              entry.mode === mode
-                                ? "bg-card text-foreground font-medium"
-                                : "text-muted-foreground hover:text-foreground"
-                            }`}
+                            onClick={() => {
+                              const nextCases = entry.cases.filter(
+                                (_, i) => i !== idx
+                              );
+                              handleUpdate(entry.id, { cases: nextCases });
+                            }}
+                            aria-label="Remove case"
+                            className="p-0.5 text-muted-foreground hover:text-destructive cursor-pointer shrink-0"
                           >
-                            {mode}
+                            <X className="size-3.5" />
                           </button>
-                        ))}
+                        )}
                       </div>
+                    ))}
+
+                    <div className="flex items-center justify-between gap-3 pt-0.5 text-xs font-mono">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-muted-foreground">default =</span>
+                        <input
+                          type="text"
+                          disabled={itemDisabled}
+                          value={entry.defaultValue}
+                          spellCheck={false}
+                          onChange={(e) =>
+                            handleUpdate(entry.id, {
+                              defaultValue: e.target.value,
+                            })
+                          }
+                          className="w-28 bg-transparent border-0 outline-none focus:outline-none p-0 text-foreground"
+                        />
+                      </div>
+
+                      {!itemDisabled && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdate(entry.id, {
+                              cases: [...entry.cases, { when: "", value: "" }],
+                            })
+                          }
+                          className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                        >
+                          <Plus className="size-3.5" />
+                          <span>Add case</span>
+                        </button>
+                      )}
                     </div>
-
-                    {entry.mode === "expr" ? (
-                      <input
-                        type="text"
-                        disabled={itemDisabled}
-                        value={entry.expr}
-                        placeholder="expression (e.g. floor(speed))"
-                        onChange={(e) => handleUpdate(entry.id, { expr: e.target.value })}
-                        className="w-full h-9 rounded-lg bg-background border border-input px-3 font-mono text-sm text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/25 disabled:opacity-60"
-                      />
-                    ) : (
-                      <div className="space-y-2.5">
-                        {entry.cases.map((c, idx) => (
-                          <div key={idx} className="flex items-center gap-2">
-                            <input
-                              type="text"
-                              disabled={itemDisabled}
-                              value={c.when}
-                              placeholder="when condition"
-                              onChange={(e) => {
-                                const nextCases = entry.cases.map((item, i) =>
-                                  i === idx ? { ...item, when: e.target.value } : item
-                                );
-                                handleUpdate(entry.id, { cases: nextCases });
-                              }}
-                              className="flex-1 min-w-0 h-9 rounded-lg bg-background border border-input px-3 font-mono text-[13px] text-foreground outline-none focus:border-ring disabled:opacity-60"
-                            />
-                            <span className="text-sm text-muted-foreground font-mono">
-                              →
-                            </span>
-                            <input
-                              type="text"
-                              disabled={itemDisabled}
-                              value={c.value}
-                              placeholder="value"
-                              onChange={(e) => {
-                                const nextCases = entry.cases.map((item, i) =>
-                                  i === idx ? { ...item, value: e.target.value } : item
-                                );
-                                handleUpdate(entry.id, { cases: nextCases });
-                              }}
-                              className="w-28 h-9 rounded-lg bg-background border border-input px-3 font-mono text-[13px] text-foreground outline-none focus:border-ring disabled:opacity-60"
-                            />
-                            {!itemDisabled && entry.cases.length > 1 && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const nextCases = entry.cases.filter((_, i) => i !== idx);
-                                  handleUpdate(entry.id, { cases: nextCases });
-                                }}
-                                aria-label="Remove case"
-                                className="p-1.5 text-muted-foreground hover:text-destructive cursor-pointer"
-                              >
-                                <Trash2 className="size-4" />
-                              </button>
-                            )}
-                          </div>
-                        ))}
-
-                        <div className="flex items-center justify-between gap-3 pt-1">
-                          <div className="flex items-center gap-2.5">
-                            <span className="text-xs font-mono text-muted-foreground">
-                              default
-                            </span>
-                            <input
-                              type="text"
-                              disabled={itemDisabled}
-                              value={entry.defaultValue}
-                              onChange={(e) =>
-                                handleUpdate(entry.id, { defaultValue: e.target.value })
-                              }
-                              className="w-32 h-8 rounded-lg bg-background border border-input px-2.5 font-mono text-[13px] text-foreground outline-none focus:border-ring disabled:opacity-60"
-                            />
-                          </div>
-
-                          {!itemDisabled && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleUpdate(entry.id, {
-                                  cases: [...entry.cases, { when: "", value: "" }],
-                                })
-                              }
-                              className="inline-flex items-center gap-1 text-[13px] font-medium text-foreground/85 hover:text-foreground cursor-pointer"
-                            >
-                              <Plus className="size-3.5" />
-                              <span>Add case</span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )}
                   </div>
                 )}
 
                 {err && (
-                  <p className="mt-2 pl-14 text-[13px] font-mono text-destructive">
-                    {err}
-                  </p>
+                  <p className="pl-8 text-xs font-mono text-destructive">{err}</p>
                 )}
               </div>
             );
           })
         )}
+
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={handleAdd}
+            className="inline-flex items-center gap-2 pt-1 text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+          >
+            <Plus className="size-4" />
+            <span>Add state</span>
+          </button>
+        )}
       </div>
 
-      {validation.globalError && Object.keys(validation.entryErrors).length === 0 && (
-        <div className="shrink-0 px-6 py-2.5 border-t border-destructive/30 bg-destructive/10 text-sm text-destructive">
-          {validation.globalError}
-        </div>
-      )}
+      {validation.globalError &&
+        Object.keys(validation.entryErrors).length === 0 && (
+          <p className="text-xs font-mono text-destructive">
+            {validation.globalError}
+          </p>
+        )}
     </div>
   );
 }

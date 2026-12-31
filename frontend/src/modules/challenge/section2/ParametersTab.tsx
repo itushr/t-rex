@@ -144,14 +144,14 @@ export function ParametersTab({
     extraModelParams.length === 0
   ) {
     return (
-      <div className="p-10 text-center text-sm text-muted-foreground">
+      <div className="px-6 py-10 text-center text-sm text-muted-foreground">
         No configurable parameters for this challenge.
       </div>
     );
   }
 
   return (
-    <div>
+    <div className="px-6 py-5 space-y-1">
       {showModelSelect && (
         <OptionRow
           kind="select"
@@ -175,9 +175,9 @@ export function ParametersTab({
       {visibleExplicitParams.map(renderTemplateOption)}
 
       {extraModelParams.length > 0 && (
-        <>
-          <div className="px-6 py-2.5 bg-muted/40 border-y border-border/60 text-xs font-semibold text-muted-foreground tracking-wide uppercase">
-            {activeModelConfig?.name} Hyperparameters
+        <div className="pt-4 mt-3 border-t border-border/50 space-y-1">
+          <div className="pb-1 text-xs font-medium text-muted-foreground">
+            {activeModelConfig?.name} hyperparameters
           </div>
 
           {extraModelParams.map(([paramKey, entry]) => {
@@ -246,7 +246,7 @@ export function ParametersTab({
               />
             );
           })}
-        </>
+        </div>
       )}
     </div>
   );

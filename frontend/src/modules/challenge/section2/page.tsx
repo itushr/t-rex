@@ -30,17 +30,11 @@ interface Section2Props {
 
 function Section2SkeletonBody() {
   return (
-    <div className="divide-y divide-border/60">
+    <div className="px-6 py-5 space-y-3.5">
       {Array.from({ length: 4 }).map((_, idx) => (
-        <div
-          key={idx}
-          className="flex items-center justify-between gap-4 px-6 py-4"
-        >
-          <div className="space-y-2 flex-1 max-w-md">
-            <SkeletonBlock className="h-4 w-36" />
-            <SkeletonBlock className="h-3.5 w-64" />
-          </div>
-          <SkeletonBlock className="h-8 w-28 rounded-lg shrink-0" />
+        <div key={idx} className="flex items-center justify-between gap-4 py-1.5">
+          <SkeletonBlock className="h-4 w-36" />
+          <SkeletonBlock className="h-5 w-16 rounded-md shrink-0" />
         </div>
       ))}
     </div>
